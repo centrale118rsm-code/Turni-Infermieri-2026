@@ -7137,6 +7137,7 @@
         const coc = absCycleCode(rowIdx, colIdx); if(coc) return absCycleMinutes(coc, rowIdx, colIdx);
         const sb = String((row[colIdx] || {}).subV || '').trim().toLowerCase();
         if(sb === 'k') return 0;   // distacco speciale: 0 ore, come nel file Excel
+        if(sb === 'pl') { const pm = permOfCell(rowIdx, colIdx); return pm ? Math.round(pm.h * 60) : 0; }   // permesso legge a giornata intera: 6 ore (o le ore scritte, se meno)
         if(sb === 'z') {           // sostituzione coordinatore: le ore del turno scritto sotto, se no una mattina da diurnista
             const own = String((row[colIdx] || {}).v || '').split('/')[0].trim();
             if(own && own !== '-') { const t = /^[a-z]/.test(own) ? diurniSched(own, repRowDate(rowIdx)) : SCHEDULE[own.toUpperCase()]; if(t !== undefined) return minutesFromRange(t); }
