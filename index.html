@@ -10230,7 +10230,7 @@
     // A ore dentro un turno: il turno resta com'è e la casella porta perm = { k, h }; le ore di
     // permesso sono retribuite, quindi il saldo delle ore non cambia: scalano solo dal monte ore.
     const PERM_HOURLY = {
-        pl: { label: 'Permesso legge', short: 'PL', max: 14, dayH: 7 },   // un giorno intero conta 7 ore
+        pl: { label: 'Permesso legge', short: 'PL', max: 14, dayH: 6 },   // un giorno intero conta 6 ore
         ps: { label: 'Permesso sindacale', short: 'PS', max: null }
     };
     function permHFmt(h) { const m = Math.round((Number(h) || 0) * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : ''); }
@@ -10246,7 +10246,8 @@
         if(PERM_HOURLY[sub]) {
             let v = (cell.v || '').toString().trim(); if(isRepStr(v)) v = v.slice(0, v.indexOf('/')).trim();
             if(/^r(iposo)?$/i.test(v)) return null;   // su un riposo non conta
-            return { k: sub, h: h || PERM_HOURLY[sub].dayH || permDayHours(rowIdx, col), full: true };
+            const dH = PERM_HOURLY[sub].dayH;   // giornata intera = dayH (6h), anche se salvata prima a 7h; meno ore scritte restano quelle
+            return { k: sub, h: dH ? (h && h < dH ? h : dH) : (h || permDayHours(rowIdx, col)), full: true };
         }
         if(cell.perm && PERM_HOURLY[cell.perm.k] && h) return { k: cell.perm.k, h, full: false };
         return null;
@@ -10275,7 +10276,7 @@
                 <div class="sep-perm-kinds">${Object.keys(PERM_HOURLY).map(k => `<button class="${sepPermKind === k ? 'on' : ''}" onclick="sepPermKind='${k}';this.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===this));document.getElementById('sep-perm-left').style.visibility='${k === 'pl' ? 'visible' : 'hidden'}'"><span class="cc-code" style="${swatchStyle(SUB_CODE_COLORS[k])}">${PERM_HOURLY[k].short}</span>${PERM_HOURLY[k].label}</button>`).join('')}</div>
                 <div class="sep-perm-row">
                     <label>Ore <input type="number" id="sep-perm-h" min="0.25" max="24" step="0.25" value="${hVal}" inputmode="decimal"></label>
-                    <small id="sep-perm-left" style="visibility:${sepPermKind === 'pl' ? 'visible' : 'hidden'}">Permesso legge: usate ${permHFmt(used)} su 14h (giornata intera = 7h) · ${left >= 0 ? 'restano ' + permHFmt(left) : 'oltre di ' + permHFmt(-left)}</small>
+                    <small id="sep-perm-left" style="visibility:${sepPermKind === 'pl' ? 'visible' : 'hidden'}">Permesso legge: usate ${permHFmt(used)} su 14h (giornata intera = 6h) · ${left >= 0 ? 'restano ' + permHFmt(left) : 'oltre di ' + permHFmt(-left)}</small>
                 </div>
                 <div class="sep-perm-row">
                     <button class="cc-btn primary" ${onShift ? '' : 'disabled title="Nella casella non c’è un turno"'} onclick="sepPermApply(false)"><span class="msym">schedule</span>Ore dentro il turno</button>
