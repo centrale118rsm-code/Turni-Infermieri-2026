@@ -5231,6 +5231,7 @@
         "permesso_studio":        "Permesso Studio",
         "permesso_sportivo":      "Permesso Sportivo",
         "permesso_notte":         "Permesso straordinario Notte",
+        "permesso_legge":         "Permesso legge",
         "permesso_lutto":         "Permesso Lutto",
         "aspettativa":            "Aspettativa",
         "permesso_sindacale":     "Permesso Sindacale"
@@ -7252,6 +7253,12 @@
         let rawU = raw.toUpperCase().replace(/\s+/g,'');
         if(rawU === "M+N" || rawU === "MN") return minutesFromRange(SCHEDULE["M"]) + minutesFromRange(SCHEDULE["N"]);
         let sub = (cell.subV||"").toString().trim().toLowerCase();
+        if(sub === 'pl') {   // permesso legge a giornata intera (revisione 2/12): 6 ore, o le ore scritte se meno; su un riposo 0, anche di domenica conta
+            const own = (cell.v||"").toString().split('/')[0].trim();
+            if(/^r(iposo)?$/i.test(own)) return 0;
+            const hh = cell.perm && Number(cell.perm.h) > 0 ? Number(cell.perm.h) : 0, full = 6;
+            return Math.round((hh && hh < full ? hh : full) * 60);
+        }
         if(Object.prototype.hasOwnProperty.call(SPECIAL_SUBCODES, sub)) {
             // assenza giustificata: copre la giornata (6 h con 36 h/sett.), la domenica 0; il permesso notte le ore della notte
             if(sub === 'pn') return minutesFromRange(SCHEDULE["N"]);
