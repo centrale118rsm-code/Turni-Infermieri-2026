@@ -6243,6 +6243,11 @@
     // iPhone/iPad (anche iPad che si presenta come Mac): stile alleggerito, vedi html.ios nel CSS
     var IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if(IS_IOS) document.documentElement.classList.add('ios');
+    // Telefoni Android: il calendario intero (15 mesi, ~16.000 caselle) su un telefono lento impiega
+    // 20-30 secondi a disegnarsi e altri 10 a ogni modifica. Qui la modalità leggera è accesa di base,
+    // solo su questo telefono (non passa al PC con le preferenze); se la si spegne resta spenta.
+    var IS_ANDROID_PHONE = /Android/i.test(navigator.userAgent) && /Mobile/i.test(navigator.userAgent);
+    function liteDevice() { if(!IS_ANDROID_PHONE) return false; try { return localStorage.getItem('lite_dev') !== 'off'; } catch(e) { return true; } }
     var PREF_DEFAULTS = {
         theme:'light', startPage:'calendario', startToday:true, lite: IS_IOS,
         myColFirst:false, highlightMe:true, showTimes:true, showRepBars:true, filter:null,
@@ -6290,7 +6295,7 @@
         document.body.classList.toggle('pref-hl-me', !!prefs.highlightMe);
         document.body.classList.toggle('pref-no-times', !prefs.showTimes);
         document.body.classList.toggle('pref-no-repbar', !prefs.showRepBars);
-        document.body.classList.toggle('lite', !!prefs.lite);
+        document.body.classList.toggle('lite', liteOn());
     }
     function prefsApplyFilter() {
         if(prefs.filter == null) {   // prima volta: si riprende il filtro che c'era su questo dispositivo
@@ -6303,6 +6308,7 @@
         if(finalData.length && drivers.length) { prefsApplyFilter(); renderDriverFilterDropdown(); updateDriverFilterBadge(); renderTable(); }
     }
     function setPref(k, v, noApply) {
+        if(k === 'lite' && IS_ANDROID_PHONE) { try { localStorage.setItem('lite_dev', v ? 'on' : 'off'); } catch(e) {} }
         prefs[k] = v; prefs.updatedAt = Date.now(); savePrefsLocal(); prefsSaveRemoteSoon();
         if(noApply) return;
         if(k === 'theme') applyTheme();
@@ -7715,7 +7721,7 @@
         const named = !!(userIdentity && userIdentity !== 'Ospite');
         const nm = named ? userIdentity : 'Ospite';
         const seg = (key, opts) => `<div class="opt-seg">${opts.map(([v, l, ic]) => `<button class="${prefs[key] === v ? 'on' : ''}" onclick="optSet('${key}','${v}')">${ic ? `<span class="material-icons-round">${ic}</span>` : ''}${l}</button>`).join('')}</div>`;
-        const sw = (key, title, sub) => `<div class="option-item"><div class="opt-txt"><span>${title}</span><small>${sub}</small></div><label class="switch"><input type="checkbox" ${prefs[key] ? 'checked' : ''} onchange="optSet('${key}', this.checked)"><span class="slider"></span></label></div>`;
+        const sw = (key, title, sub) => `<div class="option-item"><div class="opt-txt"><span>${title}</span><small>${sub}</small></div><label class="switch"><input type="checkbox" ${(key === 'lite' ? liteOn() : prefs[key]) ? 'checked' : ''} onchange="optSet('${key}', this.checked)"><span class="slider"></span></label></div>`;
         const nSel = selectedDrivers.size;
         const lastUp = (() => { try { const d = new Date(document.lastModified); return d.toLocaleDateString('it-IT', { day:'2-digit', month:'short', year:'numeric' }) + ' - ' + d.toLocaleTimeString('it-IT', { hour:'2-digit', minute:'2-digit' }); } catch(e) { return ''; } })();
         document.getElementById('opt-sub').textContent = named ? 'Le preferenze di ' + nm : 'Preferenze di questo dispositivo';
@@ -7731,7 +7737,7 @@
                 ${seg('theme', [['light', 'Chiaro', 'light_mode'], ['dark', 'Scuro', 'dark_mode'], ['auto', 'Automatico', 'brightness_auto']])}</div>
 
             <div class="option-category-header"><span class="material-icons-round">speed</span> Velocità</div>
-            ${sw('lite', 'Modalità leggera' + (IS_IOS ? ' · consigliata su iPhone' : ''), 'Il calendario mostra due mesi alla volta (gli altri si caricano scorrendo) e toglie animazioni ed effetti: molto più fluido su iPhone e sui telefoni meno recenti.')}
+            ${sw('lite', 'Modalità leggera' + (IS_IOS ? ' · consigliata su iPhone' : IS_ANDROID_PHONE ? ' · consigliata sui telefoni' : ''), 'Il calendario mostra due mesi alla volta (gli altri si caricano scorrendo) e toglie animazioni ed effetti: molto più fluido su iPhone e sui telefoni meno recenti.')}
 
             <div class="option-category-header"><span class="material-icons-round">calendar_month</span> Calendario</div>
             <div class="opt-block"><div class="opt-txt"><span>All’apertura mostra</span><small>La schermata con cui parte l’app.</small></div>
@@ -16402,7 +16408,7 @@
         }
         mbCache = list; mbFor = finalData; mbLen = finalData.length; return list;
     }
-    function liteOn() { return !!(prefs && prefs.lite); }
+    function liteOn() { return !!(prefs && (prefs.lite || liteDevice())); }
     function liteBlockOf(r) { return monthBlocks().findIndex(b => r >= b.start && r <= b.end); }
     function liteTodayRow() { const t = new Date(); t.setHours(0, 0, 0, 0); const d = buildDaysIndex().find(x => x.date.getTime() === t.getTime()); return d ? d.rowIdx : null; }
     function liteCheckRange() {
