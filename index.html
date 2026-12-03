@@ -5869,10 +5869,10 @@ html.acct-ro #bnav .bn-chat, html.acct-fam #bnav .bn-chat, html.acct-ro .hdr-cha
     const PS_NAME = 'PC Pronto Soccorso';
     // COORDINATORE: account del coordinatore (invece di "Ospite"). TEST: operatore finto per le prove,
     // con una colonna sua che vede solo chi entra come TEST, fuori da ogni conteggio.
-    // Tutti e due si scelgono con la password "coord" (chiesta una volta sola su ogni telefono).
+    // Tutti e due si scelgono con la password del coordinatore (chiesta una volta sola su ogni telefono).
     const COORD_ID = 'COORDINATORE', TEST_OP = 'TEST';
     const PW_IDENTITIES = [COORD_ID, TEST_OP];
-    const ID_PW_H = ['891b6e0c4ece0366a19496170fe1d5945195deff862cbccc058dcea350963bb2', '4402503b9ecdaa8a6a505ff84dab56a22e076cb373f9106cb2458d6e3c18569a'];
+    const ID_PW_H = ['4402503b9ecdaa8a6a505ff84dab56a22e076cb373f9106cb2458d6e3c18569a'];   // password del coordinatore (03/12/2026: una sola, la stessa ovunque)
     function identityPwOk(pw) { return pwMatch(String(pw || '').trim().toLowerCase(), ID_PW_H); }
     function identityPwRemembered(name) { try { return localStorage.getItem('id_pw_ok_' + name) === '1'; } catch(e) { return false; } }
     const IDENTITY_EXTRA_OPTIONS = ["Frisoni", "Ospite", PS_NAME, TEST_OP, COORD_ID];
@@ -7914,7 +7914,7 @@ html.acct-ro #bnav .bn-chat, html.acct-fam #bnav .bn-chat, html.acct-ro .hdr-cha
         currentNotifTab = "attive";
 
     // ── Conteggio Orario / Area Coordinatore: stato globale ──────────────────
-    const COORD_PW_H = ['ecb111b62599ec5b2b9077f52493656ba27ca9f8d59c99fbda8753632ac73dba', '4402503b9ecdaa8a6a505ff84dab56a22e076cb373f9106cb2458d6e3c18569a', '891b6e0c4ece0366a19496170fe1d5945195deff862cbccc058dcea350963bb2'];   // area coordinatore: vale anche la password della scelta COORDINATORE
+    const COORD_PW_H = ['4402503b9ecdaa8a6a505ff84dab56a22e076cb373f9106cb2458d6e3c18569a'];   // area coordinatore: vale anche la password della scelta COORDINATORE
     let rawFinalData = [];                 // dati "puri" letti dall'ultimo Excel caricato
     let manualOverrides = {};              // chiave "NOME__MESE-giorno" -> {v,subV,customMinutes}
     let excelSyncedMarks = {};             // key -> valore (JSON) già segnato come riportato su Excel
