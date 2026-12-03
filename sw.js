@@ -5,7 +5,7 @@
 // Il nome della cache è solo di questa app: le altre app dello stesso sito (autisti, infermieri
 // prova) hanno le loro cache e non si toccano. Per buttare la copia vecchia basta cambiare v1.
 const CACHE_PREFIX = 'ufficiale-infermieri-';
-const CACHE_NAME = CACHE_PREFIX + 'v3';
+const CACHE_NAME = CACHE_PREFIX + 'v1';
 const OLD_CACHES = [];
 
 const urlsToCache = [
@@ -14,9 +14,7 @@ const urlsToCache = [
   './manifest.json',
   './logo.png',
   './icon-118.png',
-  './icon-118-192.png',
-  './gioco/gioco.js',
-  './gioco/gioco.css'
+  './icon-118-192.png'
 ];
 // librerie e caratteri presi da Internet che servono anche senza rete
 const CDN_HOSTS = ['www.gstatic.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
