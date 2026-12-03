@@ -11386,13 +11386,13 @@ html.acct-ro #bnav .bn-chat, html.acct-fam #bnav .bn-chat, html.acct-ro .hdr-cha
     // stanno sul suo Firebase, un documento per mese ("turni_AAAA-MM" in admin_config), e il titolare
     // della reperibilità nel documento "reperibilita". Qui si leggono e basta, con un collegamento a
     // parte; se l'app autisti è ancora in modalità Excel o Firebase non risponde, si legge turni.xlsx.
-    const AUT_FB_CONFIG = {
-        apiKey: "AIzaSyDCycpsVJus8Mwd-AqaPORZIrFUIyo00VQ",
-        authDomain: "creazione-turni-118.firebaseapp.com",
-        projectId: "creazione-turni-118",
-        storageBucket: "creazione-turni-118.firebasestorage.app",
-        messagingSenderId: "389097635025",
-        appId: "1:389097635025:web:331564551f0e5190a199f0"
+    const AUT_FB_CONFIG = {   // il Firebase dell'app autisti (non quello degli infermieri)
+        apiKey: "AIzaSyAMX2ycf_6P3AcBvarVX4XNKbdposkuqgE",
+        authDomain: "area-personale-autsocc-118-rsm.firebaseapp.com",
+        projectId: "area-personale-autsocc-118-rsm",
+        storageBucket: "area-personale-autsocc-118-rsm.firebasestorage.app",
+        messagingSenderId: "910283994567",
+        appId: "1:910283994567:web:d9c45b5f4b5a83b92595e2"
     };
     const AUT_FB_NS = '';   // i documenti che usa l'app autisti ufficiale
     let autFbDbP = null;
