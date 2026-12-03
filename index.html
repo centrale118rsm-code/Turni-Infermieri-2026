@@ -4750,6 +4750,10 @@
     try {
         fbApp = firebase.initializeApp(firebaseConfig);
         db = firebase.firestore();
+        // Collegamento "a richieste" (long polling) invece del flusso continuo: su alcune reti (Wi-Fi
+        // dell'ospedale, dati mobili con proxy, Chrome su Android) il flusso continuo resta appeso, Firebase
+        // aspetta 10 secondi, va in "offline" e i turni nuovi arrivano solo dopo circa un minuto.
+        try { db.settings({ experimentalForceLongPolling: true, experimentalAutoDetectLongPolling: false, merge: true }); } catch(e) { console.warn('Impostazioni Firebase:', e); }
         liveInstall();   // gli ascolti Firebase passano da qui, così la pausa li può staccare e riattaccare
         // memoria offline: le scritture fatte senza rete restano in coda sul dispositivo
         // (anche chiudendo l'app) e partono appena torna la connessione
