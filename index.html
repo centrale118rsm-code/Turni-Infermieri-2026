@@ -2136,7 +2136,7 @@
         #coord-edit-strip .cc-btn.ces-ico { width:34px; padding:0; justify-content:center; }
         #coord-edit-strip .cc-btn.ces-ico .msym { margin:0; }
         body.ed-no-hdr header { display:none !important; }
-        body.ed-no-hdr { --header-h: var(--safe-top) !important; }
+        body.ed-no-hdr { --header-h: calc(var(--safe-top) + var(--top-gap, 0px)) !important; }
         @media (max-width:640px) { .ces-tool { display:none; } .ces-btns { gap:4px; } #coord-edit-strip .cc-btn.ces-ico { width:32px; } }
         .ed-pop { position:fixed; right:12px; bottom:calc(58px + env(safe-area-inset-bottom,0px)); z-index:3200; width:min(300px, calc(100vw - 24px)); background:var(--cc-surface); color:var(--cc-text); border:1px solid var(--cc-line); border-radius:14px; box-shadow:0 18px 40px -12px rgba(15,23,42,.45); padding:12px 14px; font-size:13px; }
         .ed-pop b { display:block; font-weight:700; margin-bottom:4px; }
@@ -3878,8 +3878,10 @@ body.dark-mode { --wk-gap-a: #1e3a8a; --wk-gap-b: #3b82f6; }
     /* la barra in alto sparisce: resta solo la striscia dei turni di adesso (28/11/2026).
        Il coordinatore la tiene, perché lì ha Esci da coordinatore e Modifica turni. */
     .app-actions > .hdr-btn, .app-actions > .hdr-btn.hdr-link.acct-link { display: none !important; }
-    body:not(.coord-session) { --header-base-h: 0px; --header-h: var(--safe-top); }
-    body.as-has-ticker:not(.coord-session) { --header-h: calc(var(--safe-top) + 24px); }
+    body:not(.coord-session) { --header-base-h: 0px; --header-h: calc(var(--safe-top) + var(--top-gap)); }
+    /* 04/12/2026 (Mat): su iPhone il bordo in alto sfuma ciò che c'è vicino: la riga dei nomi scende un pelo */
+    :root { --top-gap: 10px; }
+    body.as-has-ticker:not(.coord-session) { --header-h: calc(var(--safe-top) + var(--top-gap) + 24px); }
     body:not(.coord-session) .header-main { height: 0; padding: 0; overflow: visible; }
     body:not(.coord-session) .app-brand { display: none; }
     body:not(.coord-session) header { border-bottom: none; box-shadow: none; }
