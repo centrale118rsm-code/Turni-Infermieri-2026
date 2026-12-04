@@ -24313,8 +24313,14 @@ function ccNavMore(force) {
         if(typeof fbAuth !== 'undefined' && fbAuth && !fbAuth.currentUser) { actTimer = setTimeout(actFlush, 8000); return; }   // aspetta l'accesso a Firebase
         actDirty = false;
         let who = null; try { who = userIdentity || null; } catch(e) {}
-        actRef().doc(sessionId).set({ acts: sessionActs.slice(), actCount: sessionActs.length, app: (typeof DATA_NS !== 'undefined' && DATA_NS) ? 'prova' : 'ufficiale', identity: who,
+        actRef().doc(sessionId).set({ acts: sessionActs.slice(), actCount: sessionActs.length, app: (typeof DATA_NS !== 'undefined' && DATA_NS) ? 'prova' : 'ufficiale', identity: who, via: actVia(),
             lastActive: firebase.firestore.FieldValue.serverTimestamp() }, { merge:true }).catch(() => { actDirty = true; });
+    }
+    // Chi c'è dietro un "Ospite": l'account con cui si è entrati (autista nell'app infermieri e viceversa, familiare)
+    function actVia() {
+        try { const a = typeof ACCT_RO !== 'undefined' ? ACCT_RO : null; if(!a) return '';
+            if(a.view === 'fam') return 'familiare' + (a.famOf ? ' di ' + a.famOf : '');
+            return ((a.team === 'aut' ? 'autista ' : a.team === 'inf' ? 'infermiere ' : '') + (a.name || '')).trim(); } catch(e) { return ''; }
     }
     // Nome leggibile di quello che è stato toccato: aria-label, title, testo visibile (senza i nomi delle icone)
     function actLabel(el) {
