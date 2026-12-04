@@ -14564,23 +14564,42 @@ body.dark-mode #xl-view { background: #fff; }
             <select id="hs-pick-sel" onchange="hsSetPick(this.value)">${opts.join('')}</select>
             ${hsPick ? `<button class="hs-pick-all" onclick="hsSetPick('')"><span class="material-icons-round">groups</span>Tutti</button>` : ''}`;
     }
+    // 04/12/2026 (Mat): il Conteggio orario (Foglio) prosegue nell'anno dopo: dopo dicembre si vedono
+    // i mesi già in calendario dell'anno successivo (es. gennaio-marzo 2027) e il saldo continua.
+    function hsDaysIndex() {
+        const list = [], cols = drivers.filter(d => !d.hidden).map(d => d.idx); let lastNext = -1;
+        for(let r = 1; r < finalData.length; r++) {
+            const row = finalData[r], mName = row[0].v, dNum = parseInt(row[1].v); if(!mName || isNaN(dNum)) continue;
+            const y = shiftRowYear(r), mIdx = MONTH_MAP[mName]; if(mIdx === undefined || (y !== SHIFT_YEAR && y !== SHIFT_YEAR + 1)) continue;
+            list.push({ rowIdx: r, month: mName, monthIdx: mIdx, day: dNum, y, mk: (y - SHIFT_YEAR) * 12 + mIdx, date: new Date(y, mIdx, dNum) });
+            if(y !== SHIFT_YEAR && cols.some(c => { const x = row[c] || {}; return String(x.v || '').trim() || String(x.subV || '').trim(); })) lastNext = list.length - 1;
+        }
+        // dell'anno dopo solo i mesi fino all'ultimo con qualcosa in calendario (niente mesi vuoti in fondo)
+        const lastMk = lastNext >= 0 ? list[lastNext].mk : -1;
+        return list.filter(dd => dd.y === SHIFT_YEAR || dd.mk <= lastMk);
+    }
+    function hsSpan(days, idx) {
+        let first = null, last = null;
+        days.forEach(dd => { if(computeDayInfo(dd.rowIdx, idx).code) { if(!first) first = dd.date; last = dd.date; } });
+        return first ? { first, last } : { first: new Date(8640000000000000), last: new Date(-8640000000000000) };
+    }
     function renderHoursSheet(keepTop) {
         const el = document.getElementById('hg-grid'); if(!el) return;
-        const all = buildDaysIndex(), today = ymd(new Date());
+        const all = hsDaysIndex(), today = ymd(new Date()), HOL2 = holidaysFor(SHIFT_YEAR + 1);
         const everyone = drivers.filter(d => !d.hidden);
         if(hsPick && !everyone.some(d => (d.originalName || d.name) === hsPick)) hsPick = '';
         const people = hsPick ? everyone.filter(d => (d.originalName || d.name) === hsPick) : everyone;
         const pick = document.getElementById('hs-pick'); if(pick) pick.innerHTML = hsPickHtml(everyone);
         // per persona, su tutto l'anno: minuti lavorati / di assenza, totale settimana, saldo progressivo, ore del mese
         const data = people.map(d => {
-            const ch = getContractHours(d.idx), sp = serviceSpan(d.idx), perDay = ch * 60 / CONTRACT_WORKDAYS;
+            const ch = getContractHours(d.idx), sp = hsSpan(all, d.idx), perDay = ch * 60 / CONTRACT_WORKDAYS;
             let cum = 0, weekTot = 0; const byRow = {}, weekEnd = {}, balAfter = {}, month = {};
             all.forEach((dd, i) => {
                 const info = computeDayInfo(dd.rowIdx, d.idx), inS = dd.date >= sp.first && dd.date <= sp.last;
                 const work = info.justified ? 0 : (info.minutes || 0), abs = info.justified ? (info.minutes || 0) : 0;
                 byRow[dd.rowIdx] = { info, work, abs, inS };
                 weekTot += work + abs;
-                const M = month[dd.monthIdx] || (month[dd.monthIdx] = { tot: 0, tgt: 0, inS: false });
+                const M = month[dd.mk] || (month[dd.mk] = { tot: 0, tgt: 0, inS: false });
                 M.tot += work + abs; if(inS) { M.inS = true; if(isContractDay(dd.date)) M.tgt += perDay; }
                 if(inS) cum += work + abs - (isContractDay(dd.date) ? perDay : 0);
                 if(dd.date.getDay() === 0 || i === all.length - 1) { weekEnd[dd.rowIdx] = weekTot; balAfter[ymd(dd.date)] = cum; weekTot = 0; }
@@ -14589,21 +14608,21 @@ body.dark-mode #xl-view { background: #fff; }
         });
         const one = data.length === 1, wd = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
         const colorOf = d => HS_HEAD_COLORS[everyone.indexOf(d) % HS_HEAD_COLORS.length];
-        const curM = today.slice(0, 4) === String(SHIFT_YEAR) ? new Date().getMonth() : 0;
-        const head1 = `<tr><th class="hs-date hs-h1" rowspan="2">${SHIFT_YEAR}</th>${data.map(p => `<th class="hs-name" colspan="4" style="--hc:${colorOf(p.d)}" onclick="openHoursDetail(${p.d.idx}, ${curM})">${esc(p.d.name)}<small>${getContractHours(p.d.idx)} h/sett.</small></th>`).join('')}</tr>`;
+        const tY = +today.slice(0, 4), curM = tY === SHIFT_YEAR ? new Date().getMonth() : (tY === SHIFT_YEAR + 1 && all.some(dd => dd.y === tY) ? 12 + new Date().getMonth() : 0);
+        const head1 = `<tr><th class="hs-date hs-h1" rowspan="2">${SHIFT_YEAR}</th>${data.map(p => `<th class="hs-name" colspan="4" style="--hc:${colorOf(p.d)}" onclick="openHoursDetail(${p.d.idx}${curM < 12 ? ', ' + curM : ''})">${esc(p.d.name)}<small>${getContractHours(p.d.idx)} h/sett.</small></th>`).join('')}</tr>`;
         const head2 = `<tr>${data.map(() => `<th class="hs-sub">Turno</th><th class="hs-sub">Ore</th><th class="hs-sub">Ass.</th><th class="hs-sub hs-wk">Sett.</th>`).join('')}</tr>`;
         const parts = {}; let lastM = -1;
         all.forEach(dd => {
-            if(dd.monthIdx !== lastM) {
-                lastM = dd.monthIdx; parts[lastM] = '';
-                const mName = MONTH_NAMES_IT[lastM];
+            if(dd.mk !== lastM) {
+                lastM = dd.mk; parts[lastM] = '';
+                const mName = MONTH_NAMES_IT[dd.monthIdx] + (dd.y !== SHIFT_YEAR ? ' ' + dd.y : '');
                 parts[lastM] += `<tr class="hs-mrow" id="hs-m-${lastM}" data-d="m${lastM}"><th class="hs-date hs-mlabel">${mName.charAt(0).toUpperCase() + mName.slice(1)}</th>${data.map(p => {
                     const M = p.month[lastM]; if(!M || (!M.inS && !M.tot)) return '<td class="hs-mtot" colspan="4"></td>';
                     const df = M.tot - M.tgt, cls = Math.abs(df) < 1 ? '' : (df < 0 ? 'neg' : 'pos');
                     return `<td class="hs-mtot" colspan="4"><b>${hsHM(M.tot)}</b><span>ore del mese</span>${M.tgt ? `<em class="${cls}">${cls ? (df > 0 ? '+' : '') + hsHM(df) : 'in pari'}</em>` : ''}</td>`;
                 }).join('')}</tr>`;
             }
-            const iso = ymd(dd.date), g = dd.date.getDay(), red = g === 0 || !!HOLIDAYS[`${dd.monthIdx}-${dd.day}`], sun = g === 0;
+            const iso = ymd(dd.date), g = dd.date.getDay(), red = g === 0 || !!(dd.y === SHIFT_YEAR ? HOLIDAYS : HOL2)[`${dd.monthIdx}-${dd.day}`], sun = g === 0;
             const prevSun = new Date(dd.date); prevSun.setDate(prevSun.getDate() - 1);
             const cells = data.map(p => {
                 const c = p.byRow[dd.rowIdx]; if(!c) return '<td></td><td></td><td></td><td class="hs-wk"></td>';
@@ -14613,7 +14632,7 @@ body.dark-mode #xl-view { background: #fff; }
                 const ass = c.abs ? `<td class="hs-ass" style="background:var(${(meta.colors && meta.colors.bg) || '--bg-mal'});color:var(${(meta.colors && meta.colors.fg) || '--t-mal'})">${hsHM(c.abs)}</td>` : '<td class="hs-ass"></td>';
                 let wk = '';
                 if(p.weekEnd[dd.rowIdx] !== undefined && p.inYear) wk = `<b>${hsHM(p.weekEnd[dd.rowIdx])}</b>`;
-                else if(g === 1 && p.balAfter[ymd(prevSun)] !== undefined && p.inYear) { const b = p.balAfter[ymd(prevSun)]; wk = `<em class="${Math.abs(b) < 1 ? '' : (b < 0 ? 'neg' : 'pos')}" title="Saldo dall'inizio dell'anno">${b > 0 ? '+' : ''}${hsHM(b)}</em>`; }
+                else if(g === 1 && p.balAfter[ymd(prevSun)] !== undefined && p.inYear) { const b = p.balAfter[ymd(prevSun)]; wk = `<em class="${Math.abs(b) < 1 ? '' : (b < 0 ? 'neg' : 'pos')}" title="Saldo dal 1° gennaio ${SHIFT_YEAR}">${b > 0 ? '+' : ''}${hsHM(b)}</em>`; }
                 return codeCell + ore + ass + `<td class="hs-wk">${wk}</td>`;
             }).join('');
             parts[lastM] += `<tr class="${sun ? 'hs-sun' : ''} ${iso === today ? 'hs-today' : ''}" data-d="${iso}"><th class="hs-date ${red ? 'red' : ''}"><b>${dd.day}</b><small>${wd[g]}</small></th>${cells}</tr>`;
@@ -14637,7 +14656,7 @@ body.dark-mode #xl-view { background: #fff; }
             setTimeout(step, 60);
         }
         const note = document.querySelector('#hc-list-view .hg-note');
-        if(note) note.innerHTML = 'Come il foglio Excel, con tutto l’anno da scorrere in verticale: per ognuno il turno, le ore lavorate e le ore di assenza giustificata (col colore dell’assenza). All’inizio di ogni mese le ore del mese e la differenza dal contratto; la domenica il totale della settimana, il lunedì dopo il saldo dall’inizio dell’anno (verde sopra, rosso sotto). Scegli un operatore dall’elenco per vedere solo lui; tocca un nome per il dettaglio.';
+        if(note) note.innerHTML = 'Come il foglio Excel, con tutto l’anno da scorrere in verticale: per ognuno il turno, le ore lavorate e le ore di assenza giustificata (col colore dell’assenza). All’inizio di ogni mese le ore del mese e la differenza dal contratto; la domenica il totale della settimana, il lunedì dopo il saldo dall’inizio dell’anno (verde sopra, rosso sotto). Dopo dicembre il foglio prosegue con i mesi dell’anno dopo già in calendario e il saldo continua. Scegli un operatore dall’elenco per vedere solo lui; tocca un nome per il dettaglio.';
         const w = el.querySelector('.hs-wrap'); if(!w) return;
         if(keepTop) { const r = w.querySelector(`tbody tr[data-d="${keepTop.d}"]`); if(r) w.scrollTop = Math.max(0, r.offsetTop - keepTop.off); return; }
         const t = el.querySelector('.hs-today'); if(t) setTimeout(() => { w.scrollTop = Math.max(0, t.offsetTop - 120); }, 30);
