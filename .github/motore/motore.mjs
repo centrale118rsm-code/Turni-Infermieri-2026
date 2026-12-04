@@ -101,25 +101,44 @@ function buildMessages(X, old) {
     const seen = new Set(old.reqIds);
     for (const r of X.requests.filter(r => !seen.has(r.id)).reverse()) {
       const when = r.dateFrom ? ' dal ' + dayLabel(r.dateFrom) + (r.dateTo && r.dateTo !== r.dateFrom ? ' al ' + dayLabel(r.dateTo) : '') : '';
+      // ferie/permessi automatici: la conferma arriva dopo l'inserimento (messaggi "automatiche" qui sotto)
+      if (r.autoCell) continue;
       // cessione di reperibilità: è già nel calendario, al coordinatore arriva solo come informazione
-      if (r.kind === 'copertura_reperibilita' && r.auto !== false) out.push({ owner: '*coord*', title: 'Cessione di reperibilità (già inserita)', body: `${r.name || '—'} cede a ${r.swapWith || '—'}${r.dateFrom ? ' il ' + dayLabel(r.dateFrom) : ''}${r.timeSlot ? ' (' + r.timeSlot + ')' : ''}. Inserita in automatico: non serve fare nulla.`, tag: 'req-' + r.id });
+      if (r.kind === 'copertura_reperibilita' && r.auto) out.push({ owner: '*coord*', title: 'Cessione di reperibilità (già inserita)', body: `${r.name || '—'} cede a ${r.swapWith || '—'}${r.dateFrom ? ' il ' + dayLabel(r.dateFrom) : ''}${r.timeSlot ? ' (' + r.timeSlot + ')' : ''}. Inserita in automatico: non serve fare nulla.`, tag: 'req-' + r.id });
+      else if (r.auto) out.push({ owner: '*coord*', title: `${r.type} passato in automatico`, body: `${r.name || '—'}${r.swapWith ? ' con ' + r.swapWith : ''}${when}. Già nei turni: se non va bene lo annulli nell'app (Area coordinatore › Automatiche).`, tag: 'req-' + r.id });
       else out.push({ owner: '*coord*', title: 'Nuova richiesta dal portale', body: `${r.name || '—'}: ${r.type}${r.swapWith ? ' con ' + r.swapWith : ''}${when}`, tag: 'req-' + r.id });
     }
   }
-  // 4. note mandate con "Invia notifica" e risposte nelle chat delle note (le prepara l'app in noteMsgs)
-  //    solo quelle nuove rispetto al giro prima e scritte nelle ultime 24 ore (niente valanghe dopo una pausa)
-  if (old.noteKeys && Array.isArray(X.noteMsgs)) {
-    const seen = new Set(old.noteKeys), fresh = Date.now() - 24 * 3600000;
-    for (const m of X.noteMsgs) {
-      if (seen.has(m.key) || !(Date.parse(m.at || 0) > fresh)) continue;
-      out.push({ owners: m.to, exclude: m.exclude || [], title: m.title, body: m.body, tag: m.tag, url: m.url });
+  // 4. messaggi preparati dall'app (Mi offro, note e risposte): chiave = una volta sola,
+  // "*all*" = tutti, "*coord*" = i coordinatori, exclude = chi l'ha scritto; quelli dello
+  // stesso gruppo per la stessa persona arrivano insieme. Solo degli ultimi 3 giorni; al primo
+  // giro con questa funzione si segnano come già mandati senza inviarli (niente arretrati).
+  const extra = [].concat(X.moMsgs || [], X.noteMsgs || [], X.autoMsgs || []);
+  const recent = Date.now() - 3 * 86400000, groups = new Map();
+  for (const m of extra) {
+    if (!m || !m.key || sent[m.key] || (m.at && Date.parse(m.at) < recent)) continue;
+    if (!old.msgInit) { m.skip = true; }
+    const ex = new Set((m.exclude || []).map(x => String(x).toUpperCase()));
+    const to = new Set();
+    for (const t of m.to || []) { if (t === '*all*') people.forEach(p => to.add(p.orig)); else to.add(t); }
+    for (const t of to) {
+      if (ex.has(String(t).toUpperCase())) continue;
+      const g = (m.group || m.key) + '|' + t;
+      if (!groups.has(g)) groups.set(g, { owner: t, title: m.title, lines: [], tag: m.tag || m.group || 'msg', keys: [], url: m.url, skip: true });
+      const G = groups.get(g); G.lines.push(m.line || m.body || ''); G.keys.push(m.key); if (!m.skip) G.skip = false;
     }
+  }
+  for (const G of groups.values()) {
+    const body = G.lines.slice(0, 4).join('\n') + (G.lines.length > 4 ? `\ne altre ${G.lines.length - 4}` : '');
+    out.push({ owner: G.owner, title: G.title, body, tag: G.tag, url: G.url, keys: G.keys, skip: G.skip });
   }
   return out;
 }
 
 async function sendAll(X, messages, state) {
   const subs = Object.entries(X.subs || {});
+  // primo giro con i messaggi dell'app: si segnano come mandati, senza inviarli
+  messages = messages.filter(m => { if (!m.skip) return true; (m.keys || []).forEach(k => { state.sent[k] = Date.now(); }); return false; });
   if (!messages.length) { log('nessuna notifica da mandare'); return []; }
   if (!VAPID_PRIVATE) { log(`${messages.length} notifiche pronte ma manca il secret VAPID_PRIVATE: non mandate`); state.problem = 'Manca il secret VAPID_PRIVATE: le notifiche non partono.'; return []; }
   // una chiave sbagliata non deve fermare tutto: i calendari si salvano lo stesso e il problema resta scritto
@@ -131,9 +150,7 @@ async function sendAll(X, messages, state) {
   const dead = new Set();
   let ok = 0;
   for (const m of messages) {
-    // owner: un nome o '*coord*'; owners: più nomi, '*all*' (tutti) o '*coord*'; exclude: chi ha scritto
-    const hit = (o, s) => o === '*all*' ? true : o === '*coord*' ? coords.has(String(s.owner || '').toUpperCase()) : matches(s.owner, o);
-    const targets = subs.filter(([, s]) => (m.owners ? m.owners.some(o => hit(o, s)) : hit(m.owner, s)) && !(m.exclude || []).some(o => o !== '*all*' && hit(o, s)));
+    const targets = subs.filter(([, s]) => m.owner === '*coord*' ? coords.has(String(s.owner || '').toUpperCase()) : matches(s.owner, m.owner));
     for (const [id, s] of targets) {
       if (dead.has(id)) continue;
       try {
@@ -145,6 +162,7 @@ async function sendAll(X, messages, state) {
       }
     }
     if (m.key) state.sent[m.key] = Date.now();
+    (m.keys || []).forEach(k => { state.sent[k] = Date.now(); });
   }
   log(`notifiche: ${messages.length} messaggi, ${ok} consegnate, ${dead.size} telefoni da togliere`);
   return [...dead];
@@ -159,9 +177,7 @@ async function main() {
     if (!X || !X.people || X.people.length < 3) throw new Error('dati incompleti: non tocco niente');
     log(`${X.team}: ${X.people.length} persone, oggi ${X.today}`);
     writeCalendars(X);
-    const state = { schedule: X.schedule, reqIds: X.requests.map(r => r.id), sent: {} };
-    // se l'app pubblicata non prepara ancora le notifiche delle note, si tiene la memoria di prima
-    if (Array.isArray(X.noteMsgs)) state.noteKeys = X.noteMsgs.map(m => m.key); else if (old.noteKeys) state.noteKeys = old.noteKeys;
+    const state = { schedule: X.schedule, reqIds: X.requests.map(r => r.id), sent: {}, msgInit: 1 };
     const limit = Date.now() - 4 * 86400000;
     Object.entries(old.sent || {}).forEach(([k, t]) => { if (t > limit) state.sent[k] = t; });
     let dead = [];
