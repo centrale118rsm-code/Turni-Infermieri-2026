@@ -2744,6 +2744,25 @@
         .adm-tl li.k-req > i { border-color:#7c3aed; } .adm-tl li.k-req > i .material-icons-round { color:#7c3aed; }
         .adm-tl li.k-des > i { border-color:#16a34a; } .adm-tl li.k-des > i .material-icons-round { color:#16a34a; }
         .adm-tl li b { font-weight:700; } .adm-tl li small { display:block; color:var(--text-sec); font-size:.72rem; margin-top:1px; } .adm-tl-t { color:var(--text-sec); font-size:.7rem; font-weight:700; }
+        /* Attività di chi usa l'app (pannello admin) */
+        .act-tools { flex-wrap:wrap; gap:8px; }
+        .act-who { padding:7px 10px; border:1px solid var(--border); border-radius:10px; background:var(--bg-card); color:var(--text-main); font:700 .78rem 'Plus Jakarta Sans',sans-serif; max-width:100%; }
+        .act-sess { background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:12px 14px; margin:0 0 10px; }
+        .act-sess.on { border-color:#16a34a; box-shadow:0 0 0 1px #16a34a33; }
+        .act-sess-h { display:flex; align-items:center; gap:10px; }
+        .act-sess-h b { font-size:.86rem; } .act-sess-h small { display:block; color:var(--text-sec); font-size:.72rem; margin-top:2px; }
+        .act-live { color:#16a34a; font-weight:800; }
+        .act-steps { list-style:none; margin:10px 0 0; padding:0; border-top:1px dashed var(--border); }
+        .act-steps li { display:flex; align-items:flex-start; gap:8px; padding:6px 0; font-size:.8rem; color:var(--text-main); border-bottom:1px dashed var(--border); }
+        .act-steps li:last-child { border-bottom:none; }
+        .act-steps li > .material-icons-round { font-size:16px; color:#2563eb; margin-top:1px; }
+        .act-steps li.act-tap > .material-icons-round { color:#7c3aed; } .act-steps li.act-day > .material-icons-round, .act-steps li.act-open > .material-icons-round { color:#d97706; } .act-steps li.act-app > .material-icons-round { color:#64748b; }
+        .act-steps li small { display:block; color:var(--text-sec); font-size:.7rem; margin-top:1px; }
+        .act-h { flex:0 0 40px; color:var(--text-sec); font-size:.72rem; font-weight:800; font-variant-numeric:tabular-nums; padding-top:1px; }
+        .act-more { margin-top:8px; } .act-none { font-size:.76rem; margin-top:8px; }
+        .act-bars { display:flex; flex-direction:column; gap:6px; }
+        .act-bar { display:grid; grid-template-columns:minmax(0,1fr) 34%  28px; align-items:center; gap:8px; font-size:.76rem; }
+        .act-bar span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .act-bar i { height:8px; border-radius:6px; background:#2563eb; min-width:4px; } .act-bar b { text-align:right; font-variant-numeric:tabular-nums; }
         /* ruoli */
         .adm-roles { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
         .adm-role { background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:14px 16px; min-width:0; }
@@ -5086,6 +5105,7 @@ body.dark-mode #xl-view { background: #fff; }
                     <button class="admin-tab-btn" data-tab="consumi" onclick="switchAdminTab('consumi',this)"><span class="material-icons-round">data_usage</span><span class="adm-nav-l">Consumi Firebase</span><b class="adm-badge" id="adm-badge-consumi"></b></button>
                 </div></div>
                 <div class="adm-fold" data-fold="persone"><button class="adm-fold-h" onclick="admFoldToggle('persone')"><span class="material-icons-round">folder</span><span class="adm-nav-l">Persone e accessi</span><b class="adm-badge" id="adm-fbadge-persone"></b><span class="material-icons-round adm-fold-ar">expand_more</span></button><div class="adm-fold-b">
+                    <button class="admin-tab-btn" data-tab="attivita" onclick="switchAdminTab('attivita',this)"><span class="material-icons-round">travel_explore</span><span class="adm-nav-l">Attività</span></button>
                     <button class="admin-tab-btn" data-tab="persone" onclick="switchAdminTab('persone',this)"><span class="material-icons-round">contacts</span><span class="adm-nav-l">Scheda di ognuno</span></button>
                     <button class="admin-tab-btn" data-tab="accessi" onclick="switchAdminTab('accessi',this)"><span class="material-icons-round">insights</span><span class="adm-nav-l">Accessi</span><b class="adm-badge" id="adm-badge-accessi"></b></button>
                     <button class="admin-tab-btn" data-tab="identita" onclick="switchAdminTab('identita',this)"><span class="material-icons-round">how_to_reg</span><span class="adm-nav-l">Nomi e identità</span><b class="adm-badge" id="adm-badge-identita"></b></button>
@@ -5127,6 +5147,7 @@ body.dark-mode #xl-view { background: #fff; }
             <div class="admin-tab-panel active" id="admin-tab-home"><div id="adm-home"></div></div>
             <div class="admin-tab-panel" id="admin-tab-panoramica"><div id="adm-panoramica"></div></div>
             <div class="admin-tab-panel" id="admin-tab-motore"><div id="adm-motore"></div></div>
+            <div class="admin-tab-panel" id="admin-tab-attivita"><div id="adm-attivita"></div></div>
             <div class="admin-tab-panel" id="admin-tab-persone"><div id="adm-persone"></div></div>
             <div class="admin-tab-panel" id="admin-tab-ruoli"><div id="adm-ruoli"></div></div>
             <div class="admin-tab-panel" id="admin-tab-richieste"><div id="adm-richieste"></div></div>
@@ -7542,6 +7563,7 @@ body.dark-mode #xl-view { background: #fff; }
         home:       ['Pannello di controllo', 'Tutte le cartelle: tocca quello che vuoi controllare'],
         panoramica: ['Panoramica', 'Stato dell’app e cose da guardare'],
         motore:     ['Motore notifiche', 'Il servizio su GitHub che manda le notifiche e aggiorna i calendari'],
+        attivita:   ['Attività', 'Cosa guardano, cosa aprono e cosa toccano, passo per passo'],
         persone:    ['Scheda di ognuno', 'Chi entra, da quali dispositivi, cosa fa e cosa può fare'],
         ruoli:      ['Ruoli e permessi', 'Cosa può fare ogni tipo di account'],
         richieste:  ['Richieste del portale', 'Cambi turno, cessioni, ferie e permessi chiesti dal portale'],
@@ -7643,7 +7665,7 @@ body.dark-mode #xl-view { background: #fff; }
     }
     function admRenderTab() {
         if(!document.getElementById('admin-panel-modal') || document.getElementById('admin-panel-modal').style.display === 'none') return;
-        const f = { panoramica: admRenderPanoramica, errori: admRenderErrori, identita: admRenderIdentita, ruota: admRenderRuota, password: admRenderGate, account: admRenderAccounts, registro: admRenderRegistro, accessi: renderAdminAccessList, consumi: consRender, home: admRenderHome, motore: admRenderMotoreTab, persone: admRenderPersone, ruoli: admRenderRuoli, richieste: admRenderRichieste, desiderate: admRenderDesiderate, copie: admRenderCopie }[admTab];
+        const f = { panoramica: admRenderPanoramica, errori: admRenderErrori, identita: admRenderIdentita, ruota: admRenderRuota, password: admRenderGate, account: admRenderAccounts, registro: admRenderRegistro, accessi: renderAdminAccessList, consumi: consRender, home: admRenderHome, motore: admRenderMotoreTab, attivita: admRenderAttivita, persone: admRenderPersone, ruoli: admRenderRuoli, richieste: admRenderRichieste, desiderate: admRenderDesiderate, copie: admRenderCopie }[admTab];
         if(f) { try { f(); } catch(e) { console.warn('Pannello admin:', e); } }
     }
     const admLoadingHtml = () => `<div class="adm-empty"><span class="material-icons-round adm-spin">autorenew</span>Carico i dati…</div>`;
@@ -7868,13 +7890,13 @@ body.dark-mode #xl-view { background: #fff; }
     // motore delle notifiche, richieste del portale, ferie desiderate, copie di sicurezza.
     const ADM_FOLDERS = [
         { id:'stato',   name:'Stato e salute',    desc:'Funziona tutto? Errori, motore, consumi', icon:'monitor_heart', color:'#16a34a', tabs:['panoramica', 'errori', 'motore', 'consumi'] },
-        { id:'persone', name:'Persone e accessi', desc:'Chi entra, da dove e cosa fa',            icon:'groups',        color:'#2563eb', tabs:['account', 'persone', 'accessi', 'identita', 'ruoli'] },
+        { id:'persone', name:'Persone e accessi', desc:'Chi entra, da dove e cosa fa',            icon:'groups',        color:'#2563eb', tabs:['attivita', 'account', 'persone', 'accessi', 'identita', 'ruoli'] },
         { id:'turni',   name:'Turni e richieste', desc:'Modifiche, richieste, ferie desiderate',  icon:'edit_calendar', color:'#d97706', tabs:['registro', 'richieste', 'desiderate'] },
         { id:'dati',    name:'Dati e sicurezza',  desc:'Copie di sicurezza ed esportazione',      icon:'shield',        color:'#0f766e', tabs:['copie', 'esporta', 'password'] },
         { id:'config',  name:'Configurazione',    desc:'Colori, nomi, orari e avvisi per tutti',  icon:'tune',          color:'#7c3aed', tabs:['aspetto', 'operatori', 'turni', 'testi'] },
         { id:'svago',   name:'Svago',             desc:'Ruota della sfiga',                       icon:'celebration',   color:'#db2777', tabs:['ruota'] }
     ];
-    const ADM_TAB_ICON = { account:'manage_accounts', panoramica:'dashboard', errori:'bug_report', motore:'smart_toy', consumi:'data_usage', persone:'contacts', accessi:'insights', identita:'how_to_reg', ruoli:'verified_user',
+    const ADM_TAB_ICON = { attivita:'travel_explore', account:'manage_accounts', panoramica:'dashboard', errori:'bug_report', motore:'smart_toy', consumi:'data_usage', persone:'contacts', accessi:'insights', identita:'how_to_reg', ruoli:'verified_user',
         registro:'history', richieste:'inbox', desiderate:'beach_access', copie:'backup', esporta:'file_download', password:'lock', aspetto:'palette', operatori:'badge', turni:'schedule', testi:'campaign', bibbia:'menu_book', ruota:'casino', scherzo:'celebration' };
     function admFoldToggle(id) { vibrate(); const f = document.querySelector(`#admin-panel-modal .adm-fold[data-fold="${id}"]`); if(f) f.classList.toggle('open'); }
     function admBackHome() {
@@ -7897,6 +7919,7 @@ body.dark-mode #xl-view { background: #fff; }
             if(t === 'panoramica') { const i = admIssues(); return i.length ? [n(i.length, 'cosa da guardare', 'cose da guardare'), i[0].sev === 'err' ? 'err' : 'warn'] : ['tutto ok', 'ok']; }
             if(t === 'errori') { const e = admProblems(1); return e.length ? [n(e.length, 'tipo di errore', 'tipi di errore') + ' (24 h)', e.some(g => g.kind !== 'console') ? 'err' : 'warn'] : ['nessuno in 24 ore', 'ok']; }
             if(t === 'motore') { const M = admMotore(); if(!M) return [admMotoreData.pending ? 'controllo…' : 'GitHub non risponde', '']; return ['ultimo giro ' + admAgo(M.last), M.failed24 || !M.ok ? 'err' : Date.now() - M.last > 36e5 ? 'warn' : 'ok']; }
+            if(t === 'attivita') { const t0 = new Date().setHours(0, 0, 0, 0); const p = new Set(admReal().filter(x => (admMs(x.lastActive) || admMs(x.startTime)) >= t0).map(admSessName)); return [p.size + (p.size === 1 ? ' persona' : ' persone') + ' oggi', p.size ? 'ok' : '']; }
             if(t === 'persone') { const p = admPeople().filter(x => x.sess.length); return [n(p.length, 'persona attiva', 'persone attive') + ' (14 gg)', '']; }
             if(t === 'accessi') { const t0 = new Date(); t0.setHours(0, 0, 0, 0); const s = admReal().filter(x => admMs(x.startTime) >= t0.getTime()); const on = admReal().filter(x => x.online).length; return [n(s.length, 'accesso', 'accessi') + ' oggi' + (on ? ' · ' + on + ' online' : ''), on ? 'ok' : '']; }
             if(t === 'identita') { const m = admIdentityRows().filter(r => r.active.length > 1); return m.length ? [n(m.length, 'nome doppio', 'nomi doppi'), 'warn'] : ['', '']; }
@@ -8044,6 +8067,7 @@ body.dark-mode #xl-view { background: #fff; }
                 <div class="adm-card"><h4><span class="material-icons-round">devices</span>Dispositivi usati</h4>${Object.keys(dv).length ? `<div class="adm-rows">${Object.entries(dv).sort((a, b) => b[1].last - a[1].last).map(([k, v]) => `<div class="adm-row"><span class="material-icons-round">${/iphone|android|telefono|mobile/i.test(k) ? 'smartphone' : /ipad|tablet/i.test(k) ? 'tablet' : 'computer'}</span><div><b>${admEsc(k)}</b><small>${v.n} accessi · ultimo ${admAgo(v.last)}</small></div></div>`).join('')}</div>` : '<div class="adm-empty sm"><span class="material-icons-round">devices</span>Nessun dispositivo negli ultimi ' + ADM_DAYS + ' giorni</div>'}
                     ${idRow && idRow.active.length ? `<div class="adm-row-act"><button class="adm-btn sm" onclick="admGo('identita')"><span class="material-icons-round">how_to_reg</span>Nomi e identità</button></div>` : ''}</div>
             </div>
+            <div class="adm-card"><h4><span class="material-icons-round">travel_explore</span>Cosa guarda e cosa tocca</h4>${p.sess.length ? p.sess.slice().sort((a, b) => (admMs(b.lastActive) || admMs(b.startTime)) - (admMs(a.lastActive) || admMs(a.startTime))).slice(0, 10).map(s => actSessionCard(s, false)).join('') + (p.sess.length > 10 ? `<button class="adm-btn sm" onclick="actWho='${admEsc(p.name).replace(/'/g, '&#39;')}';actPeriod=14;admGo('attivita')"><span class="material-icons-round">travel_explore</span>Tutte le ${p.sess.length} aperture</button>` : '') : '<div class="adm-empty sm"><span class="material-icons-round">hourglass_empty</span>Nessuna apertura negli ultimi ' + ADM_DAYS + ' giorni</div>'}</div>
             <div class="adm-card"><h4><span class="material-icons-round">timeline</span>Cosa ha fatto</h4>${ev.length ? `<ul class="adm-tl">${ev.slice(0, 80).map(e => `<li class="k-${e.k}"><i><span class="material-icons-round">${e.ico}</span></i><span class="adm-tl-t">${admWhen(e.t)}</span><div>${e.h}</div>${e.s ? `<small>${admEsc(e.s)}</small>` : ''}</li>`).join('')}</ul>${ev.length > 80 ? `<small class="adm-muted">Mostrate le ultime 80.</small>` : ''}` : '<div class="adm-empty sm"><span class="material-icons-round">hourglass_empty</span>Nessuna attività registrata</div>'}</div>`;
     }
 
@@ -8456,7 +8480,7 @@ body.dark-mode #xl-view { background: #fff; }
         document.getElementById('access-detail-last').innerText = formatLastActive(a.lastActive);
         const startMs = tsToMillis(a.startTime) || Date.now();
         document.getElementById('access-detail-body').dataset.start = startMs;
-        renderAccessDetailHistory(a.viewHistory || []);
+        renderAccessDetailHistory(a.viewHistory || [], a.acts || []);
         let m = document.getElementById('access-detail-modal'); m.style.display = 'flex';
         setTimeout(() => m.classList.add('open'), 10);
         if(!accessDetailTicker) accessDetailTicker = setInterval(refreshAccessDetailDuration, 1000);
@@ -8475,8 +8499,9 @@ body.dark-mode #xl-view { background: #fff; }
         const h = Math.floor(diff/3600000), m = Math.floor((diff%3600000)/60000), s = Math.floor((diff%60000)/1000);
         document.getElementById('access-detail-duration').innerText = h > 0 ? `${h}h ${String(m).padStart(2,'0')}m` : `${m}m ${String(s).padStart(2,'0')}s`;
     }
-    function renderAccessDetailHistory(history) {
+    function renderAccessDetailHistory(history, acts) {
         const c = document.getElementById('access-detail-history'); if(!c) return;
+        if(acts && acts.length) { c.innerHTML = `<ul class="act-steps" style="margin:0 16px">${actSteps({ viewHistory: history, acts }).reverse().map(actStepHtml).join('')}</ul>`; return; }
         if(!history || history.length === 0) { c.innerHTML = `<div class="admin-empty"><span class="material-icons-round">visibility_off</span><br>Nessuna cronologia disponibile.</div>`; return; }
         const sorted = history.slice().reverse();
         c.innerHTML = sorted.map(h => `<div class="history-item">
@@ -24250,6 +24275,179 @@ function ccNavMore(force) {
         .au-b.ghost { background:var(--bg, #f1f5f9); color:var(--text, #334155); border:1px solid var(--border, #e2e8f0); }
         .au-b .material-icons-round { font-size:18px; }`;
         document.head.appendChild(s);
+    }
+</script>
+<script>
+    // ═══ ATTIVITÀ DI CHI USA L'APP ═══════════════════════════════════════
+    // Per il pannello admin (cartella "Persone e accessi" › "Attività"): cosa guarda (le schermate,
+    // già in viewHistory), cosa apre e cosa tocca (pulsanti, voci di menu, caselle del calendario,
+    // "chi è in turno"), quando entra, esce e torna. Tutto finisce nella sessione, campo "acts"
+    // (al massimo ACT_MAX voci), con una sola scrittura ogni 8 secondi al più.
+    // Non si salva MAI quello che si scrive nei campi di testo né le password: solo cosa si tocca.
+    // Stesso codice nelle app infermieri e autisti: cambia solo la raccolta delle sessioni.
+    const ACT_MAX = 150;
+    let sessionActs = [], actDirty = false, actTimer = null, actHiddenAt = 0;
+    const actRef = () => typeof asSessRef === 'function' ? asSessRef() : db.collection('infermieri26_accessi');
+    const ACT_ICON_WORDS = { close:'Chiudi', clear:'Chiudi', arrow_back:'Indietro', arrow_back_ios:'Indietro', menu:'Menu ☰', refresh:'Aggiorna', search:'Cerca', more_vert:'Altro', more_horiz:'Altro',
+        chevron_left:'Indietro', chevron_right:'Avanti', navigate_before:'Indietro', navigate_next:'Avanti', notifications:'Notifiche', notifications_active:'Notifiche', settings:'Opzioni', tune:'Opzioni',
+        share:'Condividi', print:'Stampa', picture_as_pdf:'PDF', delete:'Elimina', delete_outline:'Elimina', edit:'Modifica', add:'Aggiungi', send:'Invia', today:'Oggi', help:'Guida', help_outline:'Guida',
+        info:'Informazioni', expand_more:'Apri', expand_less:'Chiudi', person:'La mia pagina', account_circle:'Account', chat:'Chat', forum:'Chat', check:'Conferma', done:'Conferma', undo:'Annulla',
+        dark_mode:'Tema scuro', light_mode:'Tema chiaro', filter_list:'Filtro', calendar_month:'Calendario', event:'Calendario', zoom_in:'Ingrandisci', zoom_out:'Rimpicciolisci', fullscreen:'Schermo intero' };
+    const actClean = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    const actCut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+    function actView() { try { return currentViewLabel || ''; } catch(e) { return ''; } }
+    function trackAct(k, w, d) {
+        try {
+            if(typeof SERVER_MODE !== 'undefined' && SERVER_MODE) return;
+            w = actCut(actClean(w), 90); d = actCut(actClean(d), 120); if(!w) return;
+            const now = Date.now(), last = sessionActs[sessionActs.length - 1];
+            if(last && last.w === w && last.d === d && now - last.t < 1500) return;   // doppio tocco, o etichetta + casella
+            sessionActs.push({ t: now, k, w, d, v: actCut(actClean(actView()), 60) });
+            if(sessionActs.length > ACT_MAX) sessionActs.splice(0, sessionActs.length - ACT_MAX);
+            actDirty = true; clearTimeout(actTimer); actTimer = setTimeout(actFlush, 8000);
+        } catch(e) {}
+    }
+    function actFlush() {
+        clearTimeout(actTimer); actTimer = null;
+        if(!actDirty || typeof fbReady === 'undefined' || !fbReady || typeof sessionId === 'undefined') return;
+        if(typeof fbAuth !== 'undefined' && fbAuth && !fbAuth.currentUser) { actTimer = setTimeout(actFlush, 8000); return; }   // aspetta l'accesso a Firebase
+        actDirty = false;
+        let who = null; try { who = userIdentity || null; } catch(e) {}
+        actRef().doc(sessionId).set({ acts: sessionActs.slice(), actCount: sessionActs.length, app: (typeof DATA_NS !== 'undefined' && DATA_NS) ? 'prova' : 'ufficiale', identity: who, via: actVia(),
+            lastActive: firebase.firestore.FieldValue.serverTimestamp() }, { merge:true }).catch(() => { actDirty = true; });
+    }
+    // Chi c'è dietro un "Ospite": l'account con cui si è entrati (autista nell'app infermieri e viceversa, familiare)
+    function actVia() {
+        try { const a = typeof ACCT_RO !== 'undefined' ? ACCT_RO : null; if(!a) return '';
+            if(a.view === 'fam') return 'familiare' + (a.famOf ? ' di ' + a.famOf : '');
+            return ((a.team === 'aut' ? 'autista ' : a.team === 'inf' ? 'infermiere ' : '') + (a.name || '')).trim(); } catch(e) { return ''; }
+    }
+    // Nome leggibile di quello che è stato toccato: aria-label, title, testo visibile (senza i nomi delle icone)
+    function actLabel(el) {
+        const a = el.getAttribute('aria-label') || el.getAttribute('title') || (el.dataset && el.dataset.act);
+        if(a) return actClean(a);
+        if(el.tagName === 'SELECT') { const o = el.options[el.selectedIndex]; return o ? actClean(o.text) : ''; }
+        if(el.tagName === 'INPUT') {   // casella o scelta: il testo dell'etichetta e com'è rimasta
+            const lb = (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) || el.closest('label');
+            const t = lb ? actClean(lb.textContent) : (el.name || '');
+            return t ? t + (el.type === 'checkbox' ? (el.checked ? ' → acceso' : ' → spento') : '') : '';
+        }
+        if((el.textContent || '').length > 400) return '';   // un contenitore grande, non un pulsante
+        const c = el.cloneNode(true);
+        c.querySelectorAll('.material-icons-round, .material-icons, .material-symbols-outlined, .material-symbols-rounded, svg, script, style, input, select, textarea').forEach(x => x.remove());
+        let t = actClean(c.textContent);
+        if(!t) { const ic = el.querySelector('.material-icons-round, .material-icons, .material-symbols-outlined, .material-symbols-rounded'); const n = ic ? actClean(ic.textContent) : ''; if(n) t = ACT_ICON_WORDS[n] || n.replace(/_/g, ' '); }
+        if(!t && el.tagName === 'IMG') t = el.alt || '';
+        return t;
+    }
+    // Dove è stato toccato: il titolo della finestra aperta, se c'è
+    function actWhere(el) {
+        const box = el.closest('[role="dialog"], .modal-content, .cc-scope, [id$="-modal"], [id$="-sheet"]'); if(!box) return '';
+        const h = box.querySelector('h1, h2, h3, h4, .modal-title, .sheet-title'); return h ? actCut(actClean(h.textContent), 60) : '';
+    }
+    document.addEventListener('click', e => {
+        try {
+            const el = e.target && e.target.closest && e.target.closest('button, a, [onclick], [role="button"], [role="tab"], [role="menuitem"], summary, label, select, input[type="checkbox"], input[type="radio"]');
+            if(!el) return;
+            if(el.closest('#admin-panel-modal, #access-detail-modal')) return;   // il pannello admin non si registra
+            if(el.tagName === 'LABEL' && el.querySelector('input[type="checkbox"], input[type="radio"]')) return;   // si registra la casella
+            const oc = String(el.getAttribute('onclick') || '');
+            if(/^\s*event\.stopPropagation\(\)\s*;?\s*$/.test(oc)) return;
+            const w = actLabel(el); if(!w) return;
+            const where = actWhere(el);
+            trackAct('tap', w, where && where !== w ? 'in «' + where + '»' : '');
+        } catch(err) {}
+    }, true);
+    document.addEventListener('change', e => {
+        try { const el = e.target; if(!el || el.tagName !== 'SELECT' || el.closest('#admin-panel-modal')) return;
+            const lb = (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)); trackAct('tap', (lb ? actClean(lb.textContent) + ': ' : 'Scelto: ') + actLabel(el), ''); } catch(err) {}
+    }, true);
+    // entra, esce, torna
+    document.addEventListener('visibilitychange', () => {
+        if(document.visibilityState === 'hidden') { actHiddenAt = Date.now(); trackAct('app', 'Ha lasciato l’app', ''); actFlush(); }
+        else if(actHiddenAt && Date.now() - actHiddenAt > 60000) { const m = Math.round((Date.now() - actHiddenAt) / 60000); trackAct('app', 'È tornato nell’app', 'dopo ' + (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min')); }
+    });
+    window.addEventListener('pagehide', () => { try { actFlush(); } catch(e) {} });
+    // caselle del calendario e "chi è in turno": dicono anche il giorno e la persona
+    function actRowDate(i) { try { const r = finalData[i]; return r ? parseInt(r[1].v) + ' ' + String(r[0].v || '').toLowerCase() : ''; } catch(e) { return ''; } }
+    function actColName(c) { try { const h = finalData[0][c]; return actClean(h && h.v !== undefined ? h.v : h); } catch(e) { return ''; } }
+    function actWrap(name, fn) {
+        const o = window[name]; if(typeof o !== 'function' || o._act) return;
+        const w = function() { try { fn.apply(this, arguments); } catch(e) {} return o.apply(this, arguments); };
+        w._act = true; window[name] = w;
+    }
+    actWrap('handleCellClick', (r, c, month, day, wd, val) => { const n = actColName(c), v = actClean(val); trackAct('day', 'Ha aperto il turno' + (n ? ' di ' + n : '') + ' del ' + day + ' ' + String(month || '').toLowerCase(), v ? 'casella: ' + v : 'casella vuota'); });
+    actWrap('dayStaffOpen', i => { const d = actRowDate(i); trackAct('day', 'Ha guardato chi è in turno' + (d ? ' il ' + d : ''), ''); });
+    actWrap('openRepCal', () => trackAct('open', 'Ha aperto il calendario reperibilità', ''));
+    setTimeout(() => trackAct('app', 'Ha aperto l’app', (() => { try { return getDeviceLabel(); } catch(e) { return ''; } })()), 1500);
+
+    // ── Pannello admin: lettura ───────────────────────────────────────────
+    // Passi di una sessione in ordine di tempo: schermate guardate (viewHistory) + tocchi (acts).
+    function actSteps(s) {
+        const out = [];
+        (s.viewHistory || []).forEach(v => { if(v && v.view && v.view !== 'Avvio app') out.push({ t: +v.time || 0, k: 'view', w: v.view, d: '' }); });
+        (s.acts || []).forEach(a => { if(a && a.w) out.push(a); });
+        return out.sort((a, b) => a.t - b.t);
+    }
+    const ACT_KIND = { view: ['visibility', 'Ha guardato'], tap: ['touch_app', 'Ha toccato'], day: ['calendar_today', ''], open: ['open_in_new', ''], app: ['phone_iphone', ''] };
+    function actStepHtml(a) {
+        const K = ACT_KIND[a.k] || ACT_KIND.tap, hh = a.t ? new Date(a.t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
+        const txt = a.k === 'view' ? `Ha guardato <b>${admEsc(a.w)}</b>` : a.k === 'tap' ? `Ha toccato <b>«${admEsc(a.w)}»</b>` : `<b>${admEsc(a.w)}</b>`;
+        const sub = [a.d, a.k === 'tap' && a.v && !/^in «/.test(a.d || '') ? 'in ' + a.v : ''].filter(Boolean).join(' · ');
+        return `<li class="act-${a.k}"><span class="act-h">${hh}</span><span class="material-icons-round">${K[0]}</span><div>${txt}${sub ? `<small>${admEsc(sub)}</small>` : ''}</div></li>`;
+    }
+    const actOpen = new Set();
+    function actToggle(id) { vibrate(); actOpen.has(id) ? actOpen.delete(id) : actOpen.add(id); admRenderTab(); }
+    function actDur(s) { const st = admMs(s.startTime), la = admMs(s.lastActive) || st, m = Math.max(0, Math.round((la - st) / 60000)); return m < 1 ? 'meno di un minuto' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
+    function actSessionCard(s, showName) {
+        const steps = actSteps(s), open = actOpen.has(s.id), shown = open ? steps : steps.slice(-8);
+        const st = admMs(s.startTime) || (steps[0] && steps[0].t), la = admMs(s.lastActive) || st;
+        const on = s.online && la > Date.now() - 100000, nm = admSessName(s);
+        const nViews = steps.filter(x => x.k === 'view').length, nTaps = steps.filter(x => x.k === 'tap' || x.k === 'day' || x.k === 'open').length;
+        const day = st ? new Date(st).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+        const hm = ms => ms ? new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '—';
+        return `<div class="act-sess${on ? ' on' : ''}">
+            <div class="act-sess-h">${showName ? `<span class="adm-av${on ? ' on' : ''}">${admEsc(admInit(nm))}</span>` : ''}<div><b>${showName ? admEsc(nm) + ' · ' : ''}${admEsc(day)}, ${hm(st)}–${on ? 'adesso' : hm(la)}</b>
+                <small>${admEsc(s.device || 'Dispositivo')} · ${actDur(s)} · ${nViews} ${nViews === 1 ? 'schermata' : 'schermate'}, ${nTaps} ${nTaps === 1 ? 'tocco' : 'tocchi'}${s.app === 'prova' ? ' · app di prova' : ''}${on ? ' · <span class="act-live">online</span>' : ''}</small></div></div>
+            ${steps.length ? `<ul class="act-steps">${shown.map(actStepHtml).join('')}</ul>${steps.length > shown.length || open ? `<button class="adm-btn sm act-more" onclick="actToggle('${admEsc(s.id)}')"><span class="material-icons-round">${open ? 'expand_less' : 'expand_more'}</span>${open ? 'Mostra solo gli ultimi' : 'Mostra tutti i ' + steps.length + ' passi'}</button>` : ''}`
+                : `<div class="adm-muted act-none">${s.acts ? 'Ha solo aperto l’app.' : 'Sessione di una versione dell’app che non registrava ancora i tocchi.'}</div>`}
+        </div>`;
+    }
+
+    // ── Scheda "Attività" ─────────────────────────────────────────────────
+    let actPeriod = 1, actWho = '', actQ = '';
+    function admRenderAttivita() {
+        const box = document.getElementById('adm-attivita'); if(!box) return;
+        if(!admData) { box.innerHTML = admLoadingHtml(); return; }
+        const from = actPeriod === 1 ? new Date().setHours(0, 0, 0, 0) : Date.now() - actPeriod * 864e5;
+        const all = admReal().filter(s => (admMs(s.lastActive) || admMs(s.startTime)) >= from);
+        const names = [...new Set(all.map(admSessName))].sort((a, b) => a.localeCompare(b));
+        const q = actQ.trim().toLowerCase();
+        const list = all.filter(s => !actWho || admSessName(s) === actWho)
+            .filter(s => !q || [admSessName(s), s.device].concat(actSteps(s).map(x => x.w + ' ' + (x.d || ''))).some(x => String(x || '').toLowerCase().includes(q)))
+            .sort((a, b) => (admMs(b.lastActive) || admMs(b.startTime)) - (admMs(a.lastActive) || admMs(a.startTime)));
+        const steps = [].concat(...list.map(actSteps));
+        const top = k => { const m = {}; steps.filter(x => k.includes(x.k) && !/^(Chiudi|Indietro|Annulla|OK|Ok)$/.test(x.w)).forEach(x => { m[x.w] = (m[x.w] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 8); };
+        const bars = arr => { const mx = Math.max(1, ...arr.map(x => x[1])); return arr.length ? `<div class="act-bars">${arr.map(([l, n]) => `<div class="act-bar"><span>${admEsc(l)}</span><i style="width:${Math.round(n / mx * 100)}%"></i><b>${n}</b></div>`).join('')}</div>` : '<div class="adm-empty sm"><span class="material-icons-round">hourglass_empty</span>Ancora niente</div>'; };
+        const people = new Set(list.map(admSessName)).size, on = list.filter(s => s.online && admMs(s.lastActive) > Date.now() - 100000).length;
+        const seg = [[1, 'Oggi'], [3, '3 giorni'], [7, '7 giorni'], [14, '14 giorni']].map(([v, l]) => `<button class="${actPeriod === v ? 'on' : ''}" onclick="actPeriod=${v};admRenderAttivita()">${l}</button>`).join('');
+        box.innerHTML = `<div class="adm-note"><span class="material-icons-round">info</span><div>Per ogni volta che qualcuno apre l’app: <b>cosa guarda</b> (le schermate), <b>cosa apre e tocca</b> (pulsanti, menu, caselle del calendario) e <b>quando entra ed esce</b>, in ordine di tempo. Non si vede mai cosa scrive nei campi di testo.</div></div>
+            <div class="adm-toolbar act-tools"><div class="adm-seg">${seg}</div>
+                <select class="act-who" onchange="actWho=this.value;admRenderAttivita()"><option value="">Tutte le persone</option>${names.map(n => `<option${n === actWho ? ' selected' : ''}>${admEsc(n)}</option>`).join('')}</select>
+                <div class="adm-search"><span class="material-icons-round">search</span><input type="search" placeholder="Cerca (es. reperibilità, Mi offro)" value="${admEsc(actQ)}" oninput="actQ=this.value;admRenderAttivita();const i=document.querySelector('#adm-attivita input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}"></div></div>
+            <div class="adm-kpis">
+                ${admKpi(on ? 'wifi_tethering' : 'groups', people, 'Persone', on ? on + ' online adesso' : 'nel periodo', on ? 'ok' : people ? 'info' : 'muted')}
+                ${admKpi('login', list.length, 'Aperture', 'dell’app', 'info')}
+                ${admKpi('visibility', steps.filter(x => x.k === 'view').length, 'Schermate', 'guardate', 'info')}
+                ${admKpi('touch_app', steps.filter(x => x.k !== 'view' && x.k !== 'app').length, 'Tocchi', 'pulsanti e caselle', 'info')}
+            </div>
+            <div class="adm-grid2">
+                <div class="adm-card"><h4><span class="material-icons-round">visibility</span>Cosa guardano di più</h4>${bars(top(['view']))}</div>
+                <div class="adm-card"><h4><span class="material-icons-round">touch_app</span>Cosa toccano di più</h4>${bars(top(['tap', 'open']))}</div>
+            </div>
+            <div class="adm-sec-h"><span class="material-icons-round">timeline</span>Passo per passo, dalla più recente</div>
+            ${list.length ? list.slice(0, 60).map(s => actSessionCard(s, true)).join('') + (list.length > 60 ? `<small class="adm-muted">Mostrate le 60 più recenti: scegli una persona per vedere le altre.</small>` : '')
+                : '<div class="adm-empty"><span class="material-icons-round">hourglass_empty</span>Nessuna attività con questi filtri</div>'}`;
     }
 </script>
 </body>
