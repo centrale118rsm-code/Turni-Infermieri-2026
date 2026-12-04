@@ -3,9 +3,9 @@
 // pagina, librerie, caratteri ed Excel restano in una copia sul dispositivo.
 // Con la rete si scarica sempre la versione nuova (pagina ed Excel: prima Internet, poi la copia).
 // Il nome della cache è solo di questa app: le altre app dello stesso sito (autisti, infermieri
-// prova) hanno le loro cache e non si toccano. Per buttare la copia vecchia basta cambiare v1.
+// ufficiale) hanno le loro cache e non si toccano. Per buttare la copia vecchia basta cambiare v1.
 const CACHE_PREFIX = 'ufficiale-infermieri-';
-const CACHE_NAME = CACHE_PREFIX + 'v1';
+const CACHE_NAME = CACHE_PREFIX + 'v4';
 const OLD_CACHES = [];
 
 const urlsToCache = [
@@ -13,8 +13,11 @@ const urlsToCache = [
   './index.html',
   './manifest.json',
   './logo.png',
-  './icon-118.png',
-  './icon-118-192.png'
+  './splash-logo.webp',
+  './icon-uff-inf-512.png',
+  './icon-uff-inf-192.png',
+  './gioco/gioco.js',
+  './gioco/gioco.css'
 ];
 // librerie e caratteri presi da Internet che servono anche senza rete
 const CDN_HOSTS = ['www.gstatic.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
@@ -74,8 +77,8 @@ self.addEventListener('push', (event) => {
   const title = d.title || 'Turni 118';
   event.waitUntil(self.registration.showNotification(title, {
     body: d.body || '',
-    icon: 'icon-118-192.png',
-    badge: 'icon-118-192.png',
+    icon: 'icon-uff-inf-192.png',
+    badge: 'icon-uff-inf-192.png',
     tag: d.tag || undefined,
     renotify: !!d.tag,
     data: { url: d.url || './' }
