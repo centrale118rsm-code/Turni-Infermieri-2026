@@ -23903,9 +23903,12 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
                 await db.collection(coll).doc(id).update({ accepted: true, acceptedBy: me, acceptedAt: now });
                 // come il portale: lo scambio entra nei turni (turno_overrides, id = id della richiesta)
                 if (r.dateFrom) await db.collection('turno_overrides').doc(id).set({ date: r.dateFrom, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
+                // riposo restituito in un altro giorno (stessa richiesta): quel giorno lo scambio si fa al contrario, come nel portale
+                if (r.restDateOther) await db.collection('turno_overrides').doc(id + '_riposo').set({ date: r.restDateOther, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
             } else {
                 await db.collection(coll).doc(id).update({ refused: true, refusedBy: me, refusedAt: now, obscured: true });
                 await db.collection('turno_overrides').doc(id).delete().catch(() => {});
+                await db.collection('turno_overrides').doc(id + '_riposo').delete().catch(() => {});
             }
             delete AV_ASKS[id];
             const n = avFind('ask_' + id); if (n) { n.read = true; n.title = ok ? 'Cambio turno accettato' : 'Cambio turno rifiutato'; n.kind = ok ? 'esito_ok' : 'esito_no'; avSave(); }
