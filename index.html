@@ -9020,7 +9020,11 @@ body.dark-mode #xl-view { background: #fff; }
                 { id:'mesi', icon:'date_range', label:'Vai a un mese', desc:'Scegli il mese (anche dell’anno dopo)', color: MN_COLORS.cal, run: () => toggleMonthDropdown() },
                 { id:'calview', icon:'view_day', label:'Vista', desc:'Ora: ' + ({ normale:'tabella', compatta:'compatta', giorni:'giorno per giorno', insieme:'anno intero', excel:'come l’Excel' })[vw] || 'tabella' + ' · scegli tu', color: MN_COLORS.cal, run: () => openCalViewPicker() },
                 { id:'legend', icon:'palette', label:'Legenda colori', desc:'Cosa vuol dire ogni colore e segno', color: MN_COLORS.cal, run: () => openColorLegend() },
-                { id:'replist', icon:'phone_in_talk', label:'Reperibili del mese', desc:'Chi è reperibile in ogni fascia, cessioni comprese', color:'#dc2626', run: () => openRepList() },
+                // 05/12/2026 (Mat): "Reperibilità" apre la scelta tra Reperibili del mese e Calendario reperibilità
+                { id:'rep', icon:'phone_in_talk', label:'Reperibilità', desc:'Reperibili del mese e calendario per cedere o prendere le fasce', color:'#dc2626', children: [
+                    { id:'replist', icon:'table_view', label:'Reperibili del mese', desc:'Chi è reperibile in ogni fascia, cessioni comprese', color:'#dc2626', run: () => openRepList() },
+                    /acct-(ro|fam)\b/.test(document.documentElement.className) ? null : { id:'repcal', icon:'calendar_month', label:'Calendario reperibilità', desc:'Le tue fasce: cedile o prendi quelle dei colleghi', color:'#2563eb', run: () => openRepCal() }
+                ] },
                 { id:'print', icon:'print', label:'Stampa del mese', desc:'PDF dei turni per la bacheca', color: MN_COLORS.cal, run: () => printMonthPick() },
                 { id:'phonecal', icon:'phone_iphone', label:'Turni nel calendario del telefono', desc:'I tuoi turni dentro il calendario del telefono, aggiornati da soli', color: MN_COLORS.cal, run: () => openOptionsCal() },
                 hasYears ? { id:'years', icon:'history', label:'Anni passati', desc:'Gli anni archiviati, in sola lettura', color: MN_COLORS.cal, run: () => openYearPicker() } : null
@@ -21937,6 +21941,15 @@ async function moVolToggle(k) {
     moAfterChange();
 }
 function mobIsOpen() { const m = document.getElementById('mob-modal'); return !!m && m.classList.contains('open'); }
+// 05/12/2026 (Mat): calendario più bello e più completo. Due viste:
+//  • MESE: calendario vero (lun-dom) con le mie reperibilità in blu e l'orario scritto nella
+//    casella, una striscia con le 4 fasce del giorno (blu mia, rossa ceduta, verde volontario),
+//    il pallino rosso con le fasce da prendere; sotto il giorno scelto con le 4 fasce e i tasti,
+//    le fasce cedute dai colleghi da prendere e le mie prossime reperibilità.
+//  • ELENCO: la tabella di prima (35 giorni, chi è reperibile in ogni fascia).
+// In alto il riepilogo del mese: mie fasce e ore, cedute, prese dai colleghi, da prendere.
+let mobView = (() => { try { return localStorage.getItem('mob_view_v1') === 'elenco' ? 'elenco' : 'mese'; } catch(e) { return 'mese'; } })();
+let mobMonth = null, mobDay = null;
 function openRepCal() {
     try { closeMenu(); } catch(e) {}
     vibrate(); mobStyle();
@@ -21951,7 +21964,8 @@ function openRepCal() {
             new MutationObserver(syncModalHistoryState).observe(m, { attributes: true, attributeFilter: ['class'] });
         } catch(e) {}
     }
-    mobSel = null; mobRender();
+    const today = ymd(new Date());
+    mobSel = null; mobMonth = today.slice(0, 7); mobDay = today; mobRender();
     m.style.display = 'flex'; setTimeout(() => m.classList.add('open'), 10);
     setTimeout(() => { const t = document.querySelector('#mob-body .mob-scroll'); if(t) t.scrollTop = 0; }, 20);
 }
@@ -21963,28 +21977,140 @@ function closeRepCal() {
 function mobCap(n) { return String(n || '').toLowerCase().replace(/(^|[\s'])\S/g, c => c.toUpperCase()); }   // ROSSI MARIO → Rossi Mario (sta meglio nelle caselle)
 function mobPick(k) { vibrate(); mobSel = k && mobSel !== k ? k : null; mobRender(); }
 function mobGive(k, i) { const d = myCalDriver(); if(!d) return; const n = moVols(k).filter(x => x !== d.originalName)[i]; if(n) moAccept(k, n); }
-function mobRender() {
+function mobSetView(v) { vibrate(); mobView = v; mobSel = null; try { localStorage.setItem('mob_view_v1', v); } catch(e) {} mobRender(true); }
+function mobGoMonth(n) {
+    vibrate(); const [y, m] = mobMonth.split('-').map(Number), x = new Date(y, m - 1 + n, 1), mk = ymd(x).slice(0, 7), r = mobMonthRange();
+    if(mk < r[0] || mk > r[1]) return;
+    mobMonth = mk; const today = ymd(new Date()); mobDay = today.slice(0, 7) === mk ? today : mk + '-01'; mobRender(true);
+}
+function mobGoDay(date) { vibrate(); mobDay = date; mobMonth = date.slice(0, 7); mobRender(); const p = document.getElementById('mob-daypanel'); if(p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+// mesi che si possono sfogliare: dall'inizio dei dati (o dal mese prima di oggi) all'ultimo mese con reperibilità
+function mobMonthRange() {
+    const ks = Object.keys(repData().days).sort(), now = ymd(new Date()).slice(0, 7);
+    let a = ks.length ? ks[0].slice(0, 7) : now, b = ks.length ? ks[ks.length - 1].slice(0, 7) : now;
+    if(a > now) a = now; if(b < now) b = now; return [a, b];
+}
+// cosa è una fascia per me: mine (mia), mced (mia, la sto cedendo), take (ceduta da un collega, posso prenderla),
+// ced (ceduta ma non posso), iv (mi offro io), vol (c'è un volontario), oth (di un collega), none, past
+function mobState(k, me, d, R) {
+    const [date, s] = moSplit(k), who = ((R.days[date] || [])[s]) || '', ced = !!moData.cerca[k], vols = moVols(k);
+    if(!moAlive(k)) return who && who === me ? 'mine past' : 'past';
+    if(who && who === me) return ced ? 'mced' : vols.length ? 'mine mvol' : 'mine';
+    if(ced) return d && !moBlock(d, date, s, R) ? 'take' : 'ced';
+    if(vols.includes(me)) return 'iv';
+    if(vols.length) return 'vol';
+    return who ? 'oth' : 'none';
+}
+const MOB_H0 = [0, 7, 13, 20], MOB_H1 = [7, 13, 20, 24];
+// fasce vicine unite in un orario: [2,3] → "13-24"
+function mobRanges(slots) {
+    const out = []; slots.slice().sort().forEach(s => { const l = out[out.length - 1]; if(l && l[1] === s - 1) l[1] = s; else out.push([s, s]); });
+    return out.map(([a, b]) => String(MOB_H0[a]).padStart(2, '0') + '-' + String(MOB_H1[b]).padStart(2, '0'));
+}
+function mobInit(n) { const p = String(repDisplayName(n) || n || '').trim().split(/\s+/); return ((p[0] || '')[0] || '') + ((p[1] || '')[0] || ''); }
+function mobHoliday(date) { const dt = repDateObj(date); return (typeof HOLIDAYS !== 'undefined' && HOLIDAYS[`${dt.getMonth()}-${dt.getDate()}`]) || ''; }
+// numeri del mese per l'operatore scelto
+function mobStats(me, mk, d, R) {
+    const st = { n: 0, min: 0, ced: 0, via: 0, prese: 0, take: 0 };
+    Object.keys(R.days).forEach(date => { if(date.slice(0, 7) !== mk) return;
+        (R.days[date] || []).forEach((w, s) => { const tit = repTitolareOfSlot(R, date, s);
+            if(w === me) { st.n++; st.min += REP_SLOTS[s].minutes; if(tit && tit !== me) st.prese++; if(moData.cerca[moKey(date, s)] && moAlive(moKey(date, s))) st.ced++; }
+            else if(tit === me && w) st.via++; }); });
+    moCercaKeys().forEach(k => { if(k.slice(0, 7) === mk && mobState(k, me, d, R) === 'take') st.take++; });
+    return st;
+}
+function mobRender(top) {
     const b = document.getElementById('mob-body'); if(!b) return;
-    const keepTop = (document.querySelector('#mob-body .mob-scroll') || {}).scrollTop || 0;
-    const d = myCalDriver(), me = d ? d.originalName : '', R = repData(), t = new Date(); t.setHours(0, 0, 0, 0);
-    let rows = '', prevM = '', nCed = 0, nVol = 0;
+    const keepTop = top ? 0 : ((document.querySelector('#mob-body .mob-scroll') || {}).scrollTop || 0);
+    const d = myCalDriver(), me = d ? d.originalName : '', R = repData(), today = ymd(new Date());
+    if(!mobMonth) mobMonth = today.slice(0, 7); if(!mobDay) mobDay = today;
+    const mName = repDateObj(mobMonth + '-01').toLocaleDateString('it-IT', { month: 'long' }), st = mobStats(me, mobMonth, d, R);
+    const mine = me ? moMySlots(me) : [], next = mine.find(k => !moData.cerca[k]) || mine[0];
+    const nextTxt = next ? (() => { const [nd] = moSplit(next), ss = mine.filter(k => moSplit(k)[0] === nd).map(k => moSplit(k)[1]); return `${moDayShort(nd)}, ${mobRanges(ss).join(' e ')}`; })() : 'nessuna in programma';
+    const who = d ? mobCap(repDisplayName(me)) : '';
+    const head = `<div class="mob-head"><div class="mob-hrow"><span class="mob-hic"><span class="material-icons-round">calendar_month</span></span><div class="mob-ht"><b>Calendario reperibilità</b><small>${who ? 'Le reperibilità di <b>' + esc(who) + '</b>' : 'Scegli prima chi sei in La mia pagina'}</small></div><button class="mob-x" onclick="closeRepCal()" aria-label="Chiudi"><span class="material-icons-round">close</span></button></div>
+        </div>`;
+    const sum = d ? `<div class="mob-sum"><div class="mob-next"><span class="material-icons-round">notifications_active</span><span>Prossima: <b>${esc(nextTxt)}</b></span></div>
+        <div class="mob-stats"><div><b>${st.n}</b><small>fasce a ${esc(mName)}</small></div><div><b>${repHours(st.min)} h</b><small>ore di reperibilità</small></div><div class="${st.ced ? 'red' : ''}"><b>${st.ced}</b><small>${st.ced === 1 ? 'tua ceduta' : 'tue cedute'}</small></div><div class="${st.take ? 'grn' : ''}"><b>${st.take}</b><small>da prendere</small></div></div></div>` : '';
+    const seg = `<div class="mob-bar"><div class="mob-seg"><button class="${mobView === 'mese' ? 'on' : ''}" onclick="mobSetView('mese')"><span class="material-icons-round">calendar_view_month</span>Mese</button><button class="${mobView === 'elenco' ? 'on' : ''}" onclick="mobSetView('elenco')"><span class="material-icons-round">view_list</span>Elenco</button></div>
+        ${mobView === 'mese' ? (() => { const r = mobMonthRange(); return `<div class="mob-mnav"><button onclick="mobGoMonth(-1)" ${mobMonth <= r[0] ? 'disabled' : ''} aria-label="Mese prima"><span class="material-icons-round">chevron_left</span></button><b>${esc(repDateObj(mobMonth + '-01').toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }))}</b><button onclick="mobGoMonth(1)" ${mobMonth >= r[1] ? 'disabled' : ''} aria-label="Mese dopo"><span class="material-icons-round">chevron_right</span></button></div>`; })() : ''}</div>`;
+    const body = mobView === 'mese' ? mobMonthHtml(me, d, R, today) : mobListHtml(me, d, R);
+    b.innerHTML = head + seg + `<div class="mob-scroll">${sum}${body}</div>` + (mobSel ? mobSheet(mobSel, d) : '');
+    const sc = document.querySelector('#mob-body .mob-scroll'); if(sc) sc.scrollTop = keepTop;
+}
+// ── vista MESE ──
+function mobMonthHtml(me, d, R, today) {
+    const [y, m] = mobMonth.split('-').map(Number), first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7;
+    let cells = '';
+    for(let i = 0; i < lead; i++) cells += '<div class="mob-dc pad"></div>';
+    for(let n = 1; n <= days; n++) {
+        const date = `${mobMonth}-${String(n).padStart(2, '0')}`, sts = [0, 1, 2, 3].map(s => mobState(moKey(date, s), me, d, R));
+        const my = [0, 1, 2, 3].filter(s => /^(mine|mced)/.test(sts[s])), mced = my.filter(s => sts[s] === 'mced'), mok = my.filter(s => sts[s] !== 'mced');
+        const take = sts.filter(x => x === 'take').length, hol = mobHoliday(date), past = date < today;
+        const cls = ['mob-dc', my.length ? 'has' : '', past ? 'old' : '', date === today ? 'today' : '', repIsFestive(date) ? 'fest' : '', date === mobDay ? 'pick' : ''].join(' ');
+        cells += `<button class="${cls}" onclick="mobGoDay('${date}')"><span class="mob-dn">${n}</span>${take ? `<span class="mob-dot" title="Fasce da prendere">${take}</span>` : ''}
+            <span class="mob-pills">${mobRanges(mok).map(r => `<span class="mob-pl">${r}</span>`).join('')}${mobRanges(mced).map(r => `<span class="mob-pl ced">${r}</span>`).join('')}${hol && !my.length ? `<span class="mob-hol">${esc(mobCap(hol))}</span>` : ''}</span>
+            <span class="mob-strip">${sts.map(x => `<i class="${x}"></i>`).join('')}</span></button>`;
+    }
+    const wd = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'].map((w, i) => `<span class="${i === 6 ? 'fest' : ''}">${w}</span>`).join('');
+    const legend = `<div class="mob-leg2"><span><i class="lg mine"></i>Tua</span><span><i class="lg mced"></i>Tua, ceduta</span><span><i class="lg take"></i>Da prendere</span><span><i class="lg vol"></i>Volontario</span><span><i class="lg oth"></i>Collega</span><span class="mob-leg-tip">La striscia sotto ogni giorno sono le 4 fasce: 00-07 · 07-13 · 13-20 · 20-00</span></div>`;
+    return `<div class="mob-cal"><div class="mob-wd">${wd}</div><div class="mob-grid">${cells}</div>${legend}</div>` + mobDayPanel(mobDay, me, d, R) + mobTakeHtml(me, d, R) + mobMineHtml(me, R);
+}
+// le 4 fasce del giorno scelto, con i tasti
+function mobDayPanel(date, me, d, R) {
+    const hol = mobHoliday(date), sts = [0, 1, 2, 3].map(s => mobState(moKey(date, s), me, d, R)), my = [0, 1, 2, 3].filter(s => /^(mine|mced)/.test(sts[s]));
+    const ICON = ['bedtime', 'wb_twilight', 'light_mode', 'nights_stay'];
+    const rows = [0, 1, 2, 3].map(s => {
+        const k = moKey(date, s), x = sts[s], who = ((R.days[date] || [])[s]) || '', tit = repTitolareOfSlot(R, date, s), vols = moVols(k), isMe = who && who === me;
+        let tag = '', btn = '';
+        if(x === 'past' || x === 'mine past') tag = '<span class="mob-tag gry">passata</span>';
+        else if(x === 'mced') { tag = '<span class="mob-tag red">la stai cedendo</span>'; btn = vols.filter(n => n !== me).length ? `<button class="mob-sb ok" onclick="mobGive('${k}',0)">Dalla a ${esc(mobCap(repDisplayName(vols[0])))}</button>` : `<button class="mob-sb ghost" onclick="moCercaToggle('${k}')">Non la cedo più</button>`; }
+        else if(/^mine/.test(x)) { tag = vols.length ? `<span class="mob-tag grn">si offre ${esc(mobCap(repDisplayName(vols[0])))}</span>` : '<span class="mob-tag blu">tua</span>'; btn = vols.filter(n => n !== me).length ? `<button class="mob-sb ok" onclick="mobGive('${k}',0)">Dagliela</button>` : `<button class="mob-sb red" onclick="moCercaToggle('${k}')">Cedi</button>`; }
+        else if(x === 'take') { tag = '<span class="mob-tag red">ceduta</span>'; btn = `<button class="mob-sb ok" onclick="moTake('${k}')">Me la prendo</button>`; }
+        else if(x === 'ced') tag = `<span class="mob-tag red">ceduta</span><small class="mob-why">${d ? 'non puoi: ' + esc(moBlock(d, date, s, R)) : ''}</small>`;
+        else if(x === 'iv') { tag = '<span class="mob-tag grn">ti offri tu</span>'; btn = `<button class="mob-sb ghost" onclick="moVolToggle('${k}')">Ritiro</button>`; }
+        else if(x === 'vol') tag = `<span class="mob-tag grn">si offre ${esc(mobCap(repDisplayName(vols[0])))}</span>`;
+        else if(x === 'oth' && d) { const why = moBlock(d, date, s, R); btn = why ? `<small class="mob-why">${esc(why)}</small>` : `<button class="mob-sb vol" onclick="moVolToggle('${k}')">Mi offro</button>`; }
+        const swap = who && tit && tit !== who ? `<small class="mob-swap">${isMe ? 'al posto di ' + esc(mobCap(repDisplayName(tit))) : tit === me ? 'l’hai data tu' : 'al posto di ' + esc(mobCap(repDisplayName(tit)))}</small>` : '';
+        return `<div class="mob-fr ${x}"><span class="mob-fh"><span class="material-icons-round">${ICON[s]}</span>${REP_SLOTS[s].label}</span>
+            <span class="mob-av ${isMe ? 'me' : ''}">${who ? esc(isMe ? 'TU' : mobInit(who)) : '–'}</span>
+            <span class="mob-fn"><b>${who ? (isMe ? 'Tu' : esc(mobCap(repDisplayName(who)))) : '<i>nessuno</i>'}</b>${swap}<span class="mob-tags">${tag}</span></span>${btn ? `<span class="mob-fb">${btn}</span>` : ''}</div>`;
+    }).join('');
+    return `<div class="mob-day" id="mob-daypanel"><div class="mob-dh"><div><b>${esc(repDateLabel(date, true))}</b>${hol ? `<span class="mob-hol2">${esc(mobCap(hol))}</span>` : ''}</div>${my.length ? `<span class="mob-you">Sei reperibile ${mobRanges(my).join(' e ')}</span>` : ''}</div>${rows}</div>`;
+}
+// fasce cedute dai colleghi che posso prendere
+function mobTakeHtml(me, d, R) {
+    if(!d) return '';
+    const ks = moCercaKeys().filter(k => mobState(k, me, d, R) === 'take');
+    const list = ks.slice(0, 12).map(k => { const [date, s] = moSplit(k), who = moWhoHas(k);
+        return `<div class="mob-li"><button class="mob-lday" onclick="mobGoDay('${date}')"><b>${repDateObj(date).getDate()}</b><small>${esc(repDateObj(date).toLocaleDateString('it-IT', { month: 'short' }))}</small></button><span class="mob-lt"><b>${esc(moDayShort(date))}, ${REP_SLOTS[s].label}</b><small>la cede ${who ? esc(mobCap(repDisplayName(who))) : 'il coordinatore'}</small></span><button class="mob-sb ok" onclick="moTake('${k}')">Me la prendo</button></div>`; }).join('');
+    return `<div class="mob-sec"><h4><span class="material-icons-round">volunteer_activism</span>Da prendere${ks.length ? `<i>${ks.length}</i>` : ''}</h4>${list || '<p class="mob-empty">Nessun collega sta cedendo una fascia che puoi coprire.</p>'}</div>`;
+}
+// le mie prossime reperibilità, giorno per giorno
+function mobMineHtml(me, R) {
+    if(!me) return '';
+    const g = moGroupByDay(moMySlots(me)), list = g.slice(0, 10).map(([date, ks]) => { const ss = ks.map(k => moSplit(k)[1]), ced = ks.filter(k => moData.cerca[k]).map(k => moSplit(k)[1]);
+        const vol = ks.find(k => moVols(k).length);
+        return `<button class="mob-li btn" onclick="mobGoDay('${date}')"><span class="mob-lday ${repIsFestive(date) ? 'fest' : ''}"><b>${repDateObj(date).getDate()}</b><small>${esc(repDateObj(date).toLocaleDateString('it-IT', { month: 'short' }))}</small></span><span class="mob-lt"><b>${esc(moDayShort(date))}</b><small>${mobRanges(ss).join(' e ')}${ced.length ? ' · <span class="red">cedi ' + mobRanges(ced).join(' e ') + '</span>' : ''}${vol ? ' · <span class="grn">si offre ' + esc(mobCap(repDisplayName(moVols(vol)[0]))) + '</span>' : ''}</small></span><span class="mob-pl">${repHours(ss.reduce((a, s) => a + REP_SLOTS[s].minutes, 0))} h</span></button>`; }).join('');
+    return `<div class="mob-sec"><h4><span class="material-icons-round">event</span>Le tue prossime reperibilità${g.length ? `<i class="blu">${g.length}</i>` : ''}</h4>${list || '<p class="mob-empty">Non hai reperibilità in programma.</p>'}</div>`;
+}
+// ── vista ELENCO (la tabella di prima, 35 giorni da oggi) ──
+function mobListHtml(me, d, R) {
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    let rows = '', prevM = '';
     for(let i = 0; i < MOB_DAYS; i++) {
         const x = new Date(t); x.setDate(t.getDate() + i); const date = ymd(x), mk = date.slice(0, 7);
         if(mk !== prevM) { prevM = mk; rows += `<tr class="mob-m"><td colspan="5">${esc(x.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }))}</td></tr>`; }
         const cells = [0, 1, 2, 3].map(s => {
             const k = moKey(date, s); if(!moAlive(k)) return '<td class="mob-c past"></td>';
             const who = ((R.days[date] || [])[s]) || '', ced = !!moData.cerca[k], vols = moVols(k), mine = !!who && who === me, iv = vols.includes(me);
-            if(ced) nCed++; if(vols.length) nVol++;
             const cls = ['mob-c', mine ? 'mine' : '', ced ? 'ced' : '', vols.length ? 'vol' : '', iv ? 'iv' : '', mobSel === k ? 'sel' : ''].join(' ');
-            return `<td class="${cls}" onclick="mobPick('${k}')"><span class="mob-w">${who ? esc(mobCap(repDisplayName(who))) : '<i>nessuno</i>'}</span>${ced ? '<em class="mob-ced">cede</em>' : ''}${vols.length ? `<em class="mob-vol">${iv ? 'ti offri tu' : 'si offre ' + esc(mobCap(repDisplayName(vols[0])))}</em>` : ''}</td>`;
+            return `<td class="${cls}" onclick="mobPick('${k}')"><span class="mob-w">${who ? (mine ? 'Tu' : esc(mobCap(repDisplayName(who)))) : '<i>nessuno</i>'}</span>${ced ? '<em class="mob-ced">cede</em>' : ''}${vols.length ? `<em class="mob-vol">${iv ? 'ti offri tu' : 'si offre ' + esc(mobCap(repDisplayName(vols[0])))}</em>` : ''}</td>`;
         }).join('');
         rows += `<tr class="${repIsFestive(date) ? 'mob-fest' : ''} ${i === 0 ? 'mob-today' : ''}"><th class="mob-d"><b>${x.getDate()}</b><small>${esc(x.toLocaleDateString('it-IT', { weekday: 'short' }))}</small></th>${cells}</tr>`;
     }
-    const head = `<div class="ch-head mob-head"><span class="ch-hic"><span class="material-icons-round">calendar_month</span></span><div class="ch-ht"><b>Calendario reperibilità</b><small>${nCed} ${nCed === 1 ? 'fascia ceduta' : 'fasce cedute'} · ${nVol} con volontari</small></div><button class="ch-ib" onclick="closeRepCal()" aria-label="Chiudi"><span class="material-icons-round">close</span></button></div>`;
     const legend = `<div class="mob-leg"><span><i class="lg mine"></i>tua</span><span><i class="lg ced"></i>ceduta</span><span><i class="lg vol"></i>c'è un volontario</span><span class="mob-tip">Tocca una fascia</span></div>`;
-    const table = `<table class="mob-t"><thead><tr><th></th>${[0, 1, 2, 3].map(s => `<th>${esc(REP_SLOTS[s].label)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
-    b.innerHTML = head + legend + `<div class="mob-scroll">${table}</div>` + (mobSel ? mobSheet(mobSel, d) : '');
-    const sc = document.querySelector('#mob-body .mob-scroll'); if(sc) sc.scrollTop = keepTop;
+    return legend + `<table class="mob-t"><thead><tr><th></th>${[0, 1, 2, 3].map(s => `<th>${esc(REP_SLOTS[s].label)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 function mobSheet(k, d) {
     const [date, s] = moSplit(k), R = repData(), who = ((R.days[date] || [])[s]) || '', me = d ? d.originalName : '', ced = !!moData.cerca[k], vols = moVols(k);
@@ -22013,28 +22139,115 @@ function moCalBtnHtml(d) {   // 03/12 (Mat): in La mia pagina solo questo tasto,
     try { mobStyle(); } catch(e) {}   // la grafica serve subito, non solo quando si apre il calendario
     const me = d ? d.originalName : '', mine = me ? moMySlots(me) : [], ced = mine.filter(k => moData.cerca[k]).length;
     const off = me ? Object.keys(moData.vol || {}).filter(k => moAlive(k) && moVols(k).includes(me)).length : 0, next = mine[0];
-    const chips = [`<span>${next ? 'Prossima: ' + esc(moDayShort(moSplit(next)[0])) + ', ' + esc(REP_SLOTS[moSplit(next)[1]].label) : 'Nessuna reperibilità in programma'}</span>`,
-        ced ? `<span class="red">${ced} ${ced === 1 ? 'fascia ceduta' : 'fasce cedute'}</span>` : '', off ? `<span class="green">Ti offri per ${off} ${off === 1 ? 'fascia' : 'fasce'}</span>` : ''].join('');
+    let take = 0; try { const R = repData(); take = d ? moCercaKeys().filter(k => mobState(k, me, d, R) === 'take').length : 0; } catch(e) {}
+    const nx = next ? (() => { const [nd] = moSplit(next); return moDayShort(nd) + ', ' + mobRanges(mine.filter(k => moSplit(k)[0] === nd).map(k => moSplit(k)[1])).join(' e '); })() : '';
+    const chips = [`<span>${next ? 'Prossima: ' + esc(nx) : 'Nessuna reperibilità in programma'}</span>`,
+        ced ? `<span class="red">${ced} ${ced === 1 ? 'fascia ceduta' : 'fasce cedute'}</span>` : '', off ? `<span class="green">Ti offri per ${off} ${off === 1 ? 'fascia' : 'fasce'}</span>` : '',
+        take ? `<span class="amber">${take} da prendere</span>` : ''].join('');
     return `<button class="mob-open" onclick="closeMyPage();setTimeout(openRepCal,260)"><span class="mob-oi"><span class="material-icons-round">calendar_month</span></span><span class="mob-ot"><b>Le mie reperibilità</b><small>Cedi le tue fasce o offriti per quelle dei colleghi</small></span><span class="material-icons-round mob-oc">chevron_right</span><span class="mob-ostats">${chips}</span></button>`;
 }
 function mobStyle() {
     if(document.getElementById('mob-style')) return;
     const st = document.createElement('style'); st.id = 'mob-style';
     st.textContent = `
-#mob-modal { display:none; position:fixed; inset:0; z-index:6400; background:rgba(8,13,24,.55); align-items:flex-end; justify-content:center; opacity:0; transition:opacity .25s; }
+#mob-modal { --mb:#2563eb; --mr:#dc2626; --mg:#16a34a; --ma:#f59e0b; --mt:color-mix(in srgb, var(--text-sec) 9%, transparent); display:none; position:fixed; inset:0; z-index:6400; background:rgba(8,13,24,.55); align-items:flex-end; justify-content:center; opacity:0; transition:opacity .25s; }
 #mob-modal.open { opacity:1; }
-#mob-modal .mob-box { position:relative; width:min(760px,100%); height:min(94vh,900px); display:flex; flex-direction:column; background:var(--bg-card); color:var(--text-main); border-radius:18px 18px 0 0; overflow:hidden; box-shadow:0 24px 60px -20px rgba(15,23,42,.6); padding-bottom:env(safe-area-inset-bottom,0px); font-family:'Plus Jakarta Sans',sans-serif; }
+#mob-modal .mob-box { position:relative; width:min(760px,100%); height:min(94vh,940px); display:flex; flex-direction:column; background:var(--bg-card); color:var(--text-main); border-radius:20px 20px 0 0; overflow:hidden; box-shadow:0 24px 60px -20px rgba(15,23,42,.6); padding-bottom:env(safe-area-inset-bottom,0px); font-family:'Plus Jakarta Sans',sans-serif; }
 #mob-body { display:flex; flex-direction:column; height:100%; min-height:0; }
-@media (min-width:640px) { #mob-modal { align-items:center; padding:14px; } #mob-modal .mob-box { border-radius:18px; } }
-.mob-head { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); }
-.mob-head .ch-ht { flex:1; display:flex; flex-direction:column; } .mob-head small { color:var(--text-sec); font-weight:600; font-size:12px; }
-.mob-head .ch-ib { border:none; background:none; color:var(--text-sec); cursor:pointer; padding:6px; border-radius:50%; display:flex; }
-.mob-head .ch-hic { display:flex; color:#2563eb; }
-.mob-leg { display:flex; flex-wrap:wrap; gap:6px 12px; padding:8px 14px; font-size:12px; font-weight:700; color:var(--text-sec); border-bottom:1px solid var(--border); }
+@media (min-width:640px) { #mob-modal { align-items:center; padding:14px; } #mob-modal .mob-box { border-radius:20px; } }
+#mob-modal button { font-family:inherit; -webkit-tap-highlight-color:transparent; }
+/* intestazione blu con il riepilogo */
+.mob-head { flex:none; background:linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 55%,#3b82f6 100%); color:#fff; padding:12px 14px; }
+.mob-sum { background:linear-gradient(135deg,#1d4ed8 0%,#3b82f6 100%); color:#fff; padding:2px 12px 12px; margin:0 0 4px; border-radius:0 0 18px 18px; }
+.mob-hrow { display:flex; align-items:center; gap:10px; }
+.mob-hic { width:40px; height:40px; border-radius:12px; background:rgba(255,255,255,.18); display:flex; align-items:center; justify-content:center; flex:none; }
+.mob-hic .material-icons-round { color:#fff; font-size:23px; }
+.mob-ht { flex:1; min-width:0; display:flex; flex-direction:column; } .mob-ht > b { font-size:17px; font-weight:800; } .mob-ht small { font-size:12.5px; font-weight:600; color:rgba(255,255,255,.85); } .mob-ht small b { color:#fff; }
+.mob-x { border:none; background:rgba(255,255,255,.16); color:#fff; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none; }
+.mob-next { display:flex; align-items:center; gap:8px; margin:8px 0 8px; padding:8px 11px; border-radius:12px; background:rgba(255,255,255,.14); font-size:13px; font-weight:600; }
+.mob-next .material-icons-round { font-size:18px; } .mob-next b { font-weight:800; text-transform:capitalize; }
+.mob-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.mob-stats > div { background:rgba(255,255,255,.95); color:#0f172a; border-radius:12px; padding:7px 6px 6px; text-align:center; display:flex; flex-direction:column; gap:1px; }
+.mob-stats b { font-size:18px; font-weight:900; line-height:1.1; color:#1d4ed8; } .mob-stats small { font-size:10.5px; font-weight:700; color:#475569; line-height:1.15; }
+.mob-stats .red b { color:#dc2626; } .mob-stats .grn b { color:#15803d; }
+/* barra: Mese / Elenco e mese */
+.mob-bar { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--border); }
+.mob-seg { display:flex; background:var(--mt); border-radius:12px; padding:3px; }
+.mob-seg button { border:none; background:none; color:var(--text-sec); display:flex; align-items:center; gap:4px; padding:7px 9px; border-radius:9px; font-size:13px; font-weight:800; cursor:pointer; }
+.mob-seg button .material-icons-round { font-size:18px; }
+.mob-seg button.on { background:var(--bg-card); color:var(--mb); box-shadow:0 1px 4px rgba(15,23,42,.18); }
+.mob-mnav { flex:1; min-width:0; display:flex; align-items:center; gap:2px; }
+.mob-mnav b { font-size:14.5px; font-weight:900; text-transform:capitalize; text-align:center; white-space:nowrap; flex:1; }
+.mob-mnav button { flex:none; border:none; background:var(--mt); color:var(--text-main); width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.mob-mnav button:disabled { opacity:.3; cursor:default; }
+.mob-scroll { flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; }
+/* calendario del mese */
+.mob-cal { padding:8px 10px 4px; }
+.mob-wd { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-bottom:4px; }
+.mob-wd span { text-align:center; font-size:11px; font-weight:800; text-transform:uppercase; color:var(--text-sec); letter-spacing:.03em; } .mob-wd span.fest { color:var(--mr); }
+.mob-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+.mob-dc { position:relative; min-width:0; min-height:64px; border:none; border-radius:11px; background:var(--mt); color:var(--text-main); padding:4px 3px 5px; display:flex; flex-direction:column; align-items:stretch; cursor:pointer; text-align:left; }
+.mob-dc.pad { background:none; cursor:default; }
+.mob-dc.old { opacity:.5; }
+.mob-dn { font-size:13px; font-weight:800; line-height:1; padding:2px 3px; align-self:flex-start; border-radius:7px; }
+.mob-dc.fest .mob-dn { color:var(--mr); }
+.mob-dc.today .mob-dn { background:var(--text-main); color:var(--bg-card); }
+.mob-dc.has { background:color-mix(in srgb, var(--mb) 13%, var(--bg-card)); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--mb) 55%, transparent); }
+.mob-dc.pick { box-shadow:inset 0 0 0 2.5px var(--ma); }
+.mob-dot { position:absolute; top:3px; right:3px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:var(--mr); color:#fff; font-size:10px; font-weight:900; display:flex; align-items:center; justify-content:center; }
+.mob-pills { flex:1 0 auto; display:flex; flex-direction:column; gap:2px; justify-content:center; padding:3px 0; }
+.mob-pl { display:block; background:var(--mb); color:#fff; font-size:10px; font-weight:800; border-radius:6px; padding:2px 0; text-align:center; letter-spacing:-.01em; white-space:nowrap; }
+.mob-pl.ced { background:repeating-linear-gradient(135deg,#d97706 0 5px,var(--ma) 5px 10px); text-decoration:line-through; }
+.mob-hol { font-size:8.5px; font-weight:800; color:var(--mr); text-transform:uppercase; line-height:1.05; text-align:center; overflow:hidden; }
+.mob-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:2px; }
+.mob-strip i { height:5px; border-radius:3px; background:color-mix(in srgb, var(--text-sec) 28%, transparent); }
+.mob-strip i.none, .mob-strip i.past { background:color-mix(in srgb, var(--text-sec) 12%, transparent); }
+.mob-strip i.mine { background:var(--mb); } .mob-strip i.mced { background:var(--ma); } .mob-strip i.take, .mob-strip i.ced { background:var(--mr); } .mob-strip i.vol, .mob-strip i.iv { background:var(--mg); }
+.mob-leg2 { display:flex; flex-wrap:wrap; gap:5px 12px; padding:10px 2px 4px; font-size:11.5px; font-weight:700; color:var(--text-sec); }
+.mob-leg2 span { display:flex; align-items:center; gap:5px; } .mob-leg2 .mob-leg-tip { flex-basis:100%; font-weight:600; font-size:11px; }
+.mob-leg2 .lg { width:14px; height:6px; border-radius:3px; display:inline-block; }
+.mob-leg2 .lg.mine { background:var(--mb); } .mob-leg2 .lg.mced { background:var(--ma); } .mob-leg2 .lg.take { background:var(--mr); } .mob-leg2 .lg.vol { background:var(--mg); } .mob-leg2 .lg.oth { background:color-mix(in srgb, var(--text-sec) 28%, transparent); }
+/* giorno scelto */
+.mob-day { margin:8px 10px 4px; border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+.mob-dh { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:10px 12px; background:var(--mt); }
+.mob-dh b { font-size:15px; font-weight:900; text-transform:capitalize; } .mob-hol2 { margin-left:8px; font-size:11px; font-weight:800; color:var(--mr); }
+.mob-you { background:var(--mb); color:#fff; font-size:12px; font-weight:800; padding:4px 10px; border-radius:999px; }
+.mob-fr { display:grid; grid-template-columns:58px 34px 1fr auto; align-items:center; gap:8px; padding:9px 12px; border-top:1px solid var(--border); }
+.mob-fr.mine, .mob-fr.mced { background:color-mix(in srgb, var(--mb) 8%, transparent); box-shadow:inset 4px 0 0 var(--mb); }
+.mob-fr.mced { box-shadow:inset 4px 0 0 var(--ma); }
+.mob-fr.take { box-shadow:inset 4px 0 0 var(--mr); } .mob-fr.vol, .mob-fr.iv { box-shadow:inset 4px 0 0 var(--mg); }
+.mob-fr.past { opacity:.55; }
+.mob-fh { display:flex; flex-direction:column; align-items:flex-start; font-size:13px; font-weight:900; color:var(--text-main); } .mob-fh .material-icons-round { font-size:17px; color:var(--text-sec); }
+.mob-av { width:34px; height:34px; border-radius:50%; background:color-mix(in srgb, var(--text-sec) 18%, transparent); color:var(--text-main); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; }
+.mob-av.me { background:var(--mb); color:#fff; }
+.mob-fn { min-width:0; display:flex; flex-direction:column; gap:2px; } .mob-fn > b { font-size:14px; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .mob-fn i { color:var(--text-sec); font-style:normal; font-weight:600; }
+.mob-swap { font-size:11px; font-weight:600; color:var(--text-sec); }
+.mob-tags { display:flex; flex-wrap:wrap; gap:4px; align-items:center; } .mob-tags:empty { display:none; }
+.mob-tag { font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:999px; text-transform:uppercase; letter-spacing:.02em; }
+.mob-tag.blu { background:color-mix(in srgb, var(--mb) 16%, transparent); color:var(--mb); } .mob-tag.red { background:color-mix(in srgb, var(--mr) 15%, transparent); color:var(--mr); } .mob-tag.grn { background:color-mix(in srgb, var(--mg) 16%, transparent); color:var(--mg); } .mob-tag.gry { background:var(--mt); color:var(--text-sec); }
+.mob-why { font-size:11px; font-weight:600; color:var(--text-sec); }
+.mob-sb { border:none; border-radius:10px; padding:8px 11px; font-size:12.5px; font-weight:800; color:#fff; background:var(--mb); cursor:pointer; white-space:nowrap; }
+.mob-sb.ok { background:var(--mg); } .mob-sb.vol { background:transparent; color:var(--mg); box-shadow:inset 0 0 0 1.5px var(--mg); } .mob-sb.red { background:var(--mr); } .mob-sb.ghost { background:transparent; color:var(--text-main); box-shadow:inset 0 0 0 1px var(--border); }
+.mob-sb:active, .mob-dc:active, .mob-li.btn:active { transform:scale(.97); }
+/* elenchi sotto il calendario */
+.mob-sec { margin:14px 10px 6px; }
+.mob-sec h4 { display:flex; align-items:center; gap:7px; margin:0 2px 8px; font-size:14px; font-weight:900; color:var(--text-main); }
+.mob-sec h4 .material-icons-round { font-size:19px; color:var(--mb); }
+.mob-sec h4 i { font-style:normal; background:var(--mr); color:#fff; font-size:11px; padding:1px 7px; border-radius:999px; } .mob-sec h4 i.blu { background:var(--mb); }
+.mob-li { width:100%; display:flex; align-items:center; gap:10px; padding:8px 10px; margin-bottom:6px; border-radius:14px; background:var(--mt); border:none; color:var(--text-main); text-align:left; }
+.mob-li.btn { cursor:pointer; }
+.mob-lday { width:40px; height:42px; flex:none; border:none; border-radius:10px; background:var(--bg-card); color:var(--text-main); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; box-shadow:0 1px 3px rgba(15,23,42,.12); cursor:pointer; padding:0; }
+.mob-lday b { font-size:16px; font-weight:900; } .mob-lday small { font-size:10px; font-weight:800; text-transform:uppercase; color:var(--text-sec); } .mob-lday.fest b { color:var(--mr); }
+.mob-lt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; } .mob-lt b { font-size:13.5px; font-weight:800; text-transform:capitalize; } .mob-lt small { font-size:12px; font-weight:600; color:var(--text-sec); }
+.mob-lt .red { color:var(--mr); font-weight:800; } .mob-lt .grn { color:var(--mg); font-weight:800; }
+.mob-li .mob-pl { padding:4px 8px; font-size:11.5px; border-radius:8px; }
+.mob-empty { margin:0 2px; padding:12px; border-radius:12px; background:var(--mt); color:var(--text-sec); font-size:13px; font-weight:600; text-align:center; }
+.mob-scroll > :last-child { margin-bottom:18px; }
+/* vista elenco */
+.mob-leg { display:flex; flex-wrap:wrap; gap:6px 12px; padding:8px 14px; font-size:12px; font-weight:700; color:var(--text-sec); }
 .mob-leg span { display:flex; align-items:center; gap:5px; } .mob-leg .mob-tip { margin-left:auto; font-weight:600; }
 .mob-leg .lg { width:14px; height:14px; border-radius:4px; display:inline-block; }
-.lg.mine { box-shadow:inset 0 0 0 2px #2563eb; } .lg.ced { background:#fee2e2; box-shadow:inset 0 0 0 1px #dc2626; } .lg.vol { background:#dcfce7; box-shadow:inset 0 0 0 1px #16a34a; }
-.mob-scroll { flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; }
+.mob-leg .lg.mine { background:color-mix(in srgb, var(--mb) 18%, transparent); box-shadow:inset 0 0 0 2px var(--mb); } .mob-leg .lg.ced { background:#fee2e2; box-shadow:inset 0 0 0 1px #dc2626; } .mob-leg .lg.vol { background:#dcfce7; box-shadow:inset 0 0 0 1px #16a34a; }
 #mob-modal :where(.mob-t th, .mob-t td) { border:0; height:auto; box-shadow:none; background:none; line-height:normal; text-align:left; position:static; min-width:0; }   /* niente stili del calendario turni */
 #mob-modal .mob-t { width:100%; border-collapse:separate; border-spacing:3px; table-layout:fixed; font-size:12px; }
 #mob-modal .mob-t thead th { text-align:center; border:0; box-shadow:none; position:sticky; top:0; z-index:2; background:var(--bg-card); padding:6px 2px; font-size:11px; font-weight:800; color:var(--text-sec); }
@@ -22043,12 +22256,12 @@ function mobStyle() {
 #mob-modal .mob-d { text-align:center; padding:4px 0; line-height:1.05; } .mob-d b { display:block; font-size:16px; } .mob-d small { font-size:10px; color:var(--text-sec); font-weight:700; text-transform:uppercase; }
 #mob-modal tr.mob-fest .mob-d, #mob-modal tr.mob-fest .mob-d small { color:#dc2626; }
 #mob-modal tr.mob-today .mob-d b { background:#2563eb; color:#fff; border-radius:8px; padding:2px 0; }
-#mob-modal .mob-c { vertical-align:top; padding:5px 4px; height:44px; border-radius:8px; background:color-mix(in srgb, var(--text-sec) 8%, transparent); cursor:pointer; overflow:hidden; }
+#mob-modal .mob-c { vertical-align:top; padding:5px 4px; height:44px; border-radius:8px; background:var(--mt); cursor:pointer; overflow:hidden; }
 #mob-modal .mob-c.past { background:none; cursor:default; }
 .mob-w { display:block; font-weight:700; font-size:11px; line-height:1.2; overflow-wrap:break-word; hyphens:auto; color:var(--text-main); }
 .mob-w i { color:var(--text-sec); font-style:normal; font-weight:600; }
 .mob-c em { display:block; margin-top:3px; font-style:normal; font-weight:800; font-size:10px; line-height:1.15; }
-#mob-modal .mob-c.mine { box-shadow:inset 0 0 0 2px #2563eb; }
+#mob-modal .mob-c.mine { background:color-mix(in srgb, var(--mb) 16%, transparent); box-shadow:inset 0 0 0 2px var(--mb); } #mob-modal .mob-c.mine .mob-w { color:var(--mb); font-weight:900; }
 #mob-modal .mob-c.vol { background:color-mix(in srgb, #22c55e 22%, transparent); } .mob-c.vol .mob-vol { color:#16a34a; }
 #mob-modal .mob-c.ced { background:color-mix(in srgb, #ef4444 20%, transparent); } .mob-c.ced .mob-ced { color:#dc2626; text-transform:uppercase; }
 #mob-modal .mob-c.ced.vol { background:linear-gradient(180deg,color-mix(in srgb, #ef4444 20%, transparent) 55%,color-mix(in srgb, #22c55e 22%, transparent) 55%); }
@@ -22064,6 +22277,8 @@ function mobStyle() {
 .mob-btn.ghost { background:transparent; color:var(--text-main); box-shadow:inset 0 0 0 1px var(--border); }
 .mob-no { color:var(--text-sec); font-weight:600; }
 .mob-sheet .mob-hint { font-size:13px; color:var(--text-sec); font-weight:600; background:color-mix(in srgb, var(--text-sec) 10%, transparent); padding:8px 10px; border-radius:10px; }
+@media (max-width:380px) { .mob-dc { min-height:60px; } .mob-seg button { padding:7px 7px; } .mob-pl { font-size:9px; } .mob-fr { grid-template-columns:50px 30px 1fr auto; gap:6px; padding:8px 10px; } .mob-av { width:30px; height:30px; } .mob-stats small { font-size:9.5px; } .mob-mnav b { min-width:100px; font-size:14px; } }
+/* tasto in La mia pagina */
 .mob-open { width:100%; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:4px 12px; margin:4px 0 14px; padding:14px 16px; border:none; border-radius:18px; background:linear-gradient(135deg,#1e40af 0%,#2563eb 60%,#3b82f6 100%); color:#fff; text-align:left; cursor:pointer; font-family:'Plus Jakarta Sans',sans-serif; box-shadow:0 12px 26px -14px rgba(37,99,235,.8); -webkit-tap-highlight-color:transparent; }
 .mob-open:active { transform:scale(.99); }
 .mob-oi { width:46px; height:46px; border-radius:14px; background:rgba(255,255,255,.18); display:flex; align-items:center; justify-content:center; }
@@ -22072,7 +22287,7 @@ function mobStyle() {
 .mob-oc { color:#fff; opacity:.9; font-size:26px; }
 .mob-ostats { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .mob-ostats span { background:rgba(255,255,255,.18); color:#fff; padding:5px 10px; border-radius:999px; font-size:12px; font-weight:700; }
-.mob-ostats span.red { background:#fee2e2; color:#b91c1c; } .mob-ostats span.green { background:#dcfce7; color:#166534; }
+.mob-ostats span.red { background:#fee2e2; color:#b91c1c; } .mob-ostats span.green { background:#dcfce7; color:#166534; } .mob-ostats span.amber { background:#fef3c7; color:#92400e; }
 html.acct-ro .mob-open, html.acct-fam .mob-open { display:none; }
 `;
     document.head.appendChild(st);
