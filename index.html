@@ -12398,19 +12398,21 @@ body.dark-mode #xl-view { background: #fff; }
     // stanno sul suo Firebase, un documento per mese ("turni_AAAA-MM" in admin_config), e il titolare
     // della reperibilità nel documento "reperibilita". Qui si leggono e basta, con un collegamento a
     // parte; se l'app autisti è ancora in modalità Excel o Firebase non risponde, si legge turni.xlsx.
+    // 05/12/2026: prima qui c'era il Firebase degli INFERMIERI (copiato per sbaglio): i turni autisti non si
+    // trovavano e l'app ripiegava sul vecchio turni.xlsx (fermo al 03/12). Ora è il Firebase degli autisti.
     const AUT_FB_CONFIG = {
-        apiKey: "AIzaSyDCycpsVJus8Mwd-AqaPORZIrFUIyo00VQ",
-        authDomain: "creazione-turni-118.firebaseapp.com",
-        projectId: "creazione-turni-118",
-        storageBucket: "creazione-turni-118.firebasestorage.app",
-        messagingSenderId: "389097635025",
-        appId: "1:389097635025:web:331564551f0e5190a199f0"
+        apiKey: "AIzaSyAMX2ycf_6P3AcBvarVX4XNKbdposkuqgE",
+        authDomain: "area-personale-autsocc-118-rsm.firebaseapp.com",
+        projectId: "area-personale-autsocc-118-rsm",
+        storageBucket: "area-personale-autsocc-118-rsm.firebasestorage.app",
+        messagingSenderId: "910283994567",
+        appId: "1:910283994567:web:d9c45b5f4b5a83b92595e2"
     };
     const AUT_FB_NS = '';   // i documenti che usa l'app autisti ufficiale
     let autFbDbP = null;
     function autFbDb() {
         if(!autFbDbP) autFbDbP = (async () => {
-            const app = firebase.apps.find(a => a.name === 'autisti') || firebase.initializeApp(AUT_FB_CONFIG, 'autisti');
+            const app = firebase.apps.find(a => a.name === 'autisti118') || firebase.initializeApp(AUT_FB_CONFIG, 'autisti118');
             const auth = app.auth();
             if(!auth.currentUser) await auth.signInAnonymously();
             return app.firestore();
