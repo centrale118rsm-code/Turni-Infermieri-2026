@@ -23595,7 +23595,7 @@ function moChatThanks(holder, k, kind) {
         { k: 'rep', ico: 'phone_in_talk', lbl: 'Reperibilità' },
         { k: 'archivio', ico: 'archive', lbl: 'Archivio' }
     ];
-    const GROUP_OF = k => (k === 'richiesta' || k === 'nota' || k === 'esito_ok' || k === 'esito_no') ? 'rich' : k === 'rep' ? 'rep' : 'turni';
+    const GROUP_OF = k => (k === 'richiesta' || k === 'ask' || k === 'nota' || k === 'esito_ok' || k === 'esito_no') ? 'rich' : k === 'rep' ? 'rep' : 'turni';
     const SENDER = { rich: 'Richieste', rep: 'Reperibilità', turni: 'Turni' };
     const avFrom = n => { const k = avKind(n); return k === 'nota' ? 'Note' : SENDER[GROUP_OF(k)]; };
     const avId = id => String(id);
@@ -23818,6 +23818,7 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
         const K = avK(n), d = new Date(avTs(n)), k = avKind(n), id = esc(avId(n.id));
         const list = (n.items || []).map(it => `<li><span>${esc(it.label)}</span><b>${esc(it.value)}</b></li>`).join('');
         let acts = '';
+        if (k === 'ask' && n.reqId && AV_ASKS[n.reqId]) { const q = esc(n.reqId); acts += `<button class="av-btn pri" style="background:#059669;border-color:#059669" onclick="avAskAnswer('${q}',true)"><span class="material-icons-round">check</span>Accetto</button><button class="av-btn" style="color:#dc2626" onclick="avAskAnswer('${q}',false)"><span class="material-icons-round">close</span>Rifiuto</button>`; }
         if (k === 'richiesta' && typeof openRequestFromNotif === 'function') acts += `<button class="av-btn pri" onclick="openRequestFromNotif(${n.reqId ? `'${esc(n.reqId)}'` : 'null'})"><span class="material-icons-round">open_in_new</span>Apri nel portale Richieste</button>`;
         if (k === 'nota' && typeof noteOpenFromNotif === 'function') acts += `<button class="av-btn pri" onclick="noteOpenFromNotif('${esc(n.noteId || '')}')"><span class="material-icons-round">forum</span>Apri le note</button>`;
         if (k === 'rep' && typeof openRepCal === 'function') acts += `<button class="av-btn pri" onclick="closeNotifCenter();setTimeout(openRepCal,320)"><span class="material-icons-round">calendar_month</span>Calendario reperibilità</button>`;
@@ -23942,9 +23943,106 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
     const avReqNorm = n => String(n || '').toUpperCase().trim().replace(/\.$/, '');
     const avReqVerdict = r => { const a = String(r.headNurseApproval || '').toLowerCase(); return (a === 'si' || a === 'approvata' || a === 'ok') ? 'ok' : (a === 'no' || a === 'rifiutata') ? 'no' : ''; };
     function avReqSeen(me) { try { return JSON.parse(localStorage.getItem('av_req_seen_v1_' + me) || 'null'); } catch (e) { return null; } }
+    // ── 05/12/2026 (Mat): cambio turno con un collega, prima serve il suo ok ──
+    // A chi riceve il cambio (swapWith) compare un avviso con Accetto / Rifiuto: finché non accetta,
+    // il cambio non entra nei turni. Chi l'ha chiesto riceve l'esito. Il passaggio mattina ⇄
+    // pomeriggio senza collega resta automatico. Stesso codice in autisti e infermieri.
+    try { if (typeof NT_KINDS !== 'undefined' && !NT_KINDS.ask) NT_KINDS.ask = { icon: 'swap_horiz', color: '#d97706', title: 'Cambio turno da approvare' }; } catch (e) {}
+    const AV_ASKS = {}, AV_ASK_LATER = new Set();   // richieste che aspettano il MIO ok · "Più tardi" (fino alla chiusura dell'app)
+    const avAskColl = () => typeof asProdCessioni === 'undefined' ? 'richieste_infermieri' : 'richieste_turni';
+    // app autisti di prova (dati suoi, DATA_NS 'prova_'): non tocca le richieste vere
+    const avAskReadOnly = () => typeof asProdCessioni !== 'undefined' && typeof DATA_NS !== 'undefined' && DATA_NS !== '';
+    const avAskWaits = r => !!r && r.type === 'cambio_turno' && !!r.swapWith && !r.shiftMove && r.needsAccept === true && !r.accepted && !r.refused && !r.obscured;
+    const avShiftName = c => ({ M: 'mattina', P: 'pomeriggio', N: 'notte', R: 'riposo', S: 'smonto' })[String(c || '').toUpperCase().charAt(0)] || String(c || '');
+    const avAskDay = iso => { const p = String(iso || '').split('-').map(Number); return p.length === 3 ? new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) : ''; };
+    const avAskDetail = r => `${r.name} ti chiede il cambio turno di ${avAskDay(r.dateFrom)}` + (r.myShift && r.otherShift ? `: tu faresti ${avShiftName(r.myShift)}, ${r.name} farebbe ${avShiftName(r.otherShift)}.` : '.');
+    function avAskScan(docs, me, seen, first) {
+        const out = [];
+        Object.keys(AV_ASKS).forEach(k => delete AV_ASKS[k]);
+        const push = (nid, kind, title, detail, id, ico) => {
+            if (notifHistory.some(n => String(n.id) === nid)) return;
+            notifHistory.unshift({ id: nid, ts: Date.now(), kind, title, detail, text: `<b>${esc(title)}</b> — ${esc(detail)}`, read: false, archived: false, date: new Date().toLocaleString(), type: 'turno', owner: me, reqId: id });
+            if (ico) out.push(`<b>${ico} ${esc(title)}</b><br><span style="font-size:0.85rem;color:var(--text-sec)">${esc(detail)}</span>`);
+        };
+        docs.forEach(d => {
+            const r = d.data() || {}, id = d.id;
+            if (avAskWaits(r) && avReqNorm(r.swapWith) === avReqNorm(me)) { AV_ASKS[id] = r; push('ask_' + id, 'ask', 'Cambio turno da approvare', avAskDetail(r), id, ''); }
+            // esito a chi ha chiesto il cambio: il collega ha accettato o rifiutato
+            if (r.type === 'cambio_turno' && r.needsAccept === true && r.swapWith && avReqNorm(r.name) === avReqNorm(me)) {
+                const st = r.accepted ? 'si' : r.refused ? 'no' : '', k = 'acc_' + id, was = seen[k]; seen[k] = st;
+                if (first || !st || was === st) return;
+                const det = `Cambio turno di ${avAskDay(r.dateFrom)} con ${r.swapWith}`;
+                if (st === 'si') push('acc_' + id + '_si', 'esito_ok', r.swapWith + ' ha accettato il cambio turno', det, id, '✅');
+                else push('acc_' + id + '_no', 'esito_no', r.swapWith + ' ha rifiutato il cambio turno', det, id, '❌');
+            }
+        });
+        return out;
+    }
+    function avAskStyle() {
+        if (document.getElementById('av-ask-css')) return;
+        const st = document.createElement('style'); st.id = 'av-ask-css';
+        st.textContent = `#av-ask{position:fixed;inset:0;z-index:100050;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;padding:18px}
+    #av-ask.open{display:flex}
+    #av-ask .aa-card{background:var(--bg-card,#fff);color:var(--text-main,#0f172a);border-radius:20px;max-width:380px;width:100%;padding:20px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.3);text-align:center}
+    #av-ask .aa-ico{width:52px;height:52px;border-radius:16px;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;background:rgba(37,99,235,.12);color:var(--primary,#2563eb)}
+    #av-ask .aa-ico .material-icons-round{font-size:30px}
+    #av-ask h3{margin:0 0 6px;font-size:1.08rem;font-weight:800}
+    #av-ask p{margin:0 0 6px;font-size:.92rem;line-height:1.45;color:var(--text-main,#0f172a)}
+    #av-ask .aa-note{font-size:.8rem;color:var(--text-sec,#64748b);font-style:italic}
+    #av-ask .aa-more{font-size:.75rem;color:var(--text-sec,#64748b);margin-top:4px}
+    #av-ask .aa-btns{display:flex;gap:8px;margin-top:14px}
+    #av-ask .aa-btns button{flex:1;border-radius:12px;padding:12px 8px;font-weight:800;font-size:.95rem;font-family:inherit;cursor:pointer;border:2px solid transparent}
+    #av-ask .aa-btns .aa-ok{background:#059669;color:#fff;border-color:#059669}
+    #av-ask .aa-btns .aa-no{background:transparent;color:#dc2626;border-color:#ef4444}
+    #av-ask .aa-later{margin-top:8px;background:none;border:none;color:var(--text-sec,#64748b);font-weight:700;font-size:.82rem;font-family:inherit;cursor:pointer;padding:6px}
+    #av-ask button:disabled{opacity:.55}`;
+        document.head.appendChild(st);
+    }
+    // mostra la prima richiesta che aspetta il mio ok (una alla volta)
+    function avAskShow() {
+        const ids = Object.keys(AV_ASKS).filter(id => !AV_ASK_LATER.has(id));
+        let el = document.getElementById('av-ask');
+        if (!ids.length) { if (el) el.classList.remove('open'); return; }
+        avAskStyle();
+        if (!el) { el = document.createElement('div'); el.id = 'av-ask'; el.setAttribute('role', 'dialog'); document.body.appendChild(el); }
+        const id = ids[0], r = AV_ASKS[id], sid = esc(id);
+        el.innerHTML = `<div class="aa-card"><div class="aa-ico"><span class="material-icons-round">swap_horiz</span></div>
+            <h3>Mi dai il cambio turno?</h3><p>${esc(avAskDetail(r))}</p>
+            ${r.notes || r.note ? `<p class="aa-note">“${esc(r.notes || r.note)}”</p>` : ''}
+            <p class="aa-note">Se accetti, il cambio entra subito nei turni.</p>
+            ${ids.length > 1 ? `<div class="aa-more">Altre ${ids.length - 1} da guardare</div>` : ''}
+            <div class="aa-btns"><button class="aa-no" onclick="avAskAnswer('${sid}',false)">Rifiuto</button><button class="aa-ok" onclick="avAskAnswer('${sid}',true)">Accetto</button></div>
+            <button class="aa-later" onclick="avAskLater('${sid}')">Decido più tardi</button></div>`;
+        el.classList.add('open');
+        try { vibrate && vibrate(); } catch (e) {}
+    }
+    window.avAskShow = avAskShow;
+    window.avAskLater = function (id) { AV_ASK_LATER.add(String(id)); avAskShow(); avToast('La trovi in Avvisi › Richieste e note'); };
+    window.avAskOpen = function (id) { AV_ASK_LATER.delete(String(id)); avAskShow(); };
+    window.avAskAnswer = async function (id, ok) {
+        id = String(id); const r = AV_ASKS[id]; if (!r) { avAskShow(); return; }
+        if (avAskReadOnly()) { AV_ASK_LATER.add(id); avAskShow(); avToast('App di prova: la risposta non si salva. Rispondi dall’app ufficiale o dal portale Richieste.'); return; }
+        document.querySelectorAll('#av-ask button, #av-det .av-btn').forEach(b => b.disabled = true);
+        const me = (typeof prefOwner === 'function') ? prefOwner() : '', now = new Date().toISOString(), coll = avAskColl();
+        try {
+            if (ok) {
+                await db.collection(coll).doc(id).update({ accepted: true, acceptedBy: me, acceptedAt: now });
+                // come il portale: lo scambio entra nei turni (turno_overrides, id = id della richiesta)
+                if (r.dateFrom) await db.collection('turno_overrides').doc(id).set({ date: r.dateFrom, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
+            } else {
+                await db.collection(coll).doc(id).update({ refused: true, refusedBy: me, refusedAt: now, obscured: true });
+                await db.collection('turno_overrides').doc(id).delete().catch(() => {});
+            }
+            delete AV_ASKS[id];
+            const n = avFind('ask_' + id); if (n) { n.read = true; n.title = ok ? 'Cambio turno accettato' : 'Cambio turno rifiutato'; n.kind = ok ? 'esito_ok' : 'esito_no'; avSave(); }
+            avToast(ok ? 'Cambio accettato: entra nei turni' : 'Cambio rifiutato: ' + r.name + ' riceve l’avviso');
+        } catch (e) { console.error(e); avToast('Risposta non salvata: controlla la rete e riprova'); }
+        document.querySelectorAll('#av-ask button, #av-det .av-btn').forEach(b => b.disabled = false);
+        avAskShow(); if (AV.open) avDetail(); avRender();
+    };
     function avReqOnSnap(docs) {
         const me = (typeof prefOwner === 'function') ? prefOwner() : 'OSPITE'; if (me === 'OSPITE') return;
-        const old = avReqSeen(me), first = !old, seen = old || {}, popups = [];
+        const old = avReqSeen(me), first = !old, seen = old || {}, popups = avAskScan(docs, me, seen, first);
         docs.forEach(d => {
             const r = d.data() || {}, id = d.id; if (r.obscured || avReqNorm(r.name) !== avReqNorm(me)) return;
             const v = avReqVerdict(r), ins = r.insertedInShifts ? 1 : 0, st = v + '|' + ins, was = seen[id];
@@ -23967,6 +24065,8 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
             }
         });
         try { localStorage.setItem('av_req_seen_v1_' + me, JSON.stringify(seen)); } catch (e) {}
+        avAskShow();
+        if (Object.keys(AV_ASKS).length) { saveNotifications(); updateBadge(); }
         if (!popups.length) return;
         saveNotifications(); updateBadge();
         try { const m = document.getElementById('notif-center-modal'); if (m && m.classList.contains('open')) avRender(); } catch (e) {}
