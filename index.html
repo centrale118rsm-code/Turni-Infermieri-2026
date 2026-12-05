@@ -3917,6 +3917,8 @@ body.dark-mode { --wk-gap-a: #1e3a8a; --wk-gap-b: #3b82f6; }
     /* il calendario e le viste a tutto schermo finiscono sopra la barra */
     .container, body.as-has-ticker .container { padding-bottom: calc(var(--bnav-h) + 24px) !important; }
     #dd-view, #ov-view, #des-view { bottom: var(--bnav-h) !important; }
+    /* 05/12/2026 (Mat): il portale Richieste si ferma sopra la barra in basso, così il tasto + Nuova si vede */
+    #richieste-panel, #esempio-panel { bottom: var(--bnav-h) !important; height: auto !important; }
     #des-wheel { bottom: calc(var(--bnav-h) + 8px) !important; }   /* il selettore delle ferie resta sopra la barra in basso */
     #coord-edit-strip { bottom: var(--bnav-h) !important; }
     #acct-ro-bar { bottom: calc(var(--bnav-h) + 10px) !important; }
