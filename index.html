@@ -26,7 +26,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Anton&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;450;500;600&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add_circle,add_task,arrow_downward,arrow_selector_tool,arrow_upward,backup,badge,balance,beach_access,bedtime,bolt,calendar_month,campaign,check,check_circle,chevron_left,chevron_right,close,cloud_done,cloud_download,cloud_off,cloud_upload,delete,delete_forever,description,diversity_3,dock_to_bottom,done_all,donut_large,download,drag_indicator,edit,edit_calendar,edit_note,error,event_busy,event_upcoming,expand_less,expand_more,fact_check,filter_list,group,help,history,hourglass_top,info,ink_eraser,inventory_2,layers,login,logout,manage_accounts,more_horiz,move_down,nights_stay,notifications_active,notifications_off,open_in_new,open_with,person_add,person_off,person_remove,person_search,phone_in_talk,picture_as_pdf,print,redo,remove_circle,repeat,restart_alt,restore,save,save_as,schedule,search,settings,shield,space_dashboard,sticky_note_2,summarize,swap_horiz,swap_vert,sync,table_view,task_alt,today,tune,undo,upload,upload_file,verified,view_agenda,view_compact,visibility,visibility_off,warning,wb_twilight&display=block" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add_circle,add_task,arrow_downward,arrow_selector_tool,arrow_upward,backup,badge,balance,beach_access,bedtime,bolt,calendar_month,campaign,check,check_circle,chevron_left,chevron_right,close,cloud_done,cloud_download,cloud_off,cloud_upload,delete,delete_forever,description,diversity_3,dock_to_bottom,done_all,donut_large,download,drag_indicator,edit,edit_calendar,edit_note,error,event_busy,event_upcoming,expand_less,expand_more,fact_check,filter_list,group,help,highlight,history,hourglass_top,info,ink_eraser,inventory_2,layers,login,logout,manage_accounts,more_horiz,move_down,nights_stay,notifications_active,notifications_off,open_in_new,open_with,person_add,person_off,person_remove,person_search,phone_in_talk,picture_as_pdf,print,redo,remove_circle,repeat,restart_alt,restore,save,save_as,schedule,search,settings,shield,space_dashboard,sticky_note_2,summarize,swap_horiz,swap_vert,sync,table_view,task_alt,today,tune,undo,upload,upload_file,verified,view_agenda,view_compact,visibility,visibility_off,warning,wb_twilight&display=block" rel="stylesheet">
     <style>
         * { -webkit-tap-highlight-color: transparent; user-select: none; box-sizing: border-box; outline: none; }
         :root {
@@ -4126,6 +4126,15 @@ body.dark-mode .me3-foot textarea { background: #2a3942; color: #e9edef; }
 
 /* ══ Festivi (28/11/2026, richiesta di Mat): rossa solo la casella della data, con il nome della festa ══ */
 #main-table tbody tr.we-fest > td[data-col]::after { background: none !important; }
+/* Giorni evidenziati dal coordinatore (05/12/2026): giallo attorno alle caselle, il turno resta com'è */
+#main-table tbody tr.day-mark > td { background: #fef08a !important; }
+#main-table tbody tr.day-mark > td::after { display: none !important; }
+#main-table tbody tr.day-mark:not(.today) > td.td-date { background: #facc15 !important; color: #422006 !important; box-shadow: inset 4px 0 0 #a16207; }
+#main-table tbody tr.day-mark > td.td-date small, #main-table tbody tr.day-mark > td.td-date .holiday-name { color: #713f12 !important; }
+#main-table tbody tr.day-mark > td[data-col] .cell { box-shadow: 0 0 0 2px #eab308; }
+body.dark-mode #main-table tbody tr.day-mark > td { background: #4a3f06 !important; }
+body.dark-mode #main-table tbody tr.day-mark:not(.today) > td.td-date { background: #ca8a04 !important; color: #fff !important; }
+body.dark-mode #main-table tbody tr.day-mark > td.td-date small, body.dark-mode #main-table tbody tr.day-mark > td.td-date .holiday-name { color: #fef9c3 !important; }
 #main-table tbody tr.we-fest > td.td-date { background: #dc2626 !important; color: #fff !important; }
 #main-table tbody tr.we-fest > td.td-date::after { background: none !important; }
 #main-table tbody tr.we-fest > td.td-date small { color: #fff !important; }
@@ -7296,7 +7305,8 @@ body.dark-mode #xl-view { background: #fff; }
             }
             if(data.coverageMin) { coverageMin = Object.assign({}, COVERAGE_DEFAULT, data.coverageMin); dayChecksCache = null; }
             if(data.identityReleases !== undefined) identityReleases = data.identityReleases || {};
-            if(data.checksResolved !== undefined) { checksResolved = data.checksResolved || {}; setTimeout(chkRefresh, 0); }   // fuori dal flusso: un errore qui non deve fermare il resto delle impostazioni
+            if(data.checksResolved !== undefined) { checksResolved = data.checksResolved || {}; setTimeout(chkRefresh, 0); }
+            if(data.dayMarks !== undefined) dmSetRemote(data.dayMarks);   // giorni evidenziati in giallo   // fuori dal flusso: un errore qui non deve fermare il resto delle impostazioni
             if(data.customCodes !== undefined && JSON.stringify(data.customCodes || {}) !== JSON.stringify(customCodes)) {
                 customCodes = data.customCodes || {}; applyCustomCodes();
                 if(finalData.length && document.querySelector('#table-body tr[data-row]')) renderTable();
@@ -13633,7 +13643,8 @@ body.dark-mode #xl-view { background: #fff; }
     // Strumenti della faccia Assenze che chiedono qualcosa (prima stavano nella finestra della casella)
     const WHEEL_CELL_TOOLS = [
         { id: 'man',  short: 'ORE MANO', icon: 'edit',         label: 'Ore a mano',                         hint: 'tocca la casella: scrivi le ore del giorno', fill: '#0e7490' },
-        { id: 'cn',   short: 'CAMBIO N', icon: 'swap_vert',    label: 'Cambio notte',                       hint: 'tocca la notte da cambiare con un collega', fill: '#1e3a8a' }
+        { id: 'cn',   short: 'CAMBIO N', icon: 'swap_vert',    label: 'Cambio notte',                       hint: 'tocca la notte da cambiare con un collega', fill: '#1e3a8a' },
+        { id: 'hl',   short: 'GIALLO',   icon: 'highlight',    label: 'Evidenzia giorno',                   hint: 'tocca un giorno: diventa giallo (ritocca per togliere)', fill: '#ca8a04' }
     ];
     let coordCellTool = null;
     function wheelRingItems() {
@@ -18225,6 +18236,7 @@ body.dark-mode #xl-view { background: #fff; }
             if(coordSeqTool) { applyWheelSequence(rowIndex, colIdx); return; }
             if(coordRepTool) { repToolTap(rowIndex, colIdx); return; }
             if(coordOpTool) { applyOpTool(colIdx); return; }
+            if(coordCellTool === 'hl') { dmToggle(rowIndex); return; }   // giorno da sistemare: giallo
             if(coordCellTool) { if(coordCellTool === 'cn' && typeof cnOpen === 'function') cnOpen(rowIndex, colIdx); else openCellToolPopup(colIdx, rowIndex, coordCellTool); return; }
             ccToast('Per inserire turni e assenze scegli dalla ruota delle modifiche.'); return;   // la finestra della casella è stata tolta (richiesta di Mat): si usa solo la ruota
         }
@@ -19752,6 +19764,32 @@ body.dark-mode #xl-view { background: #fff; }
         });
         return out;
     }
+    // ═══ GIORNI EVIDENZIATI IN GIALLO (05/12/2026, Mat) ═══════════════════
+    // Il coordinatore segna i giorni da sistemare: ruota › Assenze › "Evidenzia giorno", poi tocca
+    // una casella del giorno (ritoccando si toglie). Il turno resta leggibile: la casella non cambia,
+    // si colora di giallo tutto attorno e la data. Salvati subito nelle impostazioni condivise
+    // (settings.dayMarks { 'AAAA-MM-GG': { ts, by } }): li vedono tutti i coordinatori, non i dipendenti.
+    let dayMarks = {};
+    function dmVisible() { return !!coordEditModeActive || (typeof isCoordinator !== 'undefined' && !!isCoordinator) || (typeof isCoordLoggedIn === 'function' && isCoordLoggedIn()); }
+    function dmIsMarked(iso) { return !!(iso && dayMarks[iso]) && dmVisible(); }
+    function dmRefresh() {
+        document.querySelectorAll('#table-body tr[data-row]').forEach(tr => tr.classList.toggle('day-mark', dmIsMarked(repRowDate(+tr.dataset.row))));
+    }
+    function dmSetRemote(m) {
+        const next = (m && typeof m === 'object') ? m : {};
+        if(JSON.stringify(next) === JSON.stringify(dayMarks)) return;
+        dayMarks = Object.assign({}, next); dmRefresh();
+    }
+    function dmToggle(row) {
+        const iso = repRowDate(row); if(!iso) return;
+        const on = !dayMarks[iso], lbl = repDateLabel(iso, true);
+        if(on) dayMarks[iso] = { ts: Date.now(), by: String(userIdentity || '') }; else delete dayMarks[iso];
+        dmRefresh(); vibrate();
+        ccToast(on ? `${lbl}: evidenziato in giallo` : `${lbl}: tolto il giallo`);
+        if(!fbReady) return;
+        cfgRef('settings').update(new firebase.firestore.FieldPath('dayMarks', iso), on ? dayMarks[iso] : firebase.firestore.FieldValue.delete())
+            .catch(() => ccToast('Evidenziazione non salvata: controlla la rete.', true));
+    }
     function buildDayRow(i, today) {
         const year = shiftRowYear(i);
         let row = finalData[i]; let mName = row[0].v; let dNum = parseInt(row[1].v);
@@ -19764,6 +19802,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(dayIdx === 0) tr.classList.add('week-end');   // domenica: spazio tra le settimane (come nelle autisti PROVA)
         if(dayIdx === 6) tr.classList.add('we-sat'); else if(dayIdx === 0) tr.classList.add('we-sun');   // sabato e domenica: sfondo sfumato
         if(holidayName) tr.classList.add('we-fest');
+        if(dmIsMarked(ymd(dateObj))) tr.classList.add('day-mark');   // giorno evidenziato in giallo dal coordinatore
 
         // conta M e P per il riepilogo giornaliero (sempre visibile) e per "Graziella"
         let countM = 0, countP = 0, countN = 0;
@@ -19791,7 +19830,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(chk && chk.day.length) dateClass += ' chk-warn';
         const nev = typeof noteEvDateAttrs === 'function' ? noteEvDateAttrs(ymd(dateObj)) : null;   // 04/12: evento per tutti, il giorno lampeggia
         if(nev) dateClass += nev.cls;
-        let html = `<td class="${dateClass}"${nev ? nev.style : ''}${coordEditModeActive ? '' : ` onclick="event.stopPropagation();dayStaffOpen(${i})"`}${chk && chk.day.length ? ` title="${esc(chk.day.join(' \u00b7 '))}"` : nev ? ` title="${esc(nev.title)}"` : ''}>${dNum}<small>${dayWeek}</small>${nev ? nev.tag : ''}${holidayName?`<div class="holiday-name">${String(holidayName).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase())}</div>`:""}<div class="day-staff-counts"><span class="${mClass}" title="Operatori mattina">M<b>${countM}</b></span><span class="${pClass}" title="Operatori pomeriggio">P<b>${countP}</b></span>${nightBadge}</div></td>`;
+        let html = `<td class="${dateClass}"${nev ? nev.style : ''}${coordEditModeActive ? ` onclick="if(coordCellTool==='hl')dmToggle(${i})"` : ` onclick="event.stopPropagation();dayStaffOpen(${i})"`}${chk && chk.day.length ? ` title="${esc(chk.day.join(' \u00b7 '))}"` : nev ? ` title="${esc(nev.title)}"` : ''}>${dNum}<small>${dayWeek}</small>${nev ? nev.tag : ''}${holidayName?`<div class="holiday-name">${String(holidayName).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase())}</div>`:""}<div class="day-staff-counts"><span class="${mClass}" title="Operatori mattina">M<b>${countM}</b></span><span class="${pClass}" title="Operatori pomeriggio">P<b>${countP}</b></span>${nightBadge}</div></td>`;
 
         let prevRow = finalData[i-1];
         const isoDate = ymd(dateObj); fmtDateCtx = isoDate;
