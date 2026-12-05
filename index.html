@@ -15231,7 +15231,7 @@ body.dark-mode #xl-view { background: #fff; }
     // ── 05/12/2026 (Mat): accessi condivisi (CENTRALE 118 1 e 2, GUARDIOLA, PRONTO SOCCORSO) → "La mia pagina" chiede quale operatore sei ──
     // La scelta resta solo in questa pagina aperta: si perde ricaricando l'app o dopo 20 minuti senza usarla
     // (così al cambio turno il collega dopo non si ritrova la pagina di chi c'era prima).
-    // Note e gioco restano dell'accesso condiviso (myOwnDriver); la chat usa l'operatore scelto.
+    // Chat, note e gioco restano dell'accesso condiviso (myOwnDriver): le chat sono private e da qui non si vedono.
     let meAsOp = null, meAsAt = 0;
     const ME_AS_TTL = 20 * 60 * 1000;
     function meIsCentraleAcct() { try { const a = ACCT_ENABLED && !SERVER_MODE ? acctMine() : null; return !!(a && a.team === 'all' && ACCT_SHARED_ID[a.name]); } catch(e) { return false; } }   // 05/12 (Mat): tutti gli accessi condivisi
@@ -21283,7 +21283,7 @@ let chatData = { conv: {}, msg: {} }, chatReady = false, chatOpenId = null, chat
 
 function chatSlug(k) { return String(k || '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'X'; }
 // le mie "identità": il mio nome originale e, se ho fatto l'accesso da coordinatore, COORD
-function chatMyDriverKey() { const d = myCalDriver();   /* 05/12 (Mat): con un accesso condiviso scrivi come l'operatore scelto in La mia pagina */ return d ? String(d.originalName).toUpperCase() : null; }
+function chatMyDriverKey() { const d = myOwnDriver();   /* 05/12 (Mat): chat private, con un accesso condiviso non si vedono nemmeno dopo aver scelto l'operatore */ return d ? String(d.originalName).toUpperCase() : null; }
 function chatMyKeys() { const k = []; const d = chatMyDriverKey(); if(d) k.push(d); if(noteIsCoord()) k.push('COORD'); return k; }
 function chatIsMe(key) { return chatMyKeys().includes(String(key || '').toUpperCase()); }
 function chatAs(c) { const mine = chatMyKeys(); return (c && c.members || []).find(m => mine.includes(m)) || mine[0] || null; }
@@ -21401,6 +21401,7 @@ function chatGrow(t) { t.style.height = 'auto'; t.style.height = Math.min(120, t
 function chatRender() {
     const b = document.getElementById('ch-body'); if(!b) return;
     if(!chatMyKeys().length) {
+        if(typeof meIsCentraleAcct === 'function' && meIsCentraleAcct()) { b.innerHTML = chatHead('Chat e note', '', false) + `<div class="ch-empty"><span class="material-icons-round">lock</span><b>Chat private</b>Da un accesso condiviso (Centrale, Guardiola, Pronto Soccorso) le chat non si vedono, neanche scegliendo l’operatore in La mia pagina. Usa l’app con il tuo nome.</div>`; return; }   // 05/12 (Mat)
         b.innerHTML = chatHead('Chat e note', '', false) + `<div class="ch-empty"><span class="material-icons-round">person_search</span><b>Chi sei?</b>Scegli il tuo nome per scrivere ai colleghi.<button class="ch-btn" onclick="closeChat();setTimeout(requestChangeIdentityDirect,300)">Scegli</button></div>`;
         return;
     }
