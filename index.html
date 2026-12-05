@@ -7141,6 +7141,8 @@ body.dark-mode #xl-view { background: #fff; }
         // con gli account il nome non si sceglie più da "Chi sei?" (sarebbe entrare come un altro senza password)
         if(ACCT_ENABLED && !SERVER_MODE) {
             const a = acctMine();
+            // 05/12/2026 (Mat): con un accesso condiviso (Centrale, Guardiola, PS) niente avviso rosso: si sceglie l'operatore
+            if(a && a.team === 'all' && typeof meIsCentraleAcct === 'function' && meIsCentraleAcct()) { meAsOp = null; ['chat-modal', 'notif-center-modal'].forEach(id => { const x = document.getElementById(id); if(x && x.classList.contains('open') && typeof NAV_CLOSE !== 'undefined' && NAV_CLOSE[id]) NAV_CLOSE[id](); }); setTimeout(openMyPage, 200); return; }
             if(a && (a.team === 'all' || ACCT_PW_NAMES.includes(a.name))) { ccToast('Con questo accesso non hai una colonna: per scrivere le tue cose entra con il tuo nome.', true); return; }
             acctAskLogout(); return;
         }
@@ -15206,7 +15208,7 @@ body.dark-mode #xl-view { background: #fff; }
     // ── 05/12/2026 (Mat): accessi condivisi (CENTRALE 118 1 e 2, GUARDIOLA, PRONTO SOCCORSO) → "La mia pagina" chiede quale operatore sei ──
     // La scelta resta solo in questa pagina aperta: si perde ricaricando l'app o dopo 20 minuti senza usarla
     // (così al cambio turno il collega dopo non si ritrova la pagina di chi c'era prima).
-    // Chat, note e gioco restano della Centrale (myOwnDriver).
+    // Note e gioco restano dell'accesso condiviso (myOwnDriver); la chat usa l'operatore scelto.
     let meAsOp = null, meAsAt = 0;
     const ME_AS_TTL = 20 * 60 * 1000;
     function meIsCentraleAcct() { try { const a = ACCT_ENABLED && !SERVER_MODE ? acctMine() : null; return !!(a && a.team === 'all' && ACCT_SHARED_ID[a.name]); } catch(e) { return false; } }   // 05/12 (Mat): tutti gli accessi condivisi
@@ -21230,7 +21232,7 @@ let chatData = { conv: {}, msg: {} }, chatReady = false, chatOpenId = null, chat
 
 function chatSlug(k) { return String(k || '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'X'; }
 // le mie "identità": il mio nome originale e, se ho fatto l'accesso da coordinatore, COORD
-function chatMyDriverKey() { const d = myOwnDriver(); return d ? String(d.originalName).toUpperCase() : null; }
+function chatMyDriverKey() { const d = myCalDriver();   /* 05/12 (Mat): con un accesso condiviso scrivi come l'operatore scelto in La mia pagina */ return d ? String(d.originalName).toUpperCase() : null; }
 function chatMyKeys() { const k = []; const d = chatMyDriverKey(); if(d) k.push(d); if(noteIsCoord()) k.push('COORD'); return k; }
 function chatIsMe(key) { return chatMyKeys().includes(String(key || '').toUpperCase()); }
 function chatAs(c) { const mine = chatMyKeys(); return (c && c.members || []).find(m => mine.includes(m)) || mine[0] || null; }
