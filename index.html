@@ -4211,6 +4211,14 @@ body:not(.cal-compact) #main-table tr.today .td-date .day-staff-counts { display
 #main-table tbody tr.today > td.td-date, #main-table tbody tr.today.week-end > td.td-date { background-color: #ea580c !important; }
 #main-table tbody tr.today.week-end > td.td-date { background-image: linear-gradient(180deg, #fb923c, #ea580c), linear-gradient(180deg, var(--wk-gap-a), var(--wk-gap-b)) !important; background-size: 100% calc(100% - 14px), 100% 14px !important; background-position: top, bottom !important; background-repeat: no-repeat !important; }
 #main-table tbody tr.we-fest.week-end > td.td-date { background-color: #dc2626 !important; }
+/* ═══ Righina rossa sottile al centro della fascia azzurra fra le settimane (05/12/2026, Mat) ═══ */
+:root { --wk-red: #dc2626; }
+body.dark-mode { --wk-red: #ef4444; }
+#main-table tbody tr.week-end > td, body.dark-mode #main-table tbody tr.week-end > td,
+.ov-table tbody tr.week-end > td, body.dark-mode .ov-table tbody tr.week-end > td {
+    background-image: linear-gradient(var(--wk-red), var(--wk-red)), linear-gradient(180deg, var(--wk-gap-a), var(--wk-gap-b)) !important;
+    background-size: 100% 2px, 100% 14px !important; background-position: 0 calc(100% - 6px), bottom !important; background-repeat: no-repeat !important; }
+#main-table tbody tr.today.week-end > td.td-date { background-image: linear-gradient(180deg, #fb923c, #ea580c), linear-gradient(var(--wk-red), var(--wk-red)), linear-gradient(180deg, var(--wk-gap-a), var(--wk-gap-b)) !important; background-size: 100% calc(100% - 14px), 100% 2px, 100% 14px !important; background-position: top, 0 calc(100% - 6px), bottom !important; background-repeat: no-repeat !important; }
 /* Mia pagina: riga delle ore (revisione 2/12) */
 .me-oggi h4 { display:flex; align-items:center; }
 .me-oggi .mo-tabs { margin-left:auto; display:flex; gap:4px; }
