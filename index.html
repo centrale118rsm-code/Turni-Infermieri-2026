@@ -7332,7 +7332,7 @@ body.dark-mode #xl-view { background: #fff; }
     let richiesteListenerReady = false;
     function listenIncomingRequests() {
         if(!fbReady) return;
-        db.collection('richieste_infermieri').orderBy('timestamp', 'desc').limit(50)
+        db.collection('richieste_infermieri').orderBy('timestamp', 'desc').limit(60)   // uguale a Avvisi/Automatiche: una lettura sola
             .onSnapshot(snap => {
                 // al primo caricamento: quelle arrivate mentre l'app era chiusa (non si perde nessuna richiesta)
                 if(!richiesteListenerReady) { richiesteListenerReady = true; reqCatchUp(snap.docs); return; }
@@ -7499,7 +7499,7 @@ body.dark-mode #xl-view { background: #fff; }
     function startAdminAccessListener() {
         if(!fbReady) return;
         if(adminAccessUnsub) adminAccessUnsub();
-        adminAccessUnsub = db.collection('infermieri26_accessi').orderBy('lastActive','desc').limit(200)
+        adminAccessUnsub = db.collection('infermieri26_accessi').orderBy('lastActive','desc').limit(60)   // meno letture Firebase
             .onSnapshot(snap => {
                 adminAccessDocs = snap.docs.map(d => ({ id:d.id, ...d.data() }));
                 renderAdminAccessList();
@@ -7608,7 +7608,7 @@ body.dark-mode #xl-view { background: #fff; }
         // lo stato del motore su GitHub arriva per conto suo: il pannello non lo aspetta
         admLoadMotore();
         const [sess, ids, set, push, saldi, snap, req, ...logs] = await Promise.all([
-            safe(db.collection('infermieri26_accessi').where('startTime', '>=', since).orderBy('startTime', 'desc').limit(1500).get()),
+            safe(db.collection('infermieri26_accessi').where('startTime', '>=', since).orderBy('startTime', 'desc').limit(500).get()),
             // servono solo i nomi presi negli ultimi 5 giorni, non tutti i telefoni di sempre
             safe(db.collection('infermieri26_identities').where('updatedAt', '>=', firebase.firestore.Timestamp.fromMillis(Date.now() - IDENTITY_CLAIM_MAX_AGE_MS)).get()),
             safe(cfgRef('settings').get()), safe(cfgRef('push').get()), safe(cfgRef('saldi').get()), safe(cfgRef('snapindex').get()),
@@ -23630,7 +23630,8 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
         if (typeof prefOwner !== 'function' || prefOwner() === 'OSPITE') return;
         avReqOn = true;
         const coll = typeof asProdCessioni === 'undefined' ? 'richieste_infermieri' : 'richieste_turni';
-        try { db.collection(coll).orderBy('timestamp', 'desc').limit(200).onSnapshot(snap => avReqOnSnap(snap.docs), e => { console.warn('Esiti richieste non leggibili:', e); avReqOn = false; }); }
+        try { db.collection(coll).orderBy('timestamp', 'desc').limit(60).onSnapshot(   // stessa domanda di Automatiche e avvisi: Firebase la legge una volta sola
+            snap => avReqOnSnap(snap.docs), e => { console.warn('Esiti richieste non leggibili:', e); avReqOn = false; }); }
         catch (e) { avReqOn = false; }
     }
     setInterval(avReqListen, 5000); setTimeout(avReqListen, 3000);
