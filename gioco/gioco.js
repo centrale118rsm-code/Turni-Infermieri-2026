@@ -28,7 +28,7 @@ let gkData = { w: {} }, gkLoaded = false, gkView = 'home', gkGame = null, gkLast
 
 function gkTeam() { return window.GIOCO_SQUADRA === 'I' ? 'I' : 'A'; }
 function gkMe() {
-    try { const d = myCalDriver(); if(d) return { key: gkTeam() + '_' + String(d.originalName).toUpperCase().replace(/[^A-Z0-9]+/g, '-'), name: d.name }; } catch(e) {}
+    try { const d = myOwnDriver(); if(d) return { key: gkTeam() + '_' + String(d.originalName).toUpperCase().replace(/[^A-Z0-9]+/g, '-'), name: d.name }; } catch(e) {}
     return null;
 }
 function gkWeekKey(dt) {

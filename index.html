@@ -3698,7 +3698,21 @@
         .nchat-head small { color:var(--cc-muted); opacity:1; }
         .nchat-head .cc-icon-btn { color:var(--cc-muted); background:var(--cc-surface-2); border-radius:10px; }
         body.dark-mode .nchat-head > .material-icons-round { background:rgba(167,139,250,.16); color:#c4b5fd; }
-    </style>
+    
+/* 05/12/2026: La mia pagina con CENTRALE 118 1/2, scelta dell'operatore */
+.me-as { padding: 14px 16px 18px; }
+.me-as-head { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #0f766e 10%, transparent); margin-bottom: 14px; }
+.me-as-head > .material-icons-round { color: #0f766e; font-size: 28px; }
+.me-as-head b { display: block; font-size: 1.05rem; font-weight: 900; }
+.me-as-head small { color: var(--text-sec); font-weight: 600; line-height: 1.35; }
+.me-as-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.me-as-grid button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border, rgba(0,0,0,.12)); background: var(--card, #fff); color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.me-as-grid button:active { transform: scale(.97); }
+.me-as-grid i { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .8rem; font-weight: 900; color: #fff; background: #0f766e; }
+.me-as-grid span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-as-change { float: right; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 999px; border: none; background: color-mix(in srgb, #0f766e 14%, transparent); color: #0f766e; font: inherit; font-size: .8rem; font-weight: 800; cursor: pointer; }
+.me-as-change .material-icons-round { font-size: 18px; }
+</style>
     <style>
         /* Modalità offline: avviso in basso quando manca la rete */
         #net-offline { position:fixed; left:50%; bottom:calc(14px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); z-index:9940; display:none; align-items:center; gap:6px; max-width:calc(100% - 32px); padding:6px 12px; border-radius:999px; background:#7c2d12; color:#fff; font:600 12.5px/1.25 system-ui,-apple-system,'Segoe UI',sans-serif; box-shadow:0 4px 14px rgba(0,0,0,.25); cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -13972,7 +13986,7 @@ body.dark-mode #xl-view { background: #fff; }
     function noteSetEv(k) { vibrate(); const c = noteEditCtx; if(!c) return; c.hl = c.hl === k ? '' : k; document.querySelectorAll('#note-modal .note-evc button').forEach(b => b.classList.toggle('on', b.dataset.c === c.hl)); }
     function noteIsCoord() { return !!isCoordinator || isCoordLoggedIn(); }
     function noteTo(n) { return (n && n.to) || 'COORD'; }
-    function noteMeDriver() { return myCalDriver(); }
+    function noteMeDriver() { return myOwnDriver(); }
     function noteIsMe(key) {
         if(!key || prefOwner() === 'OSPITE') return false;
         const d = noteMeDriver(); key = String(key).toUpperCase();
@@ -15033,7 +15047,8 @@ body.dark-mode #xl-view { background: #fff; }
     }
     function renderMyPage() {
         const body = document.getElementById('me-body');
-        const d = userIdentity && userIdentity !== 'Ospite' ? drivers.find(x => x.name === userIdentity || x.originalName === userIdentity.toUpperCase()) : null;
+        const d = myCalDriver();
+        if(!d && meIsCentraleAcct()) { body.innerHTML = meAsPickerHtml(); return; }
         if(!d) { body.innerHTML = `<div class="nt-intro" style="margin:16px"><span class="material-icons-round">info</span><div><b>Chi sei?</b><small>Scegli il tuo nome per vedere i tuoi turni, le ore, le assenze e le reperibilit\u00e0.</small></div><button onclick="closeMyPage();setTimeout(requestChangeIdentityDirect,300)">Scegli</button></div>`; return; }
         // La mia pagina semplificata (28/11/2026, richiesta di Mat): solo le assenze fatte e
         // quelle che restano, e le note come una chat. Niente pallino con le iniziali.
@@ -15058,7 +15073,7 @@ body.dark-mode #xl-view { background: #fff; }
         const extra = [['Malattia', ab.counts.m], ['Recuperi', ab.counts.r], ['Festivi non lavorati', ab.counts.nl]].filter(x => x[1]);
         // 03/12 (Mat): tolta la scheda "Le mie ore" da La mia pagina (restano nel menu Ore)
         body.innerHTML = `
-            <div class="me2-head"><b>${esc(d.name)}</b><small>${today.toLocaleDateString('it-IT', { weekday:'long', day:'numeric', month:'long' })}</small></div>
+            <div class="me2-head">${meAsDriver() ? `<button class="me-as-change" onclick="meAsReset()"><span class="material-icons-round">swap_horiz</span>Cambia operatore</button>` : ''}<b>${esc(d.name)}</b><small>${today.toLocaleDateString('it-IT', { weekday:'long', day:'numeric', month:'long' })}</small></div>
                         <div id="me-tabs-wrap" class="me-cal-first">${meTabsHtml(d)}</div>
             <div class="me-card me2-card"><h4><span class="material-icons-round">beach_access</span>Le mie assenze ${SHIFT_YEAR}</h4>
                 <div class="me4-list">${rows.map(absRow).join('')}</div>
@@ -15183,7 +15198,30 @@ body.dark-mode #xl-view { background: #fff; }
     // scaricare in PDF o mandare con WhatsApp (il PDF dove il telefono lo permette, se no il testo).
     let myCalSel = new Set();
     const MYCAL_WD = ['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
-    function myCalDriver() { return userIdentity && userIdentity !== 'Ospite' ? drivers.find(x => x.name === userIdentity || x.originalName === userIdentity.toUpperCase()) : null; }
+    function myOwnDriver() { return userIdentity && userIdentity !== 'Ospite' ? drivers.find(x => x.name === userIdentity || x.originalName === userIdentity.toUpperCase()) : null; }
+    // La mia pagina, calendario reperibilità e stampa dei miei turni: con un accesso condiviso vale l'operatore scelto
+    function myCalDriver() { return meAsDriver() || myOwnDriver(); }
+    // ── 05/12/2026 (Mat): accessi condivisi (CENTRALE 118 1 e 2, GUARDIOLA, PRONTO SOCCORSO) → "La mia pagina" chiede quale operatore sei ──
+    // La scelta resta solo in questa pagina aperta: si perde ricaricando l'app o dopo 20 minuti senza usarla
+    // (così al cambio turno il collega dopo non si ritrova la pagina di chi c'era prima).
+    // Chat, note e gioco restano della Centrale (myOwnDriver).
+    let meAsOp = null, meAsAt = 0;
+    const ME_AS_TTL = 20 * 60 * 1000;
+    function meIsCentraleAcct() { try { const a = ACCT_ENABLED && !SERVER_MODE ? acctMine() : null; return !!(a && a.team === 'all' && ACCT_SHARED_ID[a.name]); } catch(e) { return false; } }   // 05/12 (Mat): tutti gli accessi condivisi
+    function meAsDriver() {
+        if(!meAsOp || !meIsCentraleAcct()) return null;
+        if(Date.now() - meAsAt > ME_AS_TTL) { meAsOp = null; return null; }
+        meAsAt = Date.now();
+        return drivers.find(x => x.originalName === meAsOp) || null;
+    }
+    function meAsPick(i) { const d = drivers.find(x => x.idx === i); if(!d) return; vibrate(); meAsOp = d.originalName; meAsAt = Date.now(); renderMyPage(); }
+    function meAsReset() { vibrate(); meAsOp = null; renderMyPage(); }
+    function meAsPickerHtml() {
+        const list = drivers.filter(x => !x.test && !x.hidden).slice().sort((a, b) => a.name.localeCompare(b.name, 'it', { sensitivity:'base' }));
+        let who = ''; try { who = acctMine().name; } catch(e) {}
+        return `<div class="me-as"><div class="me-as-head"><span class="material-icons-round">support_agent</span><div><b>Quale operatore sei?</b><small>Sei entrato con ${esc(who || 'la Centrale')}: scegli il tuo nome per vedere la tua pagina (assenze e reperibilità). La scelta si azzera dopo 20 minuti senza usarla.</small></div></div>
+            <div class="me-as-grid">${list.map(x => `<button onclick="meAsPick(${x.idx})"><i>${esc(x.name.substring(0, 2).toUpperCase())}</i><span>${esc(x.name)}</span></button>`).join('')}</div></div>`;
+    }
     function openMyCal() {
         vibrate();
         const d = myCalDriver(); if(!d) { ccToast('Scegli prima chi sei.', true); return; }
@@ -20205,7 +20243,7 @@ body.dark-mode #xl-view { background: #fff; }
         } else {
             list.innerHTML += `<div class="sm2-empty">Nessun infermiere in questo turno.</div>`;
         }
-        { const me = myCalDriver();   // la mia notte: con chi posso cambiarla
+        { const me = myOwnDriver();   // la mia notte: con chi posso cambiarla
           if(me && (uShift === 'N' || isMN(uShift)) && cnIsNight(rowIndex, me.idx)) {
             const c = cnCandidates(rowIndex, me.idx), n = c.after.concat(c.before).filter(p => !p.problems.length).length;
             list.innerHTML += `<div class="sm2-pad bare"><button class="cn-mine-btn" onclick="cnOpen(${rowIndex},${me.idx})"><span class="material-icons-round">swap_vert</span><span><b>Cambia la tua notte con un collega</b><small>${n ? n + (n === 1 ? ' cambio possibile' : ' cambi possibili') + ' con chi ha la notte il giorno prima o dopo' : 'Vedi chi ha la notte il giorno prima o dopo'}</small></span></button></div>`;
@@ -21190,7 +21228,7 @@ let chatData = { conv: {}, msg: {} }, chatReady = false, chatOpenId = null, chat
 
 function chatSlug(k) { return String(k || '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'X'; }
 // le mie "identità": il mio nome originale e, se ho fatto l'accesso da coordinatore, COORD
-function chatMyDriverKey() { const d = myCalDriver(); return d ? String(d.originalName).toUpperCase() : null; }
+function chatMyDriverKey() { const d = myOwnDriver(); return d ? String(d.originalName).toUpperCase() : null; }
 function chatMyKeys() { const k = []; const d = chatMyDriverKey(); if(d) k.push(d); if(noteIsCoord()) k.push('COORD'); return k; }
 function chatIsMe(key) { return chatMyKeys().includes(String(key || '').toUpperCase()); }
 function chatAs(c) { const mine = chatMyKeys(); return (c && c.members || []).find(m => mine.includes(m)) || mine[0] || null; }
