@@ -6202,7 +6202,9 @@ body.dark-mode #xl-view { background: #fff; }
     // una scheda per computer: chi si apre (o preme "Usa questa scheda") lo dice alle altre, che vanno in pausa.
     // Prova e ufficiale hanno indirizzi diversi, quindi non si disturbano.
     let liveChan = null;
-    const LIVE_KEY = 'turni_tab_' + location.pathname.replace(/index\.html$/, '');
+    // 05/12/2026 (Mat): la pausa vale solo tra schede dello STESSO account (Centrale 118 1 e 2, Guardiola,
+    // Pronto Soccorso… tengono ognuno la sua scheda aperta). Tra computer diversi non c'è nessun blocco.
+    const LIVE_KEY = 'turni_tab_' + location.pathname.replace(/index\.html$/, '') + (() => { try { const a = JSON.parse(localStorage.getItem('acct118_prova') || 'null'); return a && a.name ? '|' + a.team + ':' + a.name : ''; } catch(e) { return ''; } })();
     function liveTabsStart() {
         const onMsg = d => { if(d && d.type === 'claim' && d.id !== LIVE.tabId && !LIVE.keep) livePause('tab'); };
         try { if('BroadcastChannel' in window) { liveChan = new BroadcastChannel(LIVE_KEY); liveChan.onmessage = ev => onMsg(ev.data); } } catch(e) { liveChan = null; }
