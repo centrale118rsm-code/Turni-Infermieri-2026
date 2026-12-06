@@ -11310,17 +11310,19 @@ body.dark-mode #xl-view { background: #fff; }
     // ── Ferie residue → richiesta automatica nel portale Richieste (06/12/2026, Mat) ──
     // Quando una persona mette ferie residue (giorni da oggi in poi) parte da sola una richiesta
     // "Congedo anno precedente" nel portale, in attesa dell'ok del coordinatore: così ai
-    // coordinatori arriva anche la notifica (motore) e la vedono negli avvisi. Un periodo di giorni
-    // di fila = una richiesta. Se poi quei giorni si tolgono tutti, la richiesta si ritira.
-    // In riunione (admin) non parte niente. Nelle app PROVA la richiesta va solo nel portale
+    // coordinatori arriva anche la notifica (motore) e la vedono negli avvisi.
+    // 06/12 sera (Mat): UNA richiesta per periodo. Dopo ogni salvataggio si rifà il conto di tutte
+    // le ferie residue della persona (giorni di fila, compreso il riposo del 5° giorno) e si mettono
+    // d'accordo con le richieste automatiche già nel portale: un periodo allungato aggiorna la sua
+    // richiesta, due richieste che ora sono un periodo solo diventano una (l'altra si ritira), i
+    // giorni tolti ritirano la richiesta. Le richieste già inserite nei turni non si toccano.
+    // In riunione (admin) non parte niente. Nelle app PROVA tutto va solo nel portale
     // "Esempio richieste" di questo telefono, mai nel portale vero.
     const DES_REQ_COLL = 'richieste_infermieri';
     const DES_REQ_PROVA = /prova/i.test(location.pathname) || /^(localhost|127\.)/.test(location.hostname);
-    let desResPend = new Map();   // persona -> { d, y, keys:Set } giorni da mandare dopo il salvataggio
-    function desResMapKey(y, k) { return 'des_resreq_' + DATA_NS + (DES_REQ_PROVA ? 'p_' : '') + y + '_' + k; }
-    function desResMap(y, k) { try { return JSON.parse(localStorage.getItem(desResMapKey(y, k)) || '{}') || {}; } catch(e) { return {}; } }
-    function desResMapSave(y, k, m) { try { localStorage.setItem(desResMapKey(y, k), JSON.stringify(m)); } catch(e) {} }
-    function desResDate(y, key) { const [m, g] = key.split('-').map(Number); return new Date(y, m - 1, g); }
+    let desResPend = new Map(), desResBusy = false;   // persona -> { d, y } da rimettere d'accordo dopo il salvataggio
+    function desIsoAdd(iso, n) { const [y, m, g] = iso.split('-').map(Number), x = new Date(y, m - 1, g + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
+    function desTodayIso() { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }
     // il portale di esempio delle prove salva le sue richieste in questo browser (esempio-firestore.js)
     function desEsempioKey() { return 'esempio_richieste_' + new URL('richieste-esempio/', location.href).pathname; }
     function desEsempioWrite(fn) {
@@ -11328,56 +11330,101 @@ body.dark-mode #xl-view { background: #fff; }
         catch(e) { console.warn('Esempio richieste non scritto:', e); return false; }
     }
     function desResQueue(d, logged, days) {
-        if(desAdmin || !d) return;
-        const y = desYear, k = desDKey(d), t0 = new Date(); t0.setHours(0, 0, 0, 0);
-        let p = desResPend.get(k);
-        logged.forEach(([key, was, val]) => {
-            if(val === 'S' && desResDate(y, key) >= t0) { if(!p) desResPend.set(k, p = { d, y, keys: new Set() }); p.keys.add(key); }
-            else if(was === 'S' && val !== 'S' && p) p.keys.delete(key);
-        });
-        // giorni tolti: una richiesta già partita i cui giorni non sono più tutti ferie residue si ritira
-        if(!logged.some(x => x[1] === 'S' && x[2] !== 'S')) return;
-        const map = desResMap(y, k); let ch = false;
-        Object.entries(map).forEach(([id, keys]) => {
-            if((keys || []).some(x => days[x] === 'S')) return;
-            delete map[id]; ch = true;
-            const upd = { obscured: true, notes: 'Ritirata: ferie residue tolte dal calendario Ferie desiderate' };
-            if(DES_REQ_PROVA) { if(String(id).startsWith('esempio_')) desEsempioWrite(c => { if(c[id] && c[id].data) Object.assign(c[id].data, upd); }); }
-            else if(fbReady) db.collection(DES_REQ_COLL).doc(id).update(upd).catch(e => console.warn('Richiesta non ritirata:', e));
-        });
-        if(ch) { desResMapSave(y, k, map); desToast('Ferie residue tolte: ritirata anche la richiesta nel portale'); }
+        if(desAdmin || !d || !logged.some(x => x[1] === 'S' || x[2] === 'S')) return;
+        desResPend.set(desDKey(d), { d, y: desYear });
     }
-    // dopo il salvataggio: una richiesta per ogni periodo di giorni di fila
+    // richieste automatiche di ferie residue di una persona già nel portale (non ritirate)
+    async function desResExisting(name) {
+        const ok = r => r && r.fromDesiderate && r.type === 'ferie_anno_prec' && r.name === name && !r.obscured && !r.refused;
+        if(DES_REQ_PROVA) { let out = []; desEsempioWrite(c => { out = Object.entries(c).filter(([id, v]) => v && v.data && ok(v.data)).map(([id, v]) => ({ id, r: v.data })); }); return out; }
+        const s = await db.collection(DES_REQ_COLL).where('name', '==', name).get();
+        return s.docs.map(x => ({ id: x.id, r: x.data() })).filter(x => ok(x.r));
+    }
+    async function desResSave(id, data, upd) {
+        if(DES_REQ_PROVA) {
+            let nid = id || 'esempio_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+            return desEsempioWrite(c => { if(id) { if(c[id] && c[id].data) Object.assign(c[id].data, upd); } else c[nid] = { data }; }) ? nid : null;
+        }
+        if(id) { await db.collection(DES_REQ_COLL).doc(id).update(upd); return id; }
+        return (await db.collection(DES_REQ_COLL).add(data)).id;
+    }
+    // periodi di ferie residue (giorni di fila, da oggi in poi) di una persona: [{ from, to, n }]
+    // due giorni di ferie residue stanno nello stesso periodo se sono attaccati, o se in mezzo ci sono
+    // solo riposi (R) nei turni di quella persona (al massimo 3 giorni)
+    function desResBridge(d, a, b) {
+        let x = desIsoAdd(a, 1), n = 0;
+        while(x < b) {
+            if(++n > 3) return false;
+            try { const r = repRowOfDate(x); if(!r || shiftRowYear(r) !== +x.slice(0, 4)) return false; if(String(((finalData[r] || [])[d.idx] || {}).v || '').trim().toUpperCase() !== 'R') return false; }
+            catch(e) { return false; }
+            x = desIsoAdd(x, 1);
+        }
+        return x === b;
+    }
+    function desResPeriods(d, days, y) {
+        const res = desResolve(days, y), today = desTodayIso(), out = [];
+        desYearDays(y).forEach(({ key }) => {
+            const iso = y + '-' + key;
+            if(days[key] !== 'S' || iso < today) return;
+            const last = out[out.length - 1], work = !res[key] || res[key].t === 'S' ? 1 : 0;
+            if(last && desResBridge(d, last.to, iso)) { last.to = iso; last.n += work; }
+            else out.push({ from: iso, to: iso, n: work });
+        });
+        return out;
+    }
+    // dopo il salvataggio: le richieste automatiche si mettono d'accordo con i periodi di adesso
     async function desResFlush() {
         if(!desResPend.size) return;
+        if(desResBusy) { setTimeout(desResFlush, 1500); return; }
+        if(!DES_REQ_PROVA && !fbReady) return;
+        desResBusy = true;
         const all = [...desResPend.values()]; desResPend = new Map();
-        const order = {}; let sent = 0;
-        for(const p of all) {
-            const k = desDKey(p.d), y = p.y, days = y === desYear ? (desData[k] || {}) : null;
-            const keys = [...p.keys].filter(x => !days || days[x] === 'S').sort(); if(!keys.length) continue;
-            if(!order[y]) { order[y] = {}; desYearDays(y).forEach((x, i) => order[y][x.key] = i); }
-            const res = days ? desResolve(days, y) : {}, groups = [];
-            keys.forEach(x => { const g = groups[groups.length - 1]; if(g && order[y][x] === order[y][g[g.length - 1]] + 1) g.push(x); else groups.push([x]); });
-            const map = desResMap(y, k);
-            for(const g of groups) {
-                const iso = x => y + '-' + x;
-                const n = g.filter(x => !res[x] || res[x].t === 'S').length;
+        let made = 0, changed = 0, gone = 0;
+        try {
+            for(const p of all) {
+                if(p.y !== desYear) continue;
+                const k = desDKey(p.d), days = desData[k] || {}, y = p.y, name = p.d.originalName || p.d.name;
+                const periods = desResPeriods(p.d, days, y), today = desTodayIso();
+                let ex;
+                try { ex = (await desResExisting(name)).filter(x => String(x.r.dateFrom || '').slice(0, 4) === String(y) && String(x.r.dateTo || '') >= today); }
+                catch(e) { console.warn('Richieste ferie residue non lette:', e); desResPend.set(k, p); continue; }
+                const used = new Set();
                 const who = desIsPS() ? (desIsCentrale() ? (userIdentity === 'CENTRALE' ? 'CENTRALE' : 'COORDINATORE') : 'PC PRONTO SOCCORSO') : '';
-                const payload = { name: p.d.originalName || p.d.name, type: 'ferie_anno_prec', swapWith: null, shiftMove: null, timeSlot: null, myShift: null, otherShift: null,
-                    dateFrom: iso(g[0]), dateTo: iso(g[g.length - 1]), restDateOther: null, hourFrom: null, hourTo: null, effectiveDays: String(n || g.length),
-                    notes: `Ferie residue del ${y - 1} inserite nel calendario Ferie desiderate${who ? ' (da ' + who + ')' : ''}. Richiesta automatica.`,
-                    headNurseApproval: 'attesa', insertedInShifts: false, insertedAt: null, fromDesiderate: true, timestamp: new Date().toISOString(), obscured: false };
-                try {
-                    let id = null;
-                    if(DES_REQ_PROVA) { id = 'esempio_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); if(!desEsempioWrite(c => { c[id] = { data: payload }; })) id = null; }
-                    else if(fbReady) id = (await db.collection(DES_REQ_COLL).add(payload)).id;
-                    if(id) { map[id] = g; sent++; }
-                } catch(e) { console.warn('Richiesta ferie residue non inviata:', e); }
+                const note = `Ferie residue del ${y - 1} inserite nel calendario Ferie desiderate${who ? ' (da ' + who + ')' : ''}. Richiesta automatica.`;
+                for(const P of periods) {
+                    // richieste che toccano il periodo o gli stanno attaccate
+                    const ov = ex.filter(x => !used.has(x.id) && x.r.dateFrom <= desIsoAdd(P.to, 1) && x.r.dateTo >= desIsoAdd(P.from, -1));
+                    ov.forEach(x => used.add(x.id));
+                    if(ov.some(x => x.r.insertedInShifts)) continue;   // già nei turni: si lascia com'è
+                    const eff = String(P.n || 1);
+                    try {
+                        if(!ov.length) {
+                            const data = { name, type: 'ferie_anno_prec', swapWith: null, shiftMove: null, timeSlot: null, myShift: null, otherShift: null,
+                                dateFrom: P.from, dateTo: P.to, restDateOther: null, hourFrom: null, hourTo: null, effectiveDays: eff, notes: note,
+                                headNurseApproval: 'attesa', insertedInShifts: false, insertedAt: null, fromDesiderate: true, timestamp: new Date().toISOString(), obscured: false };
+                            if(await desResSave(null, data)) made++;
+                            continue;
+                        }
+                        ov.sort((a, b) => String(a.r.timestamp || '').localeCompare(String(b.r.timestamp || '')));
+                        const main = ov[0], r = main.r;
+                        if(r.dateFrom !== P.from || r.dateTo !== P.to || String(r.effectiveDays) !== eff) {
+                            await desResSave(main.id, null, { dateFrom: P.from, dateTo: P.to, effectiveDays: eff, notes: note, headNurseApproval: 'attesa' });
+                            changed++;
+                        }
+                        for(const x of ov.slice(1)) { await desResSave(x.id, null, { obscured: true, notes: 'Unita a un\'altra richiesta di ferie residue dello stesso periodo' }); gone++; }
+                    } catch(e) { console.warn('Richiesta ferie residue non aggiornata:', e); }
+                }
+                // richieste rimaste senza giorni: si ritirano
+                for(const x of ex) {
+                    if(used.has(x.id) || x.r.insertedInShifts) continue;
+                    try { await desResSave(x.id, null, { obscured: true, notes: 'Ritirata: ferie residue tolte dal calendario Ferie desiderate' }); gone++; } catch(e) { console.warn('Richiesta non ritirata:', e); }
+                }
             }
-            desResMapSave(y, k, map);
+        } finally { desResBusy = false; }
+        if(made || changed || gone) {
+            const parts = [made ? (made === 1 ? 'inviata 1 richiesta' : 'inviate ' + made + ' richieste') : '', changed ? (changed === 1 ? 'aggiornata 1' : 'aggiornate ' + changed) : '', gone ? (gone === 1 ? 'ritirata 1 doppia o vuota' : 'ritirate ' + gone + ' doppie o vuote') : ''].filter(Boolean).join(', ');
+            desToast((DES_REQ_PROVA ? 'PROVA, solo in “Esempio richieste”: ' : 'Ferie residue nel portale Richieste: ') + parts);
         }
-        if(sent) desToast(DES_REQ_PROVA ? `PROVA: ${sent === 1 ? 'creata una richiesta' : 'create ' + sent + ' richieste'} di ferie residue in “Esempio richieste” (solo su questo telefono)`
-            : `${sent === 1 ? 'Inviata la richiesta' : 'Inviate ' + sent + ' richieste'} di ferie residue nel portale Richieste: il coordinatore riceve la notifica`);
     }
 
     // ── modifica: tocco sulle caselle o periodo "dal… al…" ──
