@@ -21815,10 +21815,13 @@ function chatAfterChange() {
 }
 function chatScrollEnd(force) { setTimeout(() => { const l = document.getElementById('ch-thread'); if(l && (force || l.scrollHeight - l.scrollTop - l.clientHeight < 260)) l.scrollTop = l.scrollHeight; }, 30); }
 function chatGrow(t) { t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; }
+// 07/12/2026 (Mat): Centrale 118 e Guardiola possono usare le note (leggere, scrivere, commentare) con il
+// nome dell'accesso; le chat restano private e da lì non si vedono.
+function chatNotesShared() { try { const a = typeof acctMine === 'function' && ACCT_ENABLED && !SERVER_MODE ? acctMine() : null; return !!(a && a.team === 'all' && /^(CENTRALE 118( [12])?|GUARDIOLA)$/.test(a.name)); } catch(e) { return false; } }
 function chatRender() {
     const b = document.getElementById('ch-body'); if(!b) return;
-    if(!chatMyKeys().length) {
-        if(typeof meIsCentraleAcct === 'function' && meIsCentraleAcct()) { b.innerHTML = chatHead('Chat e note', '', false) + `<div class="ch-empty"><span class="material-icons-round">lock</span><b>Chat private</b>Da un accesso condiviso (Centrale, Guardiola, Pronto Soccorso) le chat non si vedono, neanche scegliendo l’operatore in La mia pagina. Usa l’app con il tuo nome.</div>`; return; }   // 05/12 (Mat)
+    if(!chatMyKeys().length && !(chatView === 'notes' && chatNotesShared())) {
+        if(typeof meIsCentraleAcct === 'function' && meIsCentraleAcct()) { b.innerHTML = chatHead('Chat e note', '', false) + `<div class="ch-empty"><span class="material-icons-round">lock</span><b>Chat private</b>Da un accesso condiviso (Centrale, Guardiola, Pronto Soccorso) le chat non si vedono, neanche scegliendo l’operatore in La mia pagina. Usa l’app con il tuo nome.${chatNotesShared() ? '<button class="ch-btn" onclick="chatOpenNotes()">Apri le note</button>' : ''}</div>`; return; }   // 05/12 (Mat)
         b.innerHTML = chatHead('Chat e note', '', false) + `<div class="ch-empty"><span class="material-icons-round">person_search</span><b>Chi sei?</b>Scegli il tuo nome per scrivere ai colleghi.<button class="ch-btn" onclick="closeChat();setTimeout(requestChangeIdentityDirect,300)">Scegli</button></div>`;
         return;
     }
