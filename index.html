@@ -5063,7 +5063,7 @@ body.dark-mode #xl-view { background: #fff; }
             <svg class="spl-ecg" viewBox="-562.5 0 1500 380" preserveAspectRatio="none" aria-hidden="true"><path class="g" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="l" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="h" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/></svg>
         </div>
         <div class="spl-team">Infermieri</div>
-        <div class="spl-ver" id="splash-ver">Versione 2026.12.05</div>
+        <div class="spl-ver" id="splash-ver">Versione 2026.12.06</div>
     </div>
     <div id="manual-upload">
         <p style="color:#ef4444;font-weight:bold;font-size:1.1rem;margin-bottom:10px">⚠️ File automatico non trovato</p>
@@ -15100,7 +15100,7 @@ body.dark-mode #xl-view { background: #fff; }
     }
     function renderMyPage() {
         const body = document.getElementById('me-body');
-        const d = myCalDriver();
+        const fam = meFamDriver(), d = fam || myCalDriver();   // 06/12 (Mat): familiare → la pagina di chi segue
         if(!d && meIsCentraleAcct()) { body.innerHTML = meAsPickerHtml(); return; }
         if(!d) { body.innerHTML = `<div class="nt-intro" style="margin:16px"><span class="material-icons-round">info</span><div><b>Chi sei?</b><small>Scegli il tuo nome per vedere i tuoi turni, le ore, le assenze e le reperibilit\u00e0.</small></div><button onclick="closeMyPage();setTimeout(requestChangeIdentityDirect,300)">Scegli</button></div>`; return; }
         // La mia pagina semplificata (28/11/2026, richiesta di Mat): solo le assenze fatte e
@@ -15124,16 +15124,42 @@ body.dark-mode #xl-view { background: #fff; }
                 <div class="me4-bar" style="background:color-mix(in srgb, ${col} 18%, transparent)"><i style="width:${pc(q.done)}%;background:${col}"></i>${plan ? `<i class="plan" style="width:${pc(plan)}%;background:repeating-linear-gradient(135deg, ${col} 0 4px, color-mix(in srgb, ${col} 45%, transparent) 4px 8px)"></i>` : ''}</div>
                 <small>fatti ${fmt(q.done, r.h)} su ${q.max}${r.h ? 'h' : ''}${extra ? ' · ' + extra : ''}</small></div>`; };
         const extra = [['Malattia', ab.counts.m], ['Recuperi', ab.counts.r], ['Festivi non lavorati', ab.counts.nl]].filter(x => x[1]);
+        const absCard = `<div class="me-card me2-card"><h4><span class="material-icons-round">beach_access</span>${fam ? 'Assenze' : 'Le mie assenze'} ${SHIFT_YEAR}</h4>
+                <div class="me4-list">${rows.map(absRow).join('')}</div>
+                ${extra.length ? `<div class="me2-extra">${extra.map(x => `<span>${x[0]} <b>${x[1]}</b> ${x[1] === 1 ? 'giorno' : 'giorni'}</span>`).join('')}</div>` : ''}
+                <button class="me-more" onclick="closeMyPage();setTimeout(() => { openAbsModal(); setTimeout(() => absOpenDetail(${d.idx}), 350); }, 250)"><span class="material-icons-round">event_busy</span>${fam ? 'Dettaglio delle assenze' : 'Dettaglio delle mie assenze'}</button>
+            </div>`;
+        // 06/12/2026 (Mat): il FAMILIARE vede solo le assenze e il conteggio orario di chi segue, nient'altro
+        if(fam) { body.innerHTML = `<div class="me2-head"><b>${esc(d.name)}</b><small>${today.toLocaleDateString('it-IT', { weekday:'long', day:'numeric', month:'long' })}</small></div>${absCard}${meOreHtml(d)}`; return; }
         // 03/12 (Mat): tolta la scheda "Le mie ore" da La mia pagina (restano nel menu Ore)
         body.innerHTML = `
             <div class="me2-head">${meAsDriver() ? `<button class="me-as-change" onclick="meAsReset()"><span class="material-icons-round">swap_horiz</span>Cambia operatore</button>` : ''}<b>${esc(d.name)}</b><small>${today.toLocaleDateString('it-IT', { weekday:'long', day:'numeric', month:'long' })}</small></div>
                         <div id="me-tabs-wrap" class="me-cal-first">${meTabsHtml(d)}</div>
-            <div class="me-card me2-card"><h4><span class="material-icons-round">beach_access</span>Le mie assenze ${SHIFT_YEAR}</h4>
-                <div class="me4-list">${rows.map(absRow).join('')}</div>
-                ${extra.length ? `<div class="me2-extra">${extra.map(x => `<span>${x[0]} <b>${x[1]}</b> ${x[1] === 1 ? 'giorno' : 'giorni'}</span>`).join('')}</div>` : ''}
-                <button class="me-more" onclick="closeMyPage();setTimeout(() => { openAbsModal(); setTimeout(() => absOpenDetail(${d.idx}), 350); }, 250)"><span class="material-icons-round">event_busy</span>Dettaglio delle mie assenze</button>
-            </div>`;
+            ${absCard}`;
         meChatScrollEnd();
+    }
+    // ── 06/12/2026 (Mat): accesso FAMILIARE ─────────────────────────────────────
+    // In La mia pagina il familiare vede solo assenze e conteggio orario della persona che segue.
+    // Dai dettagli (assenze, ore) non si torna agli elenchi degli altri: la freccia chiude la finestra.
+    function meIsFam() { try { return !!(ACCT_RO && ACCT_RO.view === 'fam'); } catch(e) { return false; } }
+    function meFamDriver() {
+        if(!meIsFam()) return null;
+        const f = String(ACCT_RO.famOf || '').toUpperCase();
+        return drivers.find(x => x.name.toUpperCase() === f || String(x.originalName || '').toUpperCase() === f) || null;
+    }
+    function meOreHtml(d) {
+        const days = buildDaysIndex(), ref = refDateForBalance();
+        const bal = computeDriverBalance(d.idx), low = bal <= -AI_THRESHOLD_LOW, high = bal >= AI_THRESHOLD_HIGH;
+        const mi = ref.getMonth(), md = days.filter(dd => dd.monthIdx === mi && dd.date.getFullYear() === ref.getFullYear());
+        const done = md.filter(dd => dd.date <= ref), min = l => l.reduce((s, dd) => s + computeDayInfo(dd.rowIdx, d.idx).minutes, 0);
+        const cMonth = md.length ? contractMinutesFor(getContractHours(d.idx), md.map(dd => dd.date), d.idx) : 0;
+        const col = low ? '#dc2626' : high ? '#16a34a' : '#0f766e';
+        const st = low ? 'in debito di ' + formatHM(-bal) : high ? 'in credito di ' + formatHM(bal) : 'in pari (' + (bal < 0 ? '−' : '+') + formatHM(Math.abs(bal)) + ')';
+        const mName = MONTH_NAMES_IT[mi].charAt(0).toUpperCase() + MONTH_NAMES_IT[mi].slice(1);
+        return `<div class="me-card me2-card"><h4><span class="material-icons-round">query_stats</span>Conteggio orario ${SHIFT_YEAR}</h4>
+            <div class="me4-list"><div class="me4-row"><div class="me4-top"><span>Ad oggi</span><b style="color:${col}">${st}</b></div><small>rispetto alle ore del contratto maturate da inizio anno</small></div>
+            <div class="me4-row"><div class="me4-top"><span>${esc(mName)}</span><b>${formatHM(min(md))}</b></div><small>ore in calendario su ${formatHM(cMonth)} del contratto · fatte finora ${formatHM(min(done))}</small></div></div>
+            <button class="me-more" onclick="closeMyPage();setTimeout(() => { openHoursModal(); openHoursDetail(${d.idx}); }, 250)"><span class="material-icons-round">query_stats</span>Dettaglio del conteggio orario</button></div>`;
     }
     // ── Schede in fondo alla mia pagina (28/11/2026, richiesta di Mat) ──────────
     // Chat (come WhatsApp: elenco delle conversazioni, poi la conversazione), Turni,
@@ -15670,7 +15696,7 @@ body.dark-mode #xl-view { background: #fff; }
         document.getElementById('ab-grid').innerHTML = xgHtml('ab2', headL, head, body, otherShown ? 790 : 740);
     }
     function absOpenDetail(idx, key) { vibrate(); absDetailIdx = idx; absOpenKey = key || null; renderAbsences(); document.querySelector('#abs-modal .modal-body').scrollTop = 0; }
-    function absCloseDetail() { vibrate(); absDetailIdx = null; renderAbsences(); }
+    function absCloseDetail() { if(meIsFam()) { closeAbsModal(); return; } vibrate(); absDetailIdx = null; renderAbsences(); }   // 06/12: il familiare non vede l'elenco di tutti
     function absToggle(k) { vibrate(); absOpenKey = absOpenKey === k ? null : k; renderAbsDetail(); }
     // giorni consecutivi raggruppati: "3–7 agosto (5 giorni)"
     function absRanges(dates) {
@@ -15802,6 +15828,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(!listEl.children.length) listEl.innerHTML = `<div class="coord-sync-empty">Nessun operatore trovato</div>`;
     }
     function hoursBackToList() {
+        if(meIsFam()) { closeHoursModal(); return; }   // 06/12: il familiare non vede l'elenco di tutti
         vibrate();
         document.getElementById('hc-list-view').style.display='block';
         document.getElementById('hc-detail-view').style.display='none';
