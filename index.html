@@ -3314,7 +3314,7 @@
         #des-all td.c.P { background:var(--bg-perm); color:var(--t-perm); }
         #des-all td.c.R, #des-all td.c.VR { background:var(--c-R); color:var(--t-R); }
         #des-all .des-fr { display:block; font-size:7px; line-height:1.05; font-weight:900; letter-spacing:-.2px; }
-        #des-all td.c.nt::after { content:''; position:absolute; top:1px; right:1px; width:6px; height:6px; border-radius:50%; background:#2563eb; box-shadow:0 0 0 1px #fff; }
+        #des-all td.c.nt::after { content:none; }
         #des-all td.a { font-size:10px; color:var(--text-sec); background:var(--bg-card); border-left:2px solid var(--border); }
         #des-all td.a.a1 { color:#166534; } #des-all td.a.a2 { background:#fef3c7; color:#92400e; } #des-all td.a.a3 { background:#fee2e2; color:#b91c1c; }
         body.dark-mode #des-all td.a.a2 { background:rgba(245,158,11,.2); color:#fcd34d; } body.dark-mode #des-all td.a.a3 { background:rgba(220,38,38,.25); color:#fecaca; }
@@ -3930,7 +3930,7 @@ body.dark-mode { --wk-gap-a: #1e3a8a; --wk-gap-b: #3b82f6; }
     #menu-dropdown { position: fixed; top: auto; right: 6px; bottom: calc(var(--bnav-h) + 8px); transform-origin: bottom right; }
     /* il calendario e le viste a tutto schermo finiscono sopra la barra */
     .container, body.as-has-ticker .container { padding-bottom: calc(var(--bnav-h) + 24px) !important; }
-    #dd-view, #ov-view, #des-view { bottom: var(--bnav-h) !important; }
+    #dd-view, #ov-view, #des-view, #sf-view { bottom: var(--bnav-h) !important; }
     /* 05/12/2026 (Mat): il portale Richieste si ferma sopra la barra in basso, così il tasto + Nuova si vede */
     #richieste-panel, #esempio-panel { bottom: var(--bnav-h) !important; height: auto !important; }
     #des-wheel { bottom: calc(var(--bnav-h) + 8px) !important; }   /* il selettore delle ferie resta sopra la barra in basso */
@@ -4401,6 +4401,88 @@ body:not(.cal-compact) #main-table tbody tr.we-fest > td.td-date .holiday-name {
 #chat-modal .ch-box { width:min(560px,100%); height:min(92vh,820px); display:flex; flex-direction:column; background:var(--bg-card); color:var(--text-main); border-radius:18px 18px 0 0; overflow:hidden; box-shadow:0 24px 60px -20px rgba(15,23,42,.6); transform:translateY(24px); transition:transform .25s; padding-bottom:env(safe-area-inset-bottom,0px); font-family:'Plus Jakarta Sans',sans-serif; }
 #chat-modal.open .ch-box { transform:none; }
 @media (min-width:640px) { #chat-modal { align-items:center; padding:14px; } #chat-modal .ch-box { border-radius:18px; } }
+        /* ═══ STORICO FERIE (06/12/2026) ═══ */
+        .des-sf-btn { position:relative; }
+        .des-sf-btn b { position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; padding:0 4px; border-radius:9px; background:#dc2626; color:#fff; font:900 11px/18px 'Plus Jakarta Sans',sans-serif; text-align:center; box-shadow:0 0 0 2px var(--bg-card); }
+        @media (max-width:560px) { .des-sf-btn span:not(.material-icons-round) { display:none; } }
+        #sf-view { position:fixed; top:var(--header-h); left:0; right:0; bottom:0; z-index:975; background:var(--bg); display:none; flex-direction:column; }
+        #sf-view.open { display:flex; }
+        body.sf-open #des-wheel { display:none !important; }
+        .sf-chips { display:flex; gap:6px; padding:8px 10px; overflow-x:auto; border-bottom:1px solid var(--border); background:var(--bg-card); flex-shrink:0; scrollbar-width:none; }
+        .sf-chips button { display:inline-flex; align-items:center; gap:5px; height:36px; padding:0 13px; border:1px solid var(--border); border-radius:18px; background:var(--bg); color:var(--text-main); font:800 13px 'Plus Jakarta Sans',sans-serif; cursor:pointer; flex-shrink:0; white-space:nowrap; }
+        .sf-chips button small { font-size:9.5px; font-weight:800; color:var(--text-sec); text-transform:uppercase; }
+        .sf-chips button.on { background:var(--primary); border-color:var(--primary); color:#fff; } .sf-chips button.on small { color:#dbeafe; }
+        .sf-chips .sf-dir { margin-left:auto; border-color:#7c3aed; color:#6d28d9; }
+        .sf-chips .sf-dir .material-icons-round { font-size:18px; }
+        .sf-chips .sf-dir b { background:#dc2626; color:#fff; border-radius:9px; min-width:18px; height:18px; font-size:11px; line-height:18px; text-align:center; padding:0 4px; }
+        .sf-chips .sf-dir.on { background:#7c3aed; border-color:#7c3aed; color:#fff; }
+        .sf-body { flex:1; overflow:auto; -webkit-overflow-scrolling:touch; position:relative; }
+        .sf-info { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:8px 10px 2px; font:700 11.5px 'Plus Jakarta Sans',sans-serif; color:var(--text-sec); }
+        .sf-info i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:4px; }
+        .sf-info .sf-src { margin-left:auto; font-style:italic; }
+        .sf-tots { display:flex; flex-wrap:wrap; gap:5px; padding:6px 10px 8px; }
+        .sf-tots span { font:700 11px 'Plus Jakarta Sans',sans-serif; background:var(--bg-card); border:1px solid var(--border); border-radius:8px; padding:3px 7px; color:var(--text-sec); }
+        .sf-tots span b { color:var(--text-main); margin-right:4px; } .sf-tots span.old { opacity:.6; font-style:italic; }
+        .sf-tab { table-layout:fixed; width:100%; border-collapse:separate; border-spacing:0; font-family:'Plus Jakarta Sans',sans-serif; }
+        .sf-tab col.c-date { width:38px; } .sf-tab col.c-ass { width:28px; }
+        .sf-tab thead th { position:sticky; top:0; z-index:5; background:var(--bg-card); border-bottom:2px solid var(--border); padding:4px 0; height:84px; vertical-align:bottom; }
+        .sf-tab thead th .vn { writing-mode:vertical-rl; transform:rotate(180deg); font-size:10.5px; font-weight:800; color:var(--text-sec); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-height:80px; margin:0 auto; display:block; }
+        .sf-tab thead th.h-date, .sf-tab thead th.h-ass { font-size:9.5px; font-weight:800; color:var(--text-sec); text-transform:uppercase; }
+        .sf-tab tr.sf-m td { position:sticky; top:84px; z-index:4; background:var(--month-bar-bg, #1e3a8a); color:#fff; font-weight:900; font-size:0.8rem; text-transform:uppercase; padding:5px 10px; }
+        .sf-tab td { height:22px; padding:0; border-bottom:1px solid var(--border); border-right:1px solid rgba(148,163,184,.25); text-align:center; font-size:10px; font-weight:900; }
+        .sf-tab td.d { font-size:10.5px; font-weight:800; color:var(--text-main); white-space:nowrap; background:var(--date-col-bg); }
+        .sf-tab td.d small { font-size:8.5px; font-weight:700; color:var(--text-sec); margin-left:2px; }
+        .sf-tab tr.we td.d, .sf-tab tr.we td.d small { color:#dc2626; }
+        .sf-tab tr.we td.c:not(.F):not(.V) { background:rgba(220,38,38,.05); }
+        .sf-tab tr.today td { box-shadow:inset 0 1px 0 #f97316, inset 0 -1px 0 #f97316; }
+        .sf-tab td.c.F { background:var(--bg-cong); } .sf-tab td.c.V { background:var(--bg-ferie); }
+        .sf-tab td.a { color:var(--text-sec); background:var(--bg-card); border-left:2px solid var(--border); }
+        .sf-tab td.a.a1 { color:#166534; } .sf-tab td.a.a2 { background:#fef3c7; color:#92400e; } .sf-tab td.a.a3 { background:#fee2e2; color:#b91c1c; }
+        body.dark-mode .sf-tab td.a.a2 { background:rgba(245,158,11,.2); color:#fcd34d; } body.dark-mode .sf-tab td.a.a3 { background:rgba(220,38,38,.25); color:#fecaca; }
+        .sf-expl { margin:10px; padding:10px 12px; border-radius:12px; background:rgba(124,58,237,.08); border:1px solid rgba(124,58,237,.3); font:600 12.5px/1.45 'Plus Jakarta Sans',sans-serif; color:var(--text-main); }
+        .sf-h { margin:14px 12px 6px; font:900 13px 'Plus Jakarta Sans',sans-serif; color:var(--text-main); text-transform:uppercase; letter-spacing:.3px; }
+        .sf-none { display:flex; align-items:center; gap:6px; margin:6px 12px; font:700 13px 'Plus Jakarta Sans',sans-serif; color:var(--text-sec); }
+        .sf-none .material-icons-round { color:#16a34a; }
+        .sf-conf { margin:8px 10px 12px; border:1px solid var(--border); border-radius:14px; background:var(--bg-card); overflow:hidden; }
+        .sf-conf.sf-flash { animation:sfFlash 1.6s ease 2; }
+        @keyframes sfFlash { 50% { box-shadow:0 0 0 3px #7c3aed; } }
+        .sf-conf-h { display:flex; align-items:center; gap:8px; padding:9px 12px; background:#fee2e2; color:#7f1d1d; font:800 13px 'Plus Jakarta Sans',sans-serif; }
+        body.dark-mode .sf-conf-h { background:rgba(220,38,38,.2); color:#fecaca; }
+        .sf-conf-h .sf-n { margin-left:auto; background:#dc2626; color:#fff; border-radius:8px; padding:2px 8px; font-size:11.5px; }
+        .sf-rk-win { padding:7px 12px; font:600 11.5px 'Plus Jakarta Sans',sans-serif; color:var(--text-sec); }
+        .sf-rk-wrap { overflow-x:auto; }
+        .sf-rk { width:100%; border-collapse:collapse; font:700 12.5px 'Plus Jakarta Sans',sans-serif; }
+        .sf-rk th { font-size:10.5px; color:var(--text-sec); font-weight:800; padding:5px 6px; border-bottom:1px solid var(--border); text-align:center; }
+        .sf-rk td { padding:6px; border-bottom:1px solid var(--border); text-align:center; color:var(--text-main); }
+        .sf-rk td:nth-child(2) { text-align:left; } .sf-rk td small { display:block; font-size:10.5px; font-weight:700; }
+        .sf-rk tr.ok td:nth-child(2) small { color:#16a34a; } .sf-rk tr.no td:nth-child(2) small { color:#dc2626; }
+        .sf-rk tr.ok td:first-child { color:#fff; background:#16a34a; font-weight:900; } .sf-rk tr.no td:first-child { color:#fff; background:#dc2626; font-weight:900; }
+        .sf-rk td.na { color:var(--text-sec); opacity:.6; } .sf-rk td.some { background:rgba(250,204,21,.25); }
+        .sf-rk td.avg { font-weight:900; font-size:13.5px; }
+        .sf-man { margin:0 10px 30px; padding:10px 12px; border:1px solid var(--border); border-radius:14px; background:var(--bg-card); display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+        .sf-man > label { display:flex; flex-direction:column; gap:3px; font:800 11px 'Plus Jakarta Sans',sans-serif; color:var(--text-sec); text-transform:uppercase; }
+        .sf-man input[type=date] { height:40px; border:1.5px solid var(--border); border-radius:10px; padding:0 8px; background:var(--bg); color:var(--text-main); font:700 14px 'Plus Jakarta Sans',sans-serif; }
+        .sf-who { display:flex; flex-wrap:wrap; gap:5px; width:100%; }
+        .sf-who label { display:inline-flex; align-items:center; gap:4px; padding:5px 9px; border:1px solid var(--border); border-radius:16px; font:700 12.5px 'Plus Jakarta Sans',sans-serif; color:var(--text-main); background:var(--bg); cursor:pointer; }
+        #sf-man-out { width:100%; }
+        .sf-tab thead th::before, .sf-rk thead th::before { display:none !important; }
+        .sf-tab thead th { min-width:0; backdrop-filter:none; }
+        .sf-rk thead th { position:static; min-width:0; height:auto; backdrop-filter:none; background:var(--bg-card); letter-spacing:0; }
+        .sf-rk tbody td { height:auto; border-right:none; vertical-align:middle; }
+        .sf-rk th:first-child, .sf-rk td:first-child { width:26px; } .sf-rk td:nth-child(2) { white-space:nowrap; }
+        #sf-gate { position:fixed; inset:0; z-index:2000; background:rgba(15,23,42,.55); display:none; align-items:center; justify-content:center; padding:16px; }
+        #sf-gate.open { display:flex; }
+        .sf-gate-box { width:100%; max-width:380px; background:var(--bg-card); color:var(--text-main); border-radius:18px; padding:18px 18px 14px; box-shadow:0 20px 50px rgba(0,0,0,.35); font:600 13.5px/1.45 'Plus Jakarta Sans',sans-serif; text-align:center; }
+        .sf-gate-ic { width:52px; height:52px; margin:0 auto 6px; border-radius:16px; background:rgba(124,58,237,.12); color:#7c3aed; display:flex; align-items:center; justify-content:center; }
+        .sf-gate-ic .material-icons-round { font-size:30px; }
+        .sf-gate-box h3 { margin:2px 0 8px; font:900 17px 'Plus Jakarta Sans',sans-serif; }
+        .sf-gate-box p { margin:0 0 8px; color:var(--text-sec); text-align:left; }
+        .sf-gate-box .sf-gate-soon { display:flex; align-items:center; justify-content:center; gap:6px; color:#7c3aed; font-weight:900; text-align:center; }
+        .sf-gate-box input { width:100%; box-sizing:border-box; height:44px; margin-top:4px; border:1.5px solid var(--border); border-radius:12px; padding:0 12px; background:var(--bg); color:var(--text-main); font:700 15px 'Plus Jakarta Sans',sans-serif; text-align:center; }
+        .sf-gate-err { min-height:18px; color:#dc2626; font-weight:800; font-size:12px; margin-top:4px; }
+        .sf-gate-btns { display:flex; gap:8px; margin-top:4px; }
+        .sf-gate-btns button { flex:1; height:42px; border-radius:12px; border:1px solid var(--border); background:var(--bg); color:var(--text-main); font:800 14px 'Plus Jakarta Sans',sans-serif; cursor:pointer; }
+        .sf-gate-btns button.pri { background:#7c3aed; border-color:#7c3aed; color:#fff; }
 #ch-body { flex:1; min-height:0; display:flex; flex-direction:column; position:relative; }
 .ch-head { display:flex; align-items:center; gap:10px; padding:10px 10px 10px 14px; border-bottom:1px solid var(--border); background:var(--bg-card); flex:none; }
 .ch-ht { flex:1; min-width:0; display:flex; flex-direction:column; }
@@ -4471,6 +4553,14 @@ body.dark-mode .ch-btn.danger, body.dark-mode .ch-del { background:rgba(239,68,6
 .hdr-chat, #bnav .bn-chat { position:relative; }
 .ch-badge { display:none; position:absolute; top:2px; left:50%; margin-left:5px; min-width:17px; height:17px; padding:0 4px; box-sizing:border-box; border-radius:9px; background:#16a34a; color:#fff; font:800 10px/17px 'Plus Jakarta Sans',sans-serif; font-style:normal; text-align:center; border:2px solid #0b2257; }
 .hdr-chat .ch-badge { top:-4px; left:auto; right:-4px; margin:0; border-color:var(--bg-card); }
+        /* 06/12/2026 (Mat): nota sul giorno = parola "nota" + triangolino giallo (prima un puntino blu) */
+        .des-nt { position:absolute; top:3px; right:3px; z-index:2; display:inline-flex; align-items:center; gap:2px; padding:0 3px; border-radius:4px; background:rgba(15,23,42,.78); color:#fff; font:900 9px/13px 'Plus Jakarta Sans',sans-serif; text-transform:lowercase; letter-spacing:.1px; pointer-events:none; }
+        .des-nt i { width:0; height:0; border-left:4px solid transparent; border-right:4px solid transparent; border-bottom:7px solid #facc15; }
+        #des-all .des-nt { top:auto; bottom:1px; left:50%; right:auto; transform:translateX(-50%); font-size:7px; line-height:10px; padding:0 2px; gap:1px; }
+        #des-all .des-nt i { border-left-width:3px; border-right-width:3px; border-bottom-width:5px; }
+        #des-all td.c.nt { vertical-align:top; padding-top:2px; line-height:1; }   /* lettera in alto, "nota" in basso */
+        .yg-d .des-nt { top:auto; bottom:1px; left:50%; right:auto; transform:translateX(-50%); font-size:7px; line-height:10px; padding:0 2px; }
+        .yg-d .des-nt i { border-left-width:3px; border-right-width:3px; border-bottom-width:5px; }
 .ch-badge.visible { display:block; }
 html.acct-ro #bnav .bn-chat, html.acct-fam #bnav .bn-chat, html.acct-ro .hdr-chat, html.acct-fam .hdr-chat { display:none; }
 /* 29/11/2026 (critica): iniziali colorate e tasti col blu dell'app */
@@ -4532,6 +4622,96 @@ body.dark-mode .ch-hic.dn { background:rgba(245,158,11,.2); color:#fcd34d; } bod
 .mo-seg.disp { color: #15803d; background: color-mix(in srgb, #16a34a 12%, var(--bg-card)); }
 .mo-seg.cedi.on { background: #ea580c; color: #fff; } .mo-seg.disp.on { background: #16a34a; color: #fff; }
 .mo-seg i { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; border-radius: 10px; background: #dc2626; color: #fff; font-style: normal; font-size: .72rem; display: grid; place-items: center; padding: 0 5px; }
+        /* storico ferie: tutti gli anni insieme */
+        .sf-chips .sf-all { border-color:#0ea5e9; color:#0369a1; } .sf-chips .sf-all .material-icons-round { font-size:18px; }
+        .sf-chips .sf-all.on { background:#0ea5e9; border-color:#0ea5e9; color:#fff; }
+        .sf-ylg { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 10px 0; }
+        .sf-ylg button { display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 10px; border:1px solid var(--border); border-radius:15px; background:var(--bg-card); color:var(--text-main); font:800 12.5px 'Plus Jakarta Sans',sans-serif; cursor:pointer; }
+        .sf-ylg button i { width:12px; height:12px; border-radius:3px; display:inline-block; }
+        .sf-ylg button.off { opacity:.4; text-decoration:line-through; }
+        .sf-ylg span { font:600 11px 'Plus Jakarta Sans',sans-serif; color:var(--text-sec); }
+        .sf-alltab td.c { padding:2px 1px; } .sf-alltab td.c.on { cursor:pointer; }
+        .sf-st { display:flex; gap:1px; height:18px; }
+        .sf-st i { flex:1; border-radius:2px; background:rgba(148,163,184,.12); }
+        .sf-alltab td.a { font-size:9.5px; }
+        #sf-pop { position:fixed; inset:0; z-index:2000; display:none; align-items:flex-end; justify-content:center; background:rgba(15,23,42,.35); padding:16px 16px calc(var(--bnav-h, 0px) + 16px); }
+        #sf-pop.open { display:flex; }
+        .sf-pop-box { width:100%; max-width:380px; background:var(--bg-card); color:var(--text-main); border-radius:16px; padding:14px 16px; box-shadow:0 14px 40px rgba(0,0,0,.3); font:600 13.5px/1.4 'Plus Jakarta Sans',sans-serif; }
+        .sf-pop-box ul { list-style:none; margin:8px 0; padding:0; display:flex; flex-direction:column; gap:5px; }
+        .sf-pop-box li { display:flex; align-items:center; gap:7px; } .sf-pop-box li i { width:14px; height:14px; border-radius:4px; flex-shrink:0; }
+        .sf-pop-box li span { color:var(--text-sec); font-weight:600; }
+        .sf-pop-box small { color:var(--text-sec); font-weight:700; }
+        /* 06/12/2026 (Mat): terzo in ferie lo stesso giorno (ce ne sono già 2): contorno rosso */
+        .cell.des-3rd { box-shadow:inset 0 0 0 3px #dc2626 !important; position:relative; }
+        .des-3rd-t { position:absolute; top:2px; left:3px; background:#dc2626; color:#fff; font:900 9px/13px 'Plus Jakarta Sans',sans-serif; padding:0 3px; border-radius:4px; }
+        #des-all td.c.x3 { box-shadow:inset 0 0 0 2px #dc2626 !important; }
+        .yg-d.x3 { box-shadow:inset 0 0 0 2px #dc2626 !important; }
+        /* storico ferie, tutti gli anni (disegno di Mat): sotto-colonne fisse per anno, separatori scuri */
+        .sf-body .sf-ylg, .sf-body .sf-info, .sf-body .sf-tots { position:sticky; left:0; width:100vw; max-width:100vw; box-sizing:border-box; }
+        .sf-alltab2 { border-collapse:separate; border-spacing:0; width:max-content; min-width:100%; font-family:'Plus Jakarta Sans',sans-serif; }
+        .sf-alltab2 thead th::before { display:none !important; }
+        .sf-alltab2 thead th { position:sticky; z-index:6; background:var(--bg-card); min-width:0; height:auto; padding:0; backdrop-filter:none; letter-spacing:0; text-transform:none; }
+        .sf-alltab2 tr.r1 th { top:0; height:26px; font:900 11.5px 'Plus Jakarta Sans',sans-serif; color:var(--text-main); text-transform:uppercase; }
+        .sf-alltab2 tr.r2 th { top:26px; height:18px; border-bottom:2px solid var(--border); }
+        .sf-alltab2 th.h-date, .sf-alltab2 td.d { position:sticky; left:0; z-index:7; width:44px; min-width:44px; max-width:44px; }
+        .sf-alltab2 th.h-date { z-index:8; font:800 9.5px 'Plus Jakarta Sans',sans-serif; color:var(--text-sec); text-transform:uppercase; border-bottom:2px solid var(--border); }
+        .sf-alltab2 th.h-ass { font:800 9.5px 'Plus Jakarta Sans',sans-serif; color:var(--text-sec); text-transform:uppercase; width:34px; min-width:34px; border-bottom:2px solid var(--border); }
+        .sf-alltab2 th.op, .sf-alltab2 td.op { width:calc(var(--ny) * 15px + 10px); min-width:calc(var(--ny) * 15px + 10px); border-left:3px solid #64748b; }
+        body.dark-mode .sf-alltab2 th.op, body.dark-mode .sf-alltab2 td.op { border-left-color:#94a3b8; }
+        .sf-yh, .sf-yb { display:grid; grid-template-columns:repeat(var(--ny), 1fr); gap:3px; padding:0 4px; height:100%; }
+        .sf-yh span { font:900 9.5px/18px 'Plus Jakarta Sans',sans-serif; text-align:center; }
+        .sf-alltab2 tbody td { height:20px; padding:0; border-bottom:1px solid rgba(148,163,184,.22); border-right:none; vertical-align:top; }
+        .sf-alltab2 tbody td.op { background:var(--bg); } .sf-alltab2 tbody td.op.on { cursor:pointer; }
+        .sf-alltab2 tr.we td.op { background:rgba(220,38,38,.04); }
+        .sf-alltab2 .sf-yb { height:21px; margin-bottom:-1px; }
+        .sf-yb i { display:block; background:rgba(148,163,184,.14); }
+        .sf-yb i.ns { background:repeating-linear-gradient(135deg, rgba(148,163,184,.28) 0 2px, transparent 2px 5px); }
+        .sf-yb i.on { position:relative; z-index:1; } .sf-yb i.on.s { border-top-left-radius:5px; border-top-right-radius:5px; margin-top:2px; } .sf-yb i.on.e { border-bottom-left-radius:5px; border-bottom-right-radius:5px; margin-bottom:3px; }
+        .sf-yb i.on.v { background-image:repeating-linear-gradient(45deg, rgba(255,255,255,.35) 0 3px, transparent 3px 6px) !important; }
+        .sf-alltab2 td.d { font-size:10.5px; font-weight:800; color:var(--text-main); white-space:nowrap; background:var(--date-col-bg); text-align:center; vertical-align:middle; border-bottom:1px solid var(--border); }
+        .sf-alltab2 td.d small { font-size:8.5px; font-weight:700; color:var(--text-sec); margin-left:2px; }
+        .sf-alltab2 tr.we td.d, .sf-alltab2 tr.we td.d small { color:#dc2626; }
+        .sf-alltab2 tr.sf-m td { position:sticky; top:46px; z-index:9; background:var(--month-bar-bg, #1e3a8a); color:#fff; font-weight:900; font-size:0.8rem; text-transform:uppercase; padding:5px 0; height:auto; }
+        .sf-alltab2 tr.sf-m td span { position:sticky; left:10px; padding-left:10px; }
+        .sf-alltab2 td.a { font-size:9.5px; font-weight:900; text-align:center; vertical-align:middle; color:var(--text-sec); background:var(--bg-card); border-left:3px solid #64748b; }
+        .sf-alltab2 td.a.a1 { color:#166534; } .sf-alltab2 td.a.a2 { background:#fef3c7; color:#92400e; } .sf-alltab2 td.a.a3 { background:#fee2e2; color:#b91c1c; }
+        .sf-alltab2 tr.today td.d { background:#f97316; color:#fff; } .sf-alltab2 tr.today td.d small { color:#fff; }
+        .sf-alltab2 tr.wk td { border-top:2px solid #64748b; }   /* inizio settimana (lunedì) */
+        .sf-alltab2 tr.we td.d, .sf-alltab2 tr.we td.d small { color:#dc2626; }
+        /* classifica trascinando sulle date (desiderate) */
+        #des-all td.d, #des-table td.td-date { touch-action:none; cursor:row-resize; -webkit-user-select:none; user-select:none; }
+        #des-all tr.sf-sel td.d, #des-body tr.sf-sel td.td-date { background:#7c3aed !important; color:#fff !important; }
+        #des-all tr.sf-sel td.d small, #des-body tr.sf-sel td.td-date small { color:#ede9fe !important; }
+        #des-all tr.sf-sel td, #des-body tr.sf-sel td { box-shadow:inset 0 1px 0 rgba(124,58,237,.5), inset 0 -1px 0 rgba(124,58,237,.5); }
+        #sf-rkpop { position:fixed; inset:0; z-index:2000; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,.45); padding:14px; }
+        #sf-rkpop.open { display:flex; }
+        .sf-rkpop-box { width:100%; max-width:520px; max-height:88vh; overflow:auto; background:var(--bg-card); color:var(--text-main); border-radius:18px; box-shadow:0 20px 50px rgba(0,0,0,.35); font-family:'Plus Jakarta Sans',sans-serif; }
+        .sf-rkpop-h { display:flex; align-items:center; gap:8px; padding:12px 12px 4px 16px; font-size:16px; } .sf-rkpop-h .material-icons-round { color:#7c3aed; }
+        .sf-rkpop-h button { margin-left:auto; width:38px; height:38px; border-radius:12px; border:1px solid var(--border); background:var(--bg); color:var(--text-main); cursor:pointer; }
+        .sf-rkpop-sub { padding:0 16px 4px; font:600 12.5px 'Plus Jakarta Sans',sans-serif; color:var(--text-sec); }
+        .sf-rkpop-note { margin:8px 16px 14px; font:600 11.5px/1.4 'Plus Jakarta Sans',sans-serif; color:var(--text-sec); }
+        .sf-rk tr.ls td:first-child { background:var(--bg); color:var(--text-main); font-weight:900; }
+        .sf-rk tr.ls.top td:first-child { background:#7c3aed; color:#fff; }
+        .sf-rk .sf-ask { font-style:normal; color:#b45309; background:#fef3c7; border-radius:5px; padding:0 4px; }
+        /* 06/12/2026 (Mat): "Tutti gli anni" più leggero: niente righe scure, autisti separati da uno spazio,
+           settimane a fasce alterne molto chiare, giorni senza righe */
+        .sf-alltab2 th.op, .sf-alltab2 td.op, body.dark-mode .sf-alltab2 th.op, body.dark-mode .sf-alltab2 td.op { border-left:6px solid var(--bg-card); }
+        .sf-alltab2 td.a { border-left:6px solid var(--bg-card); }
+        .sf-alltab2 tbody td { border-bottom:none; }
+        .sf-alltab2 tr.wk td { border-top:none; }
+        .sf-alltab2 tbody td.op { background:rgba(148,163,184,.07); }
+        .sf-alltab2 tr.w2 td.op { background:rgba(148,163,184,.16); }
+        .sf-alltab2 tr.we td.op { background:rgba(148,163,184,.07); } .sf-alltab2 tr.we.w2 td.op { background:rgba(148,163,184,.16); }
+        .sf-alltab2 td.d { border-bottom:none; }
+        .sf-alltab2 tr.w2 td.d { background:color-mix(in srgb, var(--date-col-bg) 80%, #94a3b8); }
+        .sf-alltab2 tr.wk td.d { font-weight:900; }
+        .sf-alltab2 .sf-yb i { background:transparent; }
+        .sf-alltab2 .sf-yb i.ns { background:repeating-linear-gradient(135deg, rgba(148,163,184,.18) 0 2px, transparent 2px 6px); }
+        .sf-alltab2 tr.r1 th.op { border-bottom:none; }
+        .sf-alltab2 tr.r1 th.op, .sf-alltab2 tr.r2 th.op { background:var(--bg-card); }
+        .sf-alltab2 tr.r2 th { border-bottom:1px solid var(--border); }
+        .sf-alltab2 th.h-date, .sf-alltab2 th.h-ass { border-bottom:1px solid var(--border); }
+        .sf-yb i.on { box-shadow:0 1px 2px rgba(15,23,42,.18); }
 .mo-cf { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 6px; border-radius: 12px; border: 1px solid #16a34a; background: color-mix(in srgb, #16a34a 10%, var(--bg-card)); font-size: .86rem; font-weight: 600; }
 .mo-cf span { flex: 1; } .mo-cf b { font-weight: 900; }
 .mo-hint { font-size: .76rem; color: var(--text-sec); font-weight: 600; margin: 0 0 4px; }
@@ -5063,7 +5243,7 @@ body.dark-mode #xl-view { background: #fff; }
             <svg class="spl-ecg" viewBox="-562.5 0 1500 380" preserveAspectRatio="none" aria-hidden="true"><path class="g" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="l" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="h" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/></svg>
         </div>
         <div class="spl-team">Infermieri</div>
-        <div class="spl-ver" id="splash-ver">Versione 2026.12.06</div>
+        <div class="spl-ver" id="splash-ver">Versione 2026.12.07</div>
     </div>
     <div id="manual-upload">
         <p style="color:#ef4444;font-weight:bold;font-size:1.1rem;margin-bottom:10px">⚠️ File automatico non trovato</p>
@@ -5906,6 +6086,7 @@ body.dark-mode #xl-view { background: #fff; }
             <button data-m="anno" onclick="desSetMode('anno')"><span class="material-icons-round">calendar_view_month</span>Anno</button>
         </div>
         <button class="des-b2" onclick="desOpenRange()" id="des-range-btn" title="Inserisci da una data a un'altra"><span class="material-icons-round">date_range</span><span>Dal… al…</span></button>
+        <button class="des-b2 des-sf-btn" onclick="openStoricoFerie()" id="des-sf-btn" title="Storico delle ferie dal 2022 e chi ha più diritto"><span class="material-icons-round">manage_history</span><span>Storico</span><b id="des-sf-badge" style="display:none"></b></button>
         <button class="des-b2 des-adm-btn" onclick="desAdminOpen()" id="des-adm-btn" title="Area admin per la riunione"><span class="material-icons-round">admin_panel_settings</span><span>Admin</span></button>
     </div>
     <div class="des-admbar" id="des-admbar"></div>
@@ -5918,6 +6099,14 @@ body.dark-mode #xl-view { background: #fff; }
         <table id="des-all"></table>
         <div id="des-yg"></div>
     </div>
+</div>
+<div id="sf-view" aria-label="Storico ferie">
+    <div class="des-bar">
+        <button class="ov-btn" onclick="closeStoricoFerie()" title="Torna alle ferie desiderate"><span class="material-icons-round">arrow_back</span><span class="l-long">Desiderate</span></button>
+        <div class="des-title"><b>Storico ferie</b><small>Le ferie fatte negli anni, dal 2022</small></div>
+    </div>
+    <div class="sf-chips" id="sf-chips"></div>
+    <div class="sf-body" id="sf-body"></div>
 </div>
 <div id="des-wheel" class="collapsed">
     <div class="dw-ring" id="dw-ring"></div>
@@ -10956,6 +11145,9 @@ body.dark-mode #xl-view { background: #fff; }
     let desAdmin = false, desOk = {}, desDirtySet = new Set(), desDocNames = {};
     let desNotes = {}, desNoteKey = null, desNoteRO = false, desPaint = null, desNoClickUntil = 0;
     function desNotesOf(d) { return (d && desNotes[desDKey(d)]) || {}; }
+    // 06/12/2026 (Mat): desAt = quando è stato messo ogni giorno di ferie ({ "MM-GG": millisecondi }),
+    // salvato nel documento (campo "at"): serve a capire chi è il terzo in ferie lo stesso giorno.
+    let desAt = {};
     let desYear = null, desData = {}, desUnsub = null, desTool = 'F', desRangeKind = 'F', desYgWho = null;
     let desMode = (() => { try { const m = localStorage.getItem('infermieri_des_mode'); return m === 'anno' || m === 'tutti' ? m : 'cols'; } catch(e) { return 'cols'; } })();
     const DES_MODES = { cols:['view_column', 'Colonne', 'Caselle grandi come il calendario turni'], tutti:['view_comfy', 'Tutti', 'Tutti gli infermieri in una schermata'], anno:['calendar_view_month', 'Anno intero', 'I 12 mesi di una persona'] };
@@ -11023,10 +11215,27 @@ body.dark-mode #xl-view { background: #fff; }
     // true se il passaggio da b ad c supera una spettanza (solo se quel conto è cresciuto)
     function desOverLim(b, c, L) { return (c.f > L.co && c.f > b.f) || (c.p > L.sp && c.p > b.p) || (L.res != null && c.s > L.res && c.s > b.s);
     }
-    function desCellHtml(info, mine, note, ok) {
+    // Massimo 2 in ferie insieme (06/12/2026, Mat): chi mette le ferie per terzo (o oltre) in un giorno
+    // in cui ce ne sono già 2 ha la casella con il contorno rosso. L'ordine è quello di inserimento
+    // (desAt); le ferie residue già nei turni e i giorni messi prima di questa funzione contano come
+    // "da sempre": se l'ordine non si sa, nessun contorno. Ritorna { "MM-GG": Set(idx autisti) }.
+    function desThirdMap(y) {
+        const out = {}, cols = drivers.filter(d => !d.hidden), R = new Map(cols.map(d => [d, desResolveShow(d, y)]));
+        const fer = t => t === 'F' || t === 'S' || t === 'R' || t === 'V' || t === 'VR';
+        desYearDays(y).forEach(({ key }) => {
+            const on = []; cols.forEach(d => { const r = R.get(d)[key]; if(r && fer(r.t)) on.push({ d, t: r.t === 'V' || r.t === 'VR' ? 0 : +((desAt[desDKey(d)] || {})[key] || 0) }); });
+            if(on.length <= 2) return;
+            on.sort((a, b) => a.t - b.t);
+            const lim = on[1].t, late = on.slice(2).filter(x => x.t > lim);
+            if(late.length) out[key] = new Set(late.map(x => x.d.idx));
+        });
+        return out;
+    }
+    function desCellHtml(info, mine, note, ok, third) {
         let h = desCellHtml0(info, mine);
+        if(third && info) h = h.replace('<div class="cell', '<div class="cell des-3rd').replace(/<\/div>$/, '<span class="des-3rd-t" title="Sei il terzo in ferie: ce ne sono già 2">3°</span></div>');
         if(ok && info) h = h.replace('<div class="cell', '<div class="cell des-okc').replace(/<\/div>$/, '<span class="des-okt" title="Già inserito nei turni">✓</span></div>');
-        return note ? h.replace('<div class="cell', '<div title="' + esc(note) + '" class="cell').replace(/<\/div>$/, '<span class="des-dot"></span></div>') : h;
+        return note ? h.replace('<div class="cell', '<div title="' + esc(note) + '" class="cell').replace(/<\/div>$/, '<span class="des-nt">nota<i></i></span></div>') : h;
     }
     // Ferie residue dell'anno prima già messe nei turni (03/12/2026, Mat): nel calendario delle
     // ferie desiderate si vedono in arancione, in sola lettura. Non contano fra le desiderate,
@@ -11098,14 +11307,14 @@ body.dark-mode #xl-view { background: #fff; }
         const ys = desYearsAllowed(), ny = desYear + dir;
         if(!ys.includes(ny)) return;
         if(desDirty) desSaveNow();
-        desYear = ny; desData = {}; desNotes = {}; desOk = {}; desDirtySet.clear(); vibrate();
+        desYear = ny; desData = {}; desNotes = {}; desOk = {}; desAt = {}; desDirtySet.clear(); vibrate();
         desRenderAll(true); desListen();
     }
     function desListen() {
         if(desUnsub) { try { desUnsub(); } catch(e) {} desUnsub = null; }
         const y = desYear;
         // copia sul telefono: si vede subito, anche senza rete
-        try { const loc = JSON.parse(localStorage.getItem(desLocalKey(y)) || 'null'); const ld = loc && loc.days && desDriverOf(loc.name); if(ld) { desData[desDKey(ld)] = loc.days; desNotes[desDKey(ld)] = loc.notes || {}; if(loc.unsaved) desDirty = true; desRefreshCols(); } } catch(e) {}
+        try { const loc = JSON.parse(localStorage.getItem(desLocalKey(y)) || 'null'); const ld = loc && loc.days && desDriverOf(loc.name); if(ld) { desData[desDKey(ld)] = loc.days; desNotes[desDKey(ld)] = loc.notes || {}; desAt[desDKey(ld)] = loc.at || {}; if(loc.unsaved) desDirty = true; desRefreshCols(); } } catch(e) {}
         if(!fbReady) { desSaveState = 'offline'; desRenderSum(); return; }
         desUnsub = db.collection(DES_COLL).where('year', '==', y).onSnapshot(snap => {
             if(y !== desYear) return;
@@ -11117,7 +11326,7 @@ body.dark-mode #xl-view { background: #fff; }
                 const k = desDKey(dd); seen[k] = true;
                 desDocNames[k] = x.name;
                 if(desDirtySet.has(k) || doc.metadata.hasPendingWrites) return;   // modifiche non ancora salvate: restano le nostre
-                desData[k] = x.days || {}; desNotes[k] = x.notes || {}; desOk[k] = x.ok || {};
+                desData[k] = x.days || {}; desNotes[k] = x.notes || {}; desOk[k] = x.ok || {}; desAt[k] = x.at || {};
             });
             Object.keys(desData).forEach(k => { if(!seen[k] && k !== myKey) delete desData[k]; });
             Object.keys(desNotes).forEach(k => { if(!seen[k] && k !== myKey) delete desNotes[k]; });
@@ -11140,7 +11349,7 @@ body.dark-mode #xl-view { background: #fff; }
         head.innerHTML = '<th>DATA</th>' + cols.map(d => `<th data-col="${d.idx}"${d === me ? ' class="me-col"' : ''}>${esc(d.name)}${d === me ? '<span class="des-th-tag">TU</span>' : ''}</th>`).join('');
         // giorni
         const H = holidaysFor(y), today = new Date(); let html = '', lastM = -1, row = 0;
-        const res = new Map(cols.map(d => [d.idx, desResolveShow(d, y)]));
+        const res = new Map(cols.map(d => [d.idx, desResolveShow(d, y)])), T3 = desThirdMap(y);
         desYearDays(y).forEach(({ date, key }) => {
             const m = date.getMonth(), dn = date.getDate(), wd = date.getDay();
             if(m !== lastM) {
@@ -11153,7 +11362,7 @@ body.dark-mode #xl-view { background: #fff; }
             html += `<tr data-row="${row}" data-key="${key}"${isToday ? ' class="today" id="des-today"' : ''}><td class="td-date${red ? ' date-red' : ''}">${dn}<small>${RT_WEEKDAY_FMT.format(date).toUpperCase()}</small>${hol ? `<div class="holiday-name">${hol}</div>` : ''}</td>`;
             cols.forEach(d => {
                 const mine = d === me;
-                html += `<td data-col="${d.idx}"${mine ? ' class="me-col"' : ''} onclick="desCellTap('${key}',${d.idx})">${desCellHtml(res.get(d.idx)[key], desCanEdit(d), desNotesOf(d)[key], desOkOf(d)[key])}</td>`;
+                html += `<td data-col="${d.idx}"${mine ? ' class="me-col"' : ''} onclick="desCellTap('${key}',${d.idx})">${desCellHtml(res.get(d.idx)[key], desCanEdit(d), desNotesOf(d)[key], desOkOf(d)[key], T3[key] && T3[key].has(d.idx))}</td>`;
             });
             html += '</tr>';
         });
@@ -11171,12 +11380,12 @@ body.dark-mode #xl-view { background: #fff; }
     // aggiorna solo le caselle cambiate (le colonne di chi ha modificato)
     function desRefreshCols(onlyIdx, flashKeys) {
         const v = document.getElementById('des-view'); if(!v || !v.classList.contains('open')) return;
-        const y = desYear, me = desMe();
+        const y = desYear, me = desMe(), T3 = desThirdMap(y);
         desCols().forEach(d => {
-            if(onlyIdx != null && d.idx !== onlyIdx) return;
+            // tutte le colonne: togliendo o mettendo ferie cambia anche il "terzo" degli altri
             const res = desResolveShow(d, y), mine = desCanEdit(d), notes = desNotesOf(d), oks = desOkOf(d);
             document.querySelectorAll(`#des-body td[data-col="${d.idx}"]`).forEach(td => {
-                const key = td.parentNode.dataset.key, html = desCellHtml(res[key], mine, notes[key], oks[key]);
+                const key = td.parentNode.dataset.key, html = desCellHtml(res[key], mine, notes[key], oks[key], T3[key] && T3[key].has(d.idx));
                 if(td._h !== html) { td.innerHTML = html; td._h = html; if(flashKeys && flashKeys.has(key)) { td.classList.remove('des-flash'); void td.offsetWidth; td.classList.add('des-flash'); } }
             });
         });
@@ -11229,22 +11438,22 @@ body.dark-mode #xl-view { background: #fff; }
             const we = wd === 0 || wd === 6 || H[m + '-' + dn], isT = y === today.getFullYear() && m === today.getMonth() && dn === today.getDate();
             html += `<tr data-key="${key}" class="${[we ? 'we' : '', isT ? 'today' : ''].filter(Boolean).join(' ')}"${isT ? ' id="da-today"' : ''}><td class="d">${dn}<small>${RT_WEEKDAY_FMT.format(date).slice(0, 2).toUpperCase()}</small></td>`;
             cols.forEach(d => { const mine = d === me; html += `<td class="c${mine ? ' me' : ''}" data-col="${d.idx}" onclick="desCellTap('${key}',${d.idx})"></td>`; });
-            html += '<td class="a"></td></tr>';
+            html += `<td class="a" onclick="sfAssTap('${key}')"></td></tr>`;   // più di 2 in ferie: apre "Chi ha diritto"
         });
         tb.innerHTML = html + '</tbody>';
         desFillCompact();
     }
     function desFillCompact() {
         const tb = document.getElementById('des-all'); if(!tb || !tb.rows.length) return;
-        const y = desYear, cols = desCols(), R = new Map(cols.map(d => [d.idx, desResolveShow(d, y)])), N = new Map(cols.map(d => [d.idx, desNotesOf(d)])), O = new Map(cols.map(d => [d.idx, desOkOf(d)]));
+        const y = desYear, cols = desCols(), R = new Map(cols.map(d => [d.idx, desResolveShow(d, y)])), N = new Map(cols.map(d => [d.idx, desNotesOf(d)])), O = new Map(cols.map(d => [d.idx, desOkOf(d)])), T3 = desThirdMap(y);
         tb.querySelectorAll('tbody tr[data-key]').forEach(tr => {
             const key = tr.dataset.key; let ass = 0;
             for(const td of tr.children) {
                 if(td.classList.contains('c')) {
                     const idx = +td.dataset.col, r = R.get(idx)[key], nt = N.get(idx)[key], okd = r && O.get(idx)[key];
                     if(r) ass++;
-                    const cls = 'c' + (td.classList.contains('me') ? ' me' : '') + (r ? ' ' + r.t : '') + (nt ? ' nt' : '') + (okd ? ' ok' : '');
-                    if(td.className !== cls) { td.className = cls; if(r && (r.t === 'V' || r.t === 'S')) td.innerHTML = '<span class="des-fr">FERIE<br>RES.</span>'; else td.textContent = r ? (r.t === 'VR' ? 'R' : r.t) : ''; td.title = nt || (r && r.t === 'V' ? 'Ferie residue (già nei turni)' : r && r.t === 'S' ? 'Ferie residue del ' + (y - 1) : r && r.t === 'VR' ? 'Riposo (ferie residue)' : ''); }
+                    const cls = 'c' + (td.classList.contains('me') ? ' me' : '') + (r ? ' ' + r.t : '') + (nt ? ' nt' : '') + (okd ? ' ok' : '') + (r && T3[key] && T3[key].has(idx) ? ' x3' : '');
+                    if(td.className !== cls) { td.className = cls; td.innerHTML = (r && (r.t === 'V' || r.t === 'S') ? '<span class="des-fr">FERIE<br>RES.</span>' : r ? (r.t === 'VR' ? 'R' : r.t) : '') + (nt ? '<span class="des-nt">nota<i></i></span>' : ''); td.title = nt || (r && r.t === 'V' ? 'Ferie residue (già nei turni)' : r && r.t === 'S' ? 'Ferie residue del ' + (y - 1) : r && r.t === 'VR' ? 'Riposo (ferie residue)' : ''); }
                 } else if(td.classList.contains('a')) {
                     const cls = 'a' + (ass >= 4 ? ' a3' : ass >= 3 ? ' a2' : ass ? ' a1' : '');
                     if(td.className !== cls) td.className = cls;
@@ -11260,7 +11469,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(!desYgWho || !cols.some(d => d.idx === desYgWho)) desYgWho = me ? me.idx : (cols[0] ? cols[0].idx : null);
         const who = cols.find(d => d.idx === desYgWho); if(!who) { box.innerHTML = ''; return; }
         const mine = desCanEdit(who), oks = who ? desOkOf(who) : {};
-        const res = who ? desResolveShow(who, y) : {}, notes = who ? desNotesOf(who) : {};
+        const res = who ? desResolveShow(who, y) : {}, notes = who ? desNotesOf(who) : {}, T3 = desThirdMap(y);
         const c = who ? desCount(desDaysOf(who), y) : { f:0, p:0, auto:0, s:0 };
         const MN = Object.keys(MONTH_MAP), WD = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
         let html = `<div class="yg-who">Calendario di <select onchange="desYgWho = +this.value; desRenderYearGrid()">${cols.map(d => `<option value="${d.idx}"${d === who ? ' selected' : ''}>${esc(d.name)}${d === me ? ' (tu)' : ''}</option>`).join('')}</select>${mine ? (desAdmin && who !== me ? '<span class="des-adm-tag">ADMIN</span>' : desIsPS() ? '<span class="des-ps-tag">PC PS</span>' : '') : '<span>solo da vedere</span>'}</div>`;
@@ -11275,10 +11484,10 @@ body.dark-mode #xl-view { background: #fff; }
                 const hol = H[m + '-' + d], wd = dt.getDay();
                 const isToday = y === today.getFullYear() && m === today.getMonth() && d === today.getDate();
                 if(r) { if(r.t === 'F') mf++; else if(r.t === 'P') mp++; else if(r.t === 'S') ms++; }   // le residue (V) non contano qui
-                const cls = ['yg-d', r ? r.t : '', r && oks[key] ? 'ok' : '', (wd === 0 || wd === 6 || hol) && !r ? 'red' : '', hol ? 'hol' : '', isToday ? 'today' : '', mine ? '' : 'ro'].filter(Boolean).join(' ');
+                const cls = ['yg-d', r ? r.t : '', r && oks[key] ? 'ok' : '', r && T3[key] && T3[key].has(who.idx) ? 'x3' : '', (wd === 0 || wd === 6 || hol) && !r ? 'red' : '', hol ? 'hol' : '', isToday ? 'today' : '', mine ? '' : 'ro'].filter(Boolean).join(' ');
                 const tip = (hol ? hol + ' · ' : '') + (r ? (r.t === 'F' ? 'Ferie' : r.t === 'S' ? 'Ferie residue del ' + (y - 1) : r.t === 'P' ? 'Permesso' : r.t === 'V' ? 'Ferie residue del ' + (y - 1) + ' (già nei turni)' : r.t === 'VR' ? 'Riposo (ferie residue)' : 'Riposo (' + r.n + '° giorno di ferie)') : '');
                 const nt = notes[key];
-                cells += `<button class="${cls}"${tip || nt ? ` title="${esc([tip, nt].filter(Boolean).join(' · '))}"` : ''}${mine ? ` data-key="${key}"` : ''} onclick="desCellTap('${key}',${who.idx})">${d}${r ? `<small>${r.t === 'F' ? 'FER' : r.t === 'P' ? 'PERM' : r.t === 'V' || r.t === 'S' ? 'RES' : 'RIP'}</small>` : ''}${nt ? '<span class="des-dot"></span>' : ''}</button>`;
+                cells += `<button class="${cls}"${tip || nt ? ` title="${esc([tip, nt].filter(Boolean).join(' · '))}"` : ''}${mine ? ` data-key="${key}"` : ''} onclick="desCellTap('${key}',${who.idx})">${d}${r ? `<small>${r.t === 'F' ? 'FER' : r.t === 'P' ? 'PERM' : r.t === 'V' || r.t === 'S' ? 'RES' : 'RIP'}</small>` : ''}${nt ? '<span class="des-nt">nota<i></i></span>' : ''}</button>`;
             }
             const sub = [ms ? ms + ' res.' : '', mf ? mf + ' ferie' : '', mp ? mp + ' perm.' : ''].filter(Boolean).join(' · ');
             html += `<div class="yg-m${y === today.getFullYear() && m === today.getMonth() ? ' cur' : ''}"><h4>${MN[m]}<small>${sub}</small></h4><div class="yg-g">${cells}</div></div>`;
@@ -11286,6 +11495,7 @@ body.dark-mode #xl-view { background: #fff; }
         box.innerHTML = html;
     }
     function desRenderSum() {
+        if(typeof sfBadge === 'function') sfBadge();   // numero dei periodi con più di 2 in ferie sul tasto Storico
         const el = document.getElementById('des-sum'); if(!el) return;
         const me = desMe();
         if(desAdmin && !me) { el.innerHTML = `<span class="des-pill"><b class="des-adm-tag">ADMIN</b> tocca o trascina nelle colonne di tutti</span>`; return; }
@@ -11451,18 +11661,23 @@ body.dark-mode #xl-view { background: #fff; }
         else if(locked) desToast('Giorno barrato: è già nei turni. Lo toglie solo l’admin (riunione), con Barra o con Cancella');
         if(!n) return 0;
         desData[k] = days;
+        { const at = Object.assign({}, desAt[k] || {}), fer = v => v === 'F' || v === 'S', now = Date.now();
+          logged.forEach(([key, was, val]) => { if(fer(val) && !fer(was)) at[key] = now; else if(!fer(val)) delete at[key]; });
+          desAt[k] = at; }
         // un giorno barrato cancellato (admin) perde anche la barra: rimessa la ferie non risulterebbe già nei turni
         if(unbar.length) { const o = Object.assign({}, desOk[k] || {}); unbar.forEach(x => delete o[x[0]]); desOk[k] = o; desUnimportQueue(d, unbar); }
         desLogPush(d, 'days', logged); desResQueue(d, logged, days);
         desMarkDirty(d);
         desRefreshCols(d.idx, new Set(changes.map(c => c[0])));
+        if(!blocked && !locked) { const T3 = desThirdMap(desYear), late = logged.filter(x => (x[2] === 'F' || x[2] === 'S') && T3[x[0]] && T3[x[0]].has(d.idx)).map(x => x[0]).sort();
+            if(late.length) desToast(`Attenzione: ${late.length === 1 ? 'il ' + desKeyLabel(late[0]).replace(/ \d{4}$/, '') : late.length + ' giorni'} ci sono già 2 in ferie. ${d === desMe() ? 'Sei il terzo' : d.name + ' è il terzo'} (contorno rosso)`); }
         return n;
     }
     function desMarkDirty(who) {
         const d = who || desMe(); if(!d) return;
         desDirty = true; desDirtySet.add(desDKey(d));
         const me = desMe();
-        if(d === me && !desIsPS()) try { localStorage.setItem(desLocalKey(desYear), JSON.stringify({ name: desMyName(), days: desData[desDKey(me)] || {}, notes: desNotes[desDKey(me)] || {}, unsaved:true })); } catch(e) {}
+        if(d === me && !desIsPS()) try { localStorage.setItem(desLocalKey(desYear), JSON.stringify({ name: desMyName(), days: desData[desDKey(me)] || {}, notes: desNotes[desDKey(me)] || {}, at: desAt[desDKey(me)] || {}, unsaved:true })); } catch(e) {}
         clearTimeout(desSaveTimer); desSaveTimer = setTimeout(desSaveNow, 700);
         desSaveState = 'saving'; desRenderSum();
     }
@@ -11650,20 +11865,27 @@ body.dark-mode #xl-view { background: #fff; }
                 const payload = { ns: DATA_NS, year: y, name, days, byUid: fbAuth.currentUser.uid, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
                 if(Object.keys(notes).length) payload.notes = notes;
                 if(Object.keys(ok).length) payload.ok = ok;
+                const at = {}; Object.keys(desAt[k] || {}).forEach(x => { if(days[x] === 'F' || days[x] === 'S') at[x] = desAt[k][x]; });
+                if(Object.keys(at).length) payload.at = at;
                 if(!mine) payload.adminBy = desIsPS() ? ((desIsCentrale() ? userIdentity : PS_NAME) + ' · ' + (desPSLastOp[k] || desPSOp || '?')).slice(0, 60) : (myName || 'admin');
                 const ref = db.collection(DES_COLL).doc(desDocId(name, y));
                 // lo storico si scrive insieme ai giorni: dal PC Pronto Soccorso o vanno tutti e due o nessuno
-                const batch = db.batch(); batch.set(ref, payload);
                 const logRows = myName ? logs.map(e => desLogRow(e, name, y, myName)).filter(Boolean) : [];
-                logRows.forEach(r => batch.set(db.collection(DES_LOG).doc(DATA_NS + 'l_' + db.collection(DES_LOG).doc().id), r));
-                try { await batch.commit(); }
-                catch(e) {
-                    if(desIsPS() || !logRows.length) throw e;
-                    // storico non accettato (regole vecchie): per i colleghi si salvano comunque i giorni
-                    console.warn('Storico desiderate non salvato:', e);
-                    await ref.set(payload);
-                }
-                if(mine) try { localStorage.setItem(desLocalKey(y), JSON.stringify({ name, days, notes })); } catch(e) {}
+                const desWrite = async () => {
+                    const batch = db.batch(); batch.set(ref, payload);
+                    logRows.forEach(r => batch.set(db.collection(DES_LOG).doc(DATA_NS + 'l_' + db.collection(DES_LOG).doc().id), r));
+                    try { await batch.commit(); }
+                    catch(e) {
+                        if(desIsPS() || !logRows.length) throw e;
+                        // storico non accettato (regole vecchie): per i colleghi si salvano comunque i giorni
+                        console.warn('Storico desiderate non salvato:', e);
+                        await ref.set(payload);
+                    }
+                };
+                // campo "at" (ordine di inserimento, contorno rosso del 3°) non accettato dalle regole vecchie: si salva senza
+                try { await desWrite(); }
+                catch(e) { if(!payload.at) throw e; console.warn('Campo at non accettato:', e); delete payload.at; await desWrite(); }
+                if(mine) try { localStorage.setItem(desLocalKey(y), JSON.stringify({ name, days, notes, at: desAt[k] || {} })); } catch(e) {}
             } catch(e) {
                 console.warn('Desiderate non salvate:', e); failed++;
                 desDirty = true; desDirtySet.add(k); desLogBack(logs);
@@ -24945,6 +25167,367 @@ function ccNavMore(force) {
             ${list.length ? list.slice(0, 60).map(s => actSessionCard(s, true)).join('') + (list.length > 60 ? `<small class="adm-muted">Mostrate le 60 più recenti: scegli una persona per vedere le altre.</small>` : '')
                 : '<div class="adm-empty"><span class="material-icons-round">hourglass_empty</span>Nessuna attività con questi filtri</div>'}`;
     }
+</script>
+<script>
+// ═══ STORICO FERIE (06/12/2026) ═══
+// GENERATO da gen.py (06/12/2026) dai file Excel "Infermieri 2022…2026" (fogli FERIE / CARTELLINO).
+// Per ogni anno e infermiere: periodi di ferie "MMGG" o "MMGG-MMGG"; senza lettera = C.O. (f), "v" = ferie residue dell'anno prima.
+const STORICO_FERIE = {"2022":{"ANGELINI":["0122-0127v","0412-0417","0703-0707","0822-0828","1014-1018","1203-1207"],"CAPICCHIONI":["0218-0225v","0430-0506","0629-0708","0902-0911"],"GIANCECCHI":["0314-0315v","0317v","0609-0612v","0614v","0927-1025"],"STEFANELLI":[],"MARANI":["0101-0112v","0205-0206v","0307-0308v","0312-0313v","0628-0704","0819-0831","1112-1119","1205-1210"],"RICCIOTTI":["0128-0203v","0415-0416v","0424-0429v","0526-0604","0610-0615","0816-0821","0905-0911","1224-1229"],"PODESCHI":["0327v","0328","0330-0403","0421-0422","0517-0520","0620-0703","0831-0906"],"CANGINI":["0523-0531v","0604-0612","0728-0815"],"BEDETTI":["0206-0218v","0526-0528","0706-0719","0912-0918"],"CASADEI":["0204-0213v","0319-0325v","0710-0716","0829-0904","1223-1229"],"MARCHETTI":[],"MOSCONI":["0109-0117v","0309-0310v","0312-0313v","0509-0515","0711-0724","1103-1106"],"MOSCA":["0104-0110v","0414-0415v","0416-0419","0725-0807","0927-1005","1225-1231"],"MORGANTI":["0223-0308v","0718-0727","1030-1109","1224-1230"],"MACHEROZZI":[],"TINI":["0101-0108v","0616-0626"],"CHIARUZZI":["0214-0221v","0515-0516v","0517-0605","0824-0827"],"SHAROV":["0228-0307v","0309-0310v","0726-0804","0926-0928","1128-1129","1213-1216"],"PALUMBO":["0922-0926","1219-1227"],"ALBERTINI":["0103-0108v","0311-0312v","0414-0419","0612-0620","0807-0821"],"MINI":["0614-0619","0905-0912"],"FRISONI":["0328-0331v","0404-0406v","0502-0506v","0621-0624v","0627-0628v","0912-0916","0919-0923","1114-1118","1121-1127"],"CANGIO":[]},"2023":{"ANGELINI":["0204-0208v","0326-0330v","0528-0603","0801-0815","0925-0928","1219-1223"],"CAPICCHIONI":["0111-0123v","0428-0502","0717-0731","0910-0916"],"GIANCECCHI":["0512-0518v","0711v","0712-0720","1011-1031"],"RICCIOTTI":["0409v","0411v","0522-0528","0710-0715","0904-0910","1201-1210"],"PODESCHI":["0301-0302v","0402-0403v","0404-0408","0628-0629","0715-0718v","0719-0730","0913-0916","1202-1210","1228-1231"],"CANGINI":["0407-0417v","0529-0531v","0601-0611","0724-0807"],"BEDETTI":["0102-0109v","0316-0321v","0522-0528","0620-0704","0925-1001","1224-1231"],"CASADEI":["0101-0108v","0117-0126v","0619-0625","0820-0827","1014-1022"],"MARCHETTI":["0226v","0316v","0327-0328v","0529-0611","0807-0811v","0812-0820"],"MOSCONI":["0123-0202v","0515-0521","0816-0827","1002","1005","1030-1105"],"MOSCA":["0101v","0119-0124v","0520-0525","0701-0716","1004-1007"],"MORGANTI":["0305-0314v","0413-0414v","0605-0609v","0610-0611","0824-0901","1101-1110"],"MACHEROZZI":[],"TINI":[],"CHIARUZZI":["0108-0115v","0213-0218v","0219-0220","0528-0604","0827-0910","1019-1023"],"SHAROV":["0220-0221v","0222-0226","0730-0813","0926-1001"],"MINI":["0614-0618v","0829-0905v","0906-0912","1204-1207","1209","1221-1225"],"PALUMBO":["0406-0417v","0619-0702","0927-1002","1231"],"GATTI":["0329","0910-0924"],"PACELLI":["0730-0808"],"FRISONI":["0130-0212v","0612-0618","0911-0922","1222-1231"],"CANGIO":[]},"2024":{"GIANCECCHI":["0214-0222v","0314-0317","0411-0414","0609-0616","1008-1028"],"CAPICCHIONI":["0130-0213v","0412-0415","0704-0723","0926-0930"],"ANGELINI":["0225-0301v","0518-0523","0727-0810","1014-1017","1220-1224"],"BEDETTI":["0123-0124v","0316-0320","0716-0723","0807-0809","0913-0914","1123-1202"],"PODESCHI":["0101v","0119-0120v","0121","0303-0306","0621-0707","0914-0923","1029-1105"],"CASADEI":["0127-0206v","0511-0519","0622-0630","0824-0903"],"MOSCONI":["0123-0131v","0204-0205v","0421-0428","0807-0811","0819-0825","0930-1006","1103-1108","1111-1112"],"MOSCA":["0101-0107v","0115-0117v","0328-0402","0603-0609","0721-0804","0812-0818","1221","1223-1226"],"MORGANTI":["0120-0126v","0214-0229v","0530-0609","0916-0925","1104-1111"],"MACHEROZZI":["0212-0218v","0301-0304v","0525-0602","0629-0713","0914-0922"],"CHIARUZZI":["0108-0114v","0301-0303v","0511-0520","0615-0623","0902-0910","0916-0922"],"SHAROV":["0225-0229","0513-0519","0624-0707","0927-1003"],"MINI":["0115-0118v","0325-0331","0724-0803","0902-0908","1216-1224"],"PALUMBO":["0101-0109v","0202-0205v","0327-0401","0722-0731","1109-1127","1130-1201"],"GATTI":["0223-0227v","0416-0423","1017-1025","1102","1104"],"PACELLI":["0207-0213v","0308-0317v","0715-0721","0821-0825","1012-1020","1213-1217"],"TINI":["0419-0425","0813-0901","1228-1231"],"TIBURZI":[],"LEPRI":[],"CASTELLANI":["0905-0916"],"GIANNONI":["0922-0929"],"CANGINI":["0317-0329v","0526-0616","0804-0818"],"MARCHETTI":["0109-0111v","0316-0324v","0512-0516","0525-0602","0615-0623","0731-0811"],"RICCIOTTI":["0202-0207v","0301v","0320-0322v","0610-0616","0622-0623","0812-0816","0902-0915"]},"2025":{"GIANCECCHI":["0403-0406","0508-0512","0605-0615","0629-0708","0904-0907"],"CAPICCHIONI":["0111-0117v","0131v","0422v","0423-0430","0502-0509","0707-0713","0909-0914","1018-1019"],"ANGELINI":["0223-0301v","0526-0529","0530-0531v","0720-0726","0806-0810","0921-0930","1211-1216"],"BEDETTI":["0118-0119v","0226-0301v","0310-0316v","0317-0324","0522-0525","0712-0727"],"PODESCHI":["0108-0112","0309-0312","0726-0727","0729-0803","0907-0913"],"CASADEI":["0202-0204v","0206-0212v","0310-0316","0621-0629","0831-0902","0904-0909","1006-1012"],"MOSCONI":["0210-0214v","0225-0226v","0512-0518","0812-0814","0816-0817","0908-0914","1103-1110","1210-1214"],"MOSCA":["0203-0205v","0206-0209","0414-0420","0706-0720","1010","1020","1231"],"MORGANTI":["0108-0111v","0211-0216v","0303v","0304-0306","0426-0430","0502-0504","0817-0831"],"CHIARUZZI":["0112-0117v","0118-0120","0203-0206","0519-0528","0701-0705","0829-0902"],"MACHEROZZI":["0216-0222v","0531-0609","0723-0727","0729-0806","0925-0926"],"SHAROV":["0123v","0504-0513","0519-0520","0626-0705","0922-0928","1029-1031","1102-1105"],"MINI":["0122-0125v","0315-0322v","0617-0618","0620-0622","0706-0712","1002-1005","1130-1207","1227-1231"],"PALUMBO":["0103-0104v","0108-0109v","0413-0420","0422","0804-0808","0917-0923","1214-1224","1227-1231"],"TINI":["0102-0105v","0107v","0502-0503v","0612-0619","0811-0814","0816-0824","1002-1005","1227-1231"],"GATTI":["0219-0222v","0328-0403v","0414-0418","0428-0430","0502-0504","0514-0518","0818-0826","1115-1119","1121"],"PACELLI":["0121-0122v","0301-0311v","0312","0509-0512","0807-0809","0826-0831","1008-1012","1109-1117"],"TIBURZI":["0120v","0212-0215v","0305-0308v","0408-0412v","0509-0510","0525","0612-0618","0620-0623","0811-0812","0911-0913","1104-1105"],"CASTELLANI":["0128-0129v","0526-0531","0609-0610","1020-1024"],"LEPRI":["0130-0204v","0520-0525","0716-0727","0729-0730","1017-1021","1115-1118","1121","1205-1207","1209"],"MARCHETTI":[],"RICCIOTTI":["0108v","0110v","0203-0204v","0217-0224v","0511-0517","0620-0630","0910-0920","1209"],"FRISONI":["1013-1029"]},"2026":{"GIANCECCHI":["0130-0201v","0202-0204","0206-0208","0312-0315"],"CAPICCHIONI":["0115-0119v","0319v","0320-0323","0423-0429","0618-0704","0904-0908"],"ANGELINI":["0303-0308v","0527-0531","0804-0814","0816-0817","1027-1031"],"BEDETTI":["0107-0111v","0225v","0226-0301","0428-0429","0712-0718","0905-0914","1227-1231"],"PODESCHI":["0122-0126v","0414-0418v","0612-0613v","0627-0713","0829-0902","1006-1007","1128-1207"],"CASADEI":["0110-0114v","0524","0705-0714","0823-0901","0926-0930","1002-1005"],"MOSCONI":["0209v","0213-0214v","0218v","0223v","0510-0516","0825-0831","0909-0913","1104-1108","1221-1225"],"MOSCA":["0102v","0206-0209v","0620-0706","1103-1108"],"CHIARUZZI":["0116-0125v","0210v","0228-0301","0512-0517","0605-0613","0802-0811","0914-0920"],"MACHEROZZI":["0131-0204v","0206-0209v","0227-0301v","0519-0524","0719-0727","0729-0802","1206-1210","1231"],"SHAROV":["0116-0123v","0323-0326v","0327","0428-0430","0502-0504","0727","0729-0804","0928-0930","1002-1005"],"MINI":["0102-0104v","0326-0330v","0716-0720","0819-0823","0929-1006","1109-1115","1227-1230"],"PALUMBO":["0102-0103v","0715-0727","1124-1128"],"GATTI":["0307-0312v","0817-0826","1214-1224"],"PACELLI":[],"TIBURZI":["0130v","0210-0213v","0316v","0611-0621","0707","1121-1201"],"CASTELLANI":["0128v","0309-0312v","0412-0413v","0505-0510","0524-0525","0914-0930","1002-1003"],"LEPRI":["0131-0201v","0203v","0226-0302","0529-0603","0725-0727","0729-0803","1209-1213"],"TICCHI":["0405v","0609-0614","1021-1024","1221-1224","1226-1231"],"CANTI":["1110-1112","1117"],"GOZI":["0908-0920","1022-1110"],"KOCI":[],"TINI":["0102-0105v","0107v","0326-0327v","0328-0330","0612-0618","1224","1227-1231"],"MORGANTI":["0126-0130v","0216-0221v","0605-0609","1012-1031"],"FRISONI":["0206v","0209-0211v","1013-1016","1019-1023"]}};
+// Primo e ultimo giorno con un turno o un'assenza nel file (anni in servizio).
+const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["0101","1231"],"GIANCECCHI":["0101","1231"],"MARANI":["0101","1231"],"RICCIOTTI":["0101","1231"],"PODESCHI":["0101","1231"],"CANGINI":["0101","1231"],"BEDETTI":["0101","1231"],"CASADEI":["0101","1231"],"MOSCONI":["0101","1231"],"MOSCA":["0101","1231"],"MORGANTI":["0101","1231"],"TINI":["0101","0729"],"CHIARUZZI":["0101","1231"],"SHAROV":["0101","1231"],"PALUMBO":["0901","1231"],"ALBERTINI":["0101","1231"],"MINI":["0101","1231"],"FRISONI":["0322","1215"]},"2023":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["0101","1231"],"GIANCECCHI":["0101","1231"],"RICCIOTTI":["0101","1220"],"PODESCHI":["0101","1231"],"CANGINI":["0101","1231"],"BEDETTI":["0101","1231"],"CASADEI":["0101","1231"],"MARCHETTI":["0101","1119"],"MOSCONI":["0101","1231"],"MOSCA":["0101","1231"],"MORGANTI":["0101","1220"],"MACHEROZZI":["0918","1119"],"CHIARUZZI":["0101","1231"],"SHAROV":["0101","1231"],"MINI":["0101","1231"],"PALUMBO":["0101","1231"],"GATTI":["0206","1119"],"PACELLI":["0703","1222"],"FRISONI":["0130","1231"]},"2024":{"GIANCECCHI":["0101","1231"],"CAPICCHIONI":["0101","1231"],"ANGELINI":["0101","1231"],"BEDETTI":["0101","1231"],"PODESCHI":["0101","1231"],"CASADEI":["0101","1231"],"MOSCONI":["0101","1231"],"MOSCA":["0101","1231"],"MORGANTI":["0101","1231"],"MACHEROZZI":["0101","1231"],"CHIARUZZI":["0101","1231"],"SHAROV":["0101","1230"],"MINI":["0102","1231"],"PALUMBO":["0101","1231"],"GATTI":["0101","1231"],"PACELLI":["0111","1231"],"TINI":["0206","1231"],"TIBURZI":["0502","1231"],"LEPRI":["1202","1231"],"CASTELLANI":["0531","1231"],"GIANNONI":["0603","0929"],"CANGINI":["0101","1231"],"MARCHETTI":["0101","1117"],"RICCIOTTI":["0101","1230"]},"2025":{"GIANCECCHI":["0101","1231"],"CAPICCHIONI":["0101","1231"],"ANGELINI":["0101","1231"],"BEDETTI":["0101","1231"],"PODESCHI":["0101","1231"],"CASADEI":["0101","1231"],"MOSCONI":["0101","1231"],"MOSCA":["0101","1231"],"MORGANTI":["0101","1231"],"CHIARUZZI":["0101","1231"],"MACHEROZZI":["0101","1231"],"SHAROV":["0101","1231"],"MINI":["0101","1231"],"PALUMBO":["0101","1231"],"TINI":["0101","1231"],"GATTI":["0101","1231"],"PACELLI":["0101","1231"],"TIBURZI":["0101","1231"],"CASTELLANI":["0101","1231"],"LEPRI":["0101","1231"],"RICCIOTTI":["0103","1231"],"FRISONI":["1013","1231"]},"2026":{"GIANCECCHI":["0101","1031"],"CAPICCHIONI":["0101","1231"],"ANGELINI":["0101","1231"],"BEDETTI":["0101","1231"],"PODESCHI":["0101","1231"],"CASADEI":["0101","1231"],"MOSCONI":["0101","1231"],"MOSCA":["0101","1108"],"CHIARUZZI":["0101","1231"],"MACHEROZZI":["0101","1231"],"SHAROV":["0101","1231"],"MINI":["0101","1231"],"PALUMBO":["0101","1231"],"GATTI":["0101","1231"],"PACELLI":["0101","0317"],"TIBURZI":["0101","1231"],"CASTELLANI":["0101","1231"],"LEPRI":["0101","1231"],"TICCHI":["0324","1231"],"CANTI":["0413","1231"],"GOZI":["0420","1230"],"KOCI":["0807","1031"],"TINI":["0101","1231"],"MORGANTI":["0101","1101"],"FRISONI":["0206","1029"]}};
+
+    // ═══ STORICO FERIE (06/12/2026, Mat) ══════════════════════════════════
+    // Dal calendario Ferie desiderate (tasto "Storico"): le ferie fatte da ogni infermiere negli anni,
+    // un anno alla volta, e il calcolo di "chi ha più diritto" quando nello stesso giorno più di
+    // SF_MAX colleghi chiedono le ferie (massimo 2 in ferie insieme).
+    // Fonte: anni passati dai file Excel "Infermieri 2022…2026" (STORICO_FERIE più sotto, fogli
+    // FERIE / CARTELLINO: codice "f" = C.O., "v" = ferie residue); l'anno aperto nei turni
+    // (SHIFT_YEAR) si legge invece dal calendario dell'app, che dal 03/12/2026 è la fonte vera.
+    //
+    // Formula del diritto (per ogni periodo con più di 2 in ferie):
+    //  1. finestra = gli stessi giorni del periodo, allargati di SF_PAD giorni prima e dopo;
+    //  2. per ogni anno passato in cui la persona era in servizio in tutta la finestra si contano
+    //     i suoi giorni di ferie (C.O. + residue) dentro la finestra;
+    //  3. punteggio = media dei giorni per anno (chi era assente/non assunto in un anno non è penalizzato);
+    //  4. più diritto = punteggio più basso; a parità, chi ne ha fatte meno nell'anno più vicino,
+    //     poi chi ne ha fatte meno in totale nell'anno più vicino. I primi SF_MAX tengono le ferie.
+    const SF_MAX = 2, SF_PAD = 0;   // 06/12/2026 (Mat): solo i giorni esatti (le date restano uguali negli anni, cambia solo il giorno della settimana)
+    let sfYear = null, sfTab = 'tutti', sfYearsOff = new Set(), sfFocus = null, sfManual = { from: '', to: '', who: null };
+    function sfYears() { const ys = Object.keys(typeof STORICO_FERIE !== 'undefined' ? STORICO_FERIE : {}).map(Number); if(!ys.includes(SHIFT_YEAR)) ys.push(SHIFT_YEAR); return ys.sort((a, b) => a - b); }
+    function sfLive(y) { return y === SHIFT_YEAR && typeof finalData !== 'undefined' && finalData.length > 1; }
+    function sfMK(m, d) { return String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
+    function sfNorm(n) { return String(n || '').toUpperCase().replace(/[^A-Z]+/g, ' ').trim(); }
+    function sfDriver(n) { const u = sfNorm(n); return drivers.find(d => sfNorm(d.originalName) === u || sfNorm(d.name) === u) || drivers.find(d => sfNorm(d.originalName).split(' ')[0] === u.split(' ')[0]) || null; }
+    function sfLabel(n) { const d = sfDriver(n); return d ? d.name : String(n).charAt(0) + String(n).slice(1).toLowerCase(); }
+    // { NOME: { "MM-GG": 'F' | 'V' } } di un anno; NOME = cognome maiuscolo come nel file o originalName dell'app
+    const sfCache = {};
+    function sfYearData(y) {
+        if(sfLive(y)) {
+            const out = {}, span = {};
+            const idx = buildDaysIndex();
+            drivers.forEach(d => {
+                const m = {}; let first = null, last = null;
+                idx.forEach(x => {
+                    const c = (finalData[x.rowIdx] || [])[d.idx] || {}, sub = String(c.subV || '').trim().toLowerCase(), v = String(c.v || '').trim();
+                    const k = sfMK(x.monthIdx, x.day);
+                    if(sub === 'f') m[k] = 'F'; else if(sub === 'v') m[k] = 'V';
+                    if(sub || (v && v !== '-')) { if(!first) first = k; last = k; }
+                });
+                if(first) { out[d.originalName] = m; span[d.originalName] = [first, last]; }
+            });
+            return { days: out, span };
+        }
+        if(sfCache[y]) return sfCache[y];
+        const src = STORICO_FERIE[y] || {}, sp = (typeof STORICO_SERVIZIO !== 'undefined' && STORICO_SERVIZIO[y]) || {}, out = {}, span = {};
+        Object.keys(src).forEach(n => {
+            const m = {};
+            src[n].forEach(r => {
+                const t = /v$/.test(r) ? 'V' : 'F', [a, b] = r.replace(/v$/, '').split('-'), b2 = b || a;
+                const d = new Date(y, +a.slice(0, 2) - 1, +a.slice(2)), e = new Date(y, +b2.slice(0, 2) - 1, +b2.slice(2));
+                for(; d <= e; d.setDate(d.getDate() + 1)) m[sfMK(d.getMonth(), d.getDate())] = t;
+            });
+            out[n] = m;
+        });
+        Object.keys(sp).forEach(n => span[n] = [sp[n][0].slice(0, 2) + '-' + sp[n][0].slice(2), sp[n][1].slice(0, 2) + '-' + sp[n][1].slice(2)]);
+        return (sfCache[y] = { days: out, span });
+    }
+    // trova nei dati di un anno il nome che corrisponde a un infermiere dell'app
+    function sfKeyFor(data, d) { const want = sfNorm(d.originalName), w1 = want.split(' ')[0]; return Object.keys(data.days).concat(Object.keys(data.span)).find(n => sfNorm(n) === want) || Object.keys(data.span).find(n => sfNorm(n).split(' ')[0] === w1) || Object.keys(data.days).find(n => sfNorm(n).split(' ')[0] === w1) || null; }
+    // giorni "MM-GG" da a a b (stesso anno di riferimento, anche a cavallo di capodanno se b < a)
+    function sfRangeKeys(a, b, pad) {
+        const out = [], y = 2001, [am, ad] = a.split('-').map(Number), [bm, bd] = b.split('-').map(Number);
+        let s = new Date(y, am - 1, ad - (pad || 0)), e = new Date(b < a ? y + 1 : y, bm - 1, bd + (pad || 0));
+        if(b >= a) { if(s.getFullYear() < y) s = new Date(y, 0, 1); if(e.getFullYear() > y) e = new Date(y, 11, 31); }   // il margine non scavalca capodanno
+        for(const d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) { const k = sfMK(d.getMonth(), d.getDate()); if(k !== '02-29' && !out.includes(k)) out.push(k); }
+        return out;
+    }
+    // Calcolo del diritto: people = infermieri dell'app, keys = giorni del periodo ("MM-GG"), refYear = anno delle ferie richieste
+    function sfRank(people, keys, refYear) {
+        const win = sfRangeKeys(keys[0], keys[keys.length - 1], SF_PAD), years = sfYears().filter(y => y < refYear);
+        const rows = people.map(d => {
+            const per = years.map(y => {
+                const D = sfYearData(y), k = sfKeyFor(D, d), sp = k && D.span[k];
+                const inServ = !!sp && win.every(x => x >= sp[0] && x <= sp[1]) && !(win[0] > win[win.length - 1]);
+                const m = (k && D.days[k]) || {}, n = win.filter(x => m[x]).length;
+                const tot = Object.keys(m).length;
+                return { y, n: inServ || n ? n : null, tot };
+            });
+            const valid = per.filter(p => p.n !== null), sum = valid.reduce((a, p) => a + p.n, 0);
+            const last = valid.length ? valid[valid.length - 1] : null;
+            return { d, per, sum, nY: valid.length, avg: valid.length ? sum / valid.length : null, last: last ? last.n : 0, lastTot: last ? last.tot : 0 };
+        });
+        rows.sort((a, b) => (a.avg === null) - (b.avg === null) || (a.avg || 0) - (b.avg || 0) || a.last - b.last || a.lastTot - b.lastTot || a.d.name.localeCompare(b.d.name));
+        rows.forEach((r, i) => { r.pos = i + 1; r.keeps = i < SF_MAX; r.tie = i > 0 && r.avg === rows[i - 1].avg && r.last === rows[i - 1].last && r.lastTot === rows[i - 1].lastTot; });
+        // pari merito al confine: lo si dice
+        if(rows.length > SF_MAX && rows[SF_MAX].tie) rows.forEach(r => r.boundaryTie = r.avg === rows[SF_MAX].avg && r.last === rows[SF_MAX].last && r.lastTot === rows[SF_MAX].lastTot);
+        return { rows, win, years };
+    }
+    // Periodi delle ferie desiderate (anno desYear) con più di SF_MAX persone in ferie lo stesso giorno
+    function sfInFerie(t) { return t === 'F' || t === 'S' || t === 'R' || t === 'V' || t === 'VR'; }
+    function sfConflicts() {
+        if(typeof desYear === 'undefined' || !desYear) return [];
+        const y = desYear, cols = drivers.filter(d => !d.hidden), R = new Map(cols.map(d => [d, desResolveShow(d, y)]));
+        const out = []; let cur = null;
+        desYearDays(y).forEach(({ key }) => {
+            const who = cols.filter(d => { const r = R.get(d)[key]; return r && sfInFerie(r.t); });
+            if(who.length > SF_MAX) {
+                if(cur) { cur.to = key; cur.keys.push(key); who.forEach(d => cur.who.add(d)); cur.max = Math.max(cur.max, who.length); }
+                else cur = { from: key, to: key, keys: [key], who: new Set(who), max: who.length };
+            } else if(cur) { out.push(cur); cur = null; }
+        });
+        if(cur) out.push(cur);
+        return out;
+    }
+    function sfFmt(key, y, long) { const [m, d] = key.split('-').map(Number); return new Date(y || 2001, m - 1, d).toLocaleDateString('it-IT', long ? { weekday: 'short', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'short' }); }
+    function sfBadge() {
+        const b = document.getElementById('des-sf-badge'); if(!b) return;
+        let n = 0; try { n = sfConflicts().length; } catch(e) {}
+        b.textContent = n || ''; b.style.display = n ? '' : 'none';
+    }
+
+    // 06/12/2026 (Mat): per ora si apre solo con la password; a chi tocca il tasto si spiega a cosa
+    // serve e che sarà presto disponibile. Nel codice c'è solo l'impronta della password.
+    const SF_PW_HASH = '6a7fc8198a7de9a70d9037652fac1880a2b97986b5ebecff217eb81bd663a03e', SF_PW_KEY = 'infermieri_sf_ok';
+    function sfUnlocked() { return true; } // storico libero a tutti (06/12, Mat)
+    function sfGate(tab, focus, after) {
+        vibrate();
+        let m = document.getElementById('sf-gate');
+        if(!m) { m = document.createElement('div'); m.id = 'sf-gate'; m.onclick = e => { if(e.target === m) sfGateClose(); }; document.body.appendChild(m); }
+        m.innerHTML = `<div class="sf-gate-box"><div class="sf-gate-ic"><span class="material-icons-round">manage_history</span></div><h3>Storico ferie</h3>
+            <p>Qui si vedrà il calendario delle ferie fatte da ogni infermiere negli anni, dal 2022 a oggi, un anno alla volta.</p>
+            <p>Servirà quando nello stesso periodo chiedono le ferie più di 2 colleghi (massimo 2 in ferie insieme): l'app calcolerà chi ha più diritto, cioè chi negli anni è andato meno in ferie in quel periodo.</p>
+            <p class="sf-gate-soon"><span class="material-icons-round">schedule</span>Sarà presto disponibile.</p>
+            <input type="password" inputmode="numeric" id="sf-gate-pw" placeholder="Password" autocomplete="off" onkeydown="if(event.key==='Enter')sfGateTry()">
+            <div class="sf-gate-err" id="sf-gate-err"></div>
+            <div class="sf-gate-btns"><button onclick="sfGateClose()">Chiudi</button><button class="pri" onclick="sfGateTry()">Apri</button></div></div>`;
+        m._args = [tab, focus]; m._after = after || null; m.classList.add('open');
+    }
+    function sfGateClose() { const m = document.getElementById('sf-gate'); if(m) m.classList.remove('open'); }
+    async function sfGateTry() {
+        const m = document.getElementById('sf-gate'), pw = (document.getElementById('sf-gate-pw') || {}).value || '';
+        let h = ''; try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sf118|' + pw.trim())); h = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch(e) {}
+        if(h !== SF_PW_HASH) { document.getElementById('sf-gate-err').textContent = pw ? 'Password sbagliata' : 'Scrivi la password'; return; }
+        try { localStorage.setItem(SF_PW_KEY, h); } catch(e) {}
+        sfGateClose(); if(m._after) m._after(); else openStoricoFerie(...(m._args || []));
+    }
+    function openStoricoFerie(tab, focus) {
+        if(!sfUnlocked()) { sfGate(tab, focus); return; }
+        vibrate();
+        const ys = sfYears();
+        if(!sfYear || !ys.includes(sfYear)) sfYear = ys.filter(y => y < (desYear || SHIFT_YEAR + 1)).pop() || ys[ys.length - 1];
+        sfTab = tab || sfTab || 'tutti'; sfFocus = focus || null;
+        document.getElementById('sf-view').classList.add('open'); document.body.classList.add('sf-open');
+        sfRender();
+        if(typeof setCurrentView === 'function') setCurrentView('Storico ferie');
+    }
+    function closeStoricoFerie() { document.getElementById('sf-view').classList.remove('open'); document.body.classList.remove('sf-open'); sfFocus = null; }
+    function sfSetYear(y) { vibrate(); sfYear = y; sfTab = 'anno'; sfRender(); }
+    function sfSetTab(t) { vibrate(); sfTab = t; sfFocus = null; sfRender(); }
+    function sfRender() {
+        const ys = sfYears(), conf = sfConflicts();
+        document.getElementById('sf-chips').innerHTML = `<button class="sf-all${sfTab === 'tutti' ? ' on' : ''}" onclick="sfSetTab('tutti')"><span class="material-icons-round">layers</span>Tutti gli anni</button>` + ys.map(y => `<button class="${sfTab === 'anno' && y === sfYear ? 'on' : ''}" onclick="sfSetYear(${y})">${y}${sfLive(y) ? '<small>app</small>' : ''}</button>`).join('')
+            + `<button class="sf-dir${sfTab === 'diritto' ? ' on' : ''}" onclick="sfSetTab('diritto')"><span class="material-icons-round">balance</span>Chi ha diritto${conf.length ? `<b>${conf.length}</b>` : ''}</button>`;
+        const body = document.getElementById('sf-body');
+        // 06/12/2026 (Mat): cambiando anno resta in vista lo stesso giorno, non si torna a gennaio
+        let keep = null, keepOff = 0;
+        if(sfTab !== 'diritto' && body.classList.contains('sf-cal')) {
+            const th = body.querySelector('.sf-tab thead, .sf-alltab2 thead'), top = body.scrollTop + (th ? th.offsetHeight : 0) + 30;
+            const r = [...body.querySelectorAll('tr[data-k]')].find(x => x.offsetTop >= top);
+            if(r) { keep = r.dataset.k; keepOff = r.offsetTop - body.scrollTop; }
+        }
+        body.classList.toggle('sf-cal', sfTab !== 'diritto');
+        body.innerHTML = sfTab === 'diritto' ? sfDirittoHtml(conf) : sfTab === 'tutti' ? sfAllHtml() : sfYearHtml(sfYear);
+        body.scrollTop = 0;
+        if(keep) { const r = body.querySelector(`tr[data-k="${keep}"]`) || body.querySelector(`tr[data-k="${keep === '02-29' ? '02-28' : keep}"]`); if(r) { body.scrollTop = Math.max(0, r.offsetTop - keepOff); return; } }
+        if(sfTab === 'anno' || sfTab === 'tutti') requestAnimationFrame(() => { const t = document.getElementById('sf-today'); if(t) body.scrollTop = Math.max(0, t.offsetTop - 130); });
+        if(sfTab === 'diritto' && sfFocus) requestAnimationFrame(() => { const t = document.getElementById('sf-c-' + sfFocus); if(t) { body.scrollTop = Math.max(0, t.offsetTop - 10); t.classList.add('sf-flash'); } });
+    }
+    // ── tutti gli anni insieme (06/12/2026, Mat): ogni casella è divisa in strisce, una per anno, colorata
+    // se quel giorno l'infermiere era in ferie in quell'anno. Toccando una casella si leggono gli anni.
+    // La legenda degli anni accende/spegne un anno. A destra: media di colleghi in ferie quel giorno.
+    const SF_YCOL = ['#0ea5e9', '#22c55e', '#a855f7', '#f59e0b', '#e11d48', '#14b8a6', '#6366f1'];
+    function sfYColor(y) { const ys = sfYears(); return SF_YCOL[Math.max(0, ys.indexOf(y)) % SF_YCOL.length]; }
+    function sfToggleYear(y) { vibrate(); if(sfYearsOff.has(y)) sfYearsOff.delete(y); else if(sfYears().length - sfYearsOff.size > 1) sfYearsOff.add(y); const b = document.getElementById('sf-body'), top = b.scrollTop; sfRender(); b.scrollTop = top; }
+    function sfAllCols() {
+        const ys = sfYears().filter(y => !sfYearsOff.has(y)), Ds = ys.map(y => ({ y, D: sfYearData(y) }));
+        return { ys, cols: drivers.filter(d => !d.hidden).map(d => ({ d, per: Ds.map(({ y, D }) => { const k = sfKeyFor(D, d); return { y, m: (k && D.days[k]) || {}, sp: k && D.span[k] }; }) })).filter(c => c.per.some(p => p.sp || Object.keys(p.m).length)) };
+    }
+    function sfAllHtml() {
+        const all = sfYears(), { ys, cols } = sfAllCols(), RY = 2001, today = new Date(), MN = Object.keys(MONTH_MAP);
+        let h = `<div class="sf-ylg">${all.map(y => `<button class="${sfYearsOff.has(y) ? 'off' : ''}" onclick="sfToggleYear(${y})"><i style="background:${sfYColor(y)}"></i>${y}</button>`).join('')}<span>tocca un anno per toglierlo o rimetterlo</span></div>`;
+        h += `<div class="sf-info"><span>Ogni infermiere ha una colonna per anno: barra colorata = in ferie, tratteggio = non ancora in servizio. Le settimane (riga a ogni lunedì) e i giorni sono quelli del ${(typeof desYear !== 'undefined' && desYear) || SHIFT_YEAR}. Tocca una barra per i dettagli.</span></div>`;
+        h += `<div class="sf-tots">${cols.map(c => { const v = c.per.filter(p => p.sp || Object.keys(p.m).length); const tot = v.reduce((a, p) => a + Object.keys(p.m).length, 0); return `<span><b>${esc(c.d.name)}</b>${v.length ? Math.round(tot / v.length) : 0} gg/anno</span>`; }).join('')}</div>`;
+        // 06/12/2026 (Mat, disegno): ogni infermiere è una colonna larga divisa in sotto-colonne fisse, una per
+        // anno (con l'anno scritto in testa); fra un infermiere e l'altro una riga scura. I giorni di ferie di
+        // fila formano una barra continua; dove la persona non era in servizio la sotto-colonna è tratteggiata.
+        const prevK = k => { const x = new Date(RY, +k.slice(0, 2) - 1, +k.slice(3) - 1); return x.getFullYear() === RY ? sfMK(x.getMonth(), x.getDate()) : null; };
+        const nextK = k => { const x = new Date(RY, +k.slice(0, 2) - 1, +k.slice(3) + 1); return x.getFullYear() === RY ? sfMK(x.getMonth(), x.getDate()) : null; };
+        const inServ = (p, k) => !!p.sp && k >= p.sp[0] && k <= p.sp[1];
+        h += `<div class="sf-allwrap"><table class="sf-alltab2" style="--ny:${ys.length}"><thead><tr class="r1"><th class="h-date" rowspan="2">Data</th>${cols.map(c => `<th class="op">${esc(c.d.name)}</th>`).join('')}<th class="h-ass" rowspan="2" title="Media di colleghi in ferie quel giorno negli anni scelti">Media</th></tr>`
+            + `<tr class="r2">${cols.map(c => `<th class="op"><div class="sf-yh">${c.per.map(p => `<span style="color:${sfYColor(p.y)}">${String(p.y).slice(2)}</span>`).join('')}</div></th>`).join('')}</tr></thead><tbody>`;
+        let lastM = -1;
+        for(const d = new Date(RY, 0, 1); d.getFullYear() === RY; d.setDate(d.getDate() + 1)) {
+            const m = d.getMonth(), dn = d.getDate(), k = sfMK(m, dn), pk = prevK(k), nk = nextK(k);
+            if(m !== lastM) { lastM = m; h += `<tr class="sf-m"><td colspan="${cols.length + 2}"><span>${MN[m]}</span></td></tr>`; }
+            let n = 0;
+            const tds = cols.map((c, ci) => {
+                const st = c.per.map(p => {
+                    const t = p.m[k]; if(t) n++;
+                    if(!t) return `<i${inServ(p, k) ? '' : ' class="ns"'}></i>`;
+                    const cls = [t === 'V' ? 'v' : '', !(pk && p.m[pk]) ? 's' : '', !(nk && p.m[nk]) ? 'e' : ''].filter(Boolean).join(' ');
+                    return `<i class="on ${cls}" style="background:${sfYColor(p.y)}"></i>`;
+                }).join('');
+                const any = c.per.some(p => p.m[k]);
+                return `<td class="op${any ? ' on' : ''}"${any ? ` onclick="sfAllTap(${ci},'${k}',this)"` : ''}><div class="sf-yb">${st}</div></td>`;
+            }).join('');
+            const avg = ys.length ? n / ys.length : 0, isT = m === today.getMonth() && dn === today.getDate();
+            const wy = (typeof desYear !== 'undefined' && desYear) || SHIFT_YEAR, wd = new Date(wy, m, dn).getDay();   // settimane dell'anno delle desiderate
+            h += `<tr data-k="${k}" class="${[isT ? 'today' : '', wd === 1 && dn !== 1 ? 'wk' : '', sfWeekIdx(wy, m, dn) % 2 ? 'w2' : '', wd === 0 || wd === 6 ? 'we' : ''].filter(Boolean).join(' ')}"${isT ? ' id="sf-today"' : ''}><td class="d">${dn}<small>${['do', 'lu', 'ma', 'me', 'gi', 've', 'sa'][wd]}</small></td>${tds}<td class="a${avg > SF_MAX ? ' a3' : avg >= 1.5 ? ' a2' : avg ? ' a1' : ''}">${avg ? (Math.round(avg * 10) / 10).toString().replace('.', ',') : ''}</td></tr>`;
+        }
+        h += '</tbody></table></div>';
+        // 29 febbraio: solo negli anni bisestili, non c'è una riga a sé
+        return h;
+    }
+    // numero della settimana (da lunedì) nell'anno wy: le settimane si alternano con una fascia chiara
+    function sfWeekIdx(wy, m, dn) { const d = new Date(wy, m, dn), j = new Date(wy, 0, 1), off = (j.getDay() + 6) % 7; return Math.floor((Math.round((d - j) / 86400000) + off) / 7); }
+    function sfAllTap(ci, k, td) {
+        vibrate();
+        const { cols } = sfAllCols(), c = cols[ci]; if(!c) return;
+        const on = c.per.filter(p => p.m[k]).map(p => `<li><i style="background:${sfYColor(p.y)}"></i><b>${p.y}</b>${p.m[k] === 'V' ? ' ferie residue' : ' C.O.'}${sfPeriodOf(p.m, k, p.y)}</li>`).join('');
+        const off = c.per.filter(p => !p.m[k]).map(p => p.sp && k >= p.sp[0] && k <= p.sp[1] ? `${p.y}` : `${p.y} (non in servizio)`).join(', ');
+        let pop = document.getElementById('sf-pop');
+        if(!pop) { pop = document.createElement('div'); pop.id = 'sf-pop'; pop.onclick = () => pop.classList.remove('open'); document.body.appendChild(pop); }
+        pop.innerHTML = `<div class="sf-pop-box"><b>${esc(c.d.name)} · ${sfFmt(k, 2001, false)}</b><ul>${on}</ul>${off ? `<small>Al lavoro: ${off}</small>` : ''}</div>`;
+        pop.classList.add('open');
+    }
+    // periodo di ferie di fila che contiene il giorno k in quell'anno ("dal 9 al 20 ago")
+    function sfPeriodOf(m, k, y) {
+        const d = new Date(y, +k.slice(0, 2) - 1, +k.slice(3)), a = new Date(d), b = new Date(d), key = x => sfMK(x.getMonth(), x.getDate());
+        while(true) { const t = new Date(a); t.setDate(t.getDate() - 1); if(t.getFullYear() !== y || !m[key(t)]) break; a.setTime(t); }
+        while(true) { const t = new Date(b); t.setDate(t.getDate() + 1); if(t.getFullYear() !== y || !m[key(t)]) break; b.setTime(t); }
+        if(+a === +b) return '';
+        const f = x => x.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+        return ` <span>dal ${f(a)} al ${f(b)}</span>`;
+    }
+    // ── un anno: tutte le colonne in una schermata, come la vista "Tutti" delle desiderate ──
+    function sfYearHtml(y) {
+        const D = sfYearData(y), all = Object.keys(D.span).length ? Object.keys(D.span) : Object.keys(D.days);
+        const names = all.filter(n => { const d = sfDriver(n); return d && !d.hidden; });   // 06/12 (Mat): solo i colleghi di oggi, niente ex
+        const cols = names.map(n => ({ n, lbl: sfLabel(n), m: D.days[n] || {}, cur: !!sfDriver(n) && !sfDriver(n).hidden }));
+        const tot = c => Object.keys(c.m).length, H = holidaysFor(y), today = new Date(), MN = Object.keys(MONTH_MAP);
+        let h = `<div class="sf-info"><span><i style="background:var(--bg-cong)"></i>C.O. (ferie dell'anno)</span><span><i style="background:var(--bg-ferie)"></i>Ferie residue dell'anno prima</span><span class="sf-src">${sfLive(y) ? 'Dal calendario dell’app' : 'Dal file Excel Autisti ' + y}</span></div>`;
+        h += `<div class="sf-tots">${cols.map(c => `<span><b>${esc(c.lbl)}</b>${tot(c)} gg</span>`).join('')}</div>`;
+        h += `<table class="sf-tab"><colgroup><col class="c-date">${cols.map(() => '<col>').join('')}<col class="c-ass"></colgroup><thead><tr><th class="h-date">Data</th>${cols.map(c => `<th title="${esc(c.lbl)}"><span class="vn">${esc(c.lbl)}</span></th>`).join('')}<th class="h-ass" title="Quanti in ferie quel giorno">Fer.</th></tr></thead><tbody>`;
+        let lastM = -1;
+        for(const d = new Date(y, 0, 1); d.getFullYear() === y; d.setDate(d.getDate() + 1)) {
+            const m = d.getMonth(), dn = d.getDate(), wd = d.getDay(), k = sfMK(m, dn);
+            if(m !== lastM) { lastM = m; h += `<tr class="sf-m"><td colspan="${cols.length + 2}">${MN[m]} ${y}</td></tr>`; }
+            const we = wd === 0 || wd === 6 || H[m + '-' + dn], isT = y === today.getFullYear() && m === today.getMonth() && dn === today.getDate();
+            let n = 0; const tds = cols.map(c => { const t = c.m[k]; if(t) n++; return `<td class="c${t ? ' ' + t : ''}"></td>`; }).join('');
+            h += `<tr data-k="${k}" class="${[we ? 'we' : '', isT ? 'today' : ''].filter(Boolean).join(' ')}"${isT ? ' id="sf-today"' : ''}><td class="d">${dn}<small>${RT_WEEKDAY_FMT.format(d).slice(0, 2).toUpperCase()}</small></td>${tds}<td class="a${n > SF_MAX ? ' a3' : n === SF_MAX ? ' a2' : n ? ' a1' : ''}">${n || ''}</td></tr>`;
+        }
+        return h + '</tbody></table>';
+    }
+    // ── chi ha diritto ──
+    // opt.list: classifica di tutti (senza "tiene/sposta"); opt.asked: Set degli infermieri che hanno chiesto ferie in quei giorni
+    function sfRankHtml(people, keys, refYear, opt) {
+        opt = opt || {};
+        const R = sfRank(people, keys, refYear);
+        const yrs = R.years;
+        let h = `<div class="sf-rk-win">Confronto sui giorni <b>${sfFmt(R.win[0])} – ${sfFmt(R.win[R.win.length - 1])}</b>${SF_PAD ? ` (il periodo ± ${SF_PAD} giorni)` : ''} negli anni ${yrs[0]}–${yrs[yrs.length - 1]}</div>`;
+        h += `<div class="sf-rk-wrap"><table class="sf-rk"><thead><tr><th>#</th><th>Infermiere</th>${yrs.map(y => `<th>${String(y).slice(2)}</th>`).join('')}<th title="Media dei giorni di ferie in questo periodo, negli anni in servizio">Media</th></tr></thead><tbody>`;
+        R.rows.forEach(r => {
+            const lbl = opt.list ? (opt.asked && opt.asked.has(r.d) ? '<i class="sf-ask">ha chiesto ferie</i>' : '') : (r.keeps ? (r.boundaryTie ? 'pari merito: decidete voi' : 'ha più diritto') : r.boundaryTie ? 'pari merito: decidete voi' : 'dovrebbe spostare');
+            h += `<tr class="${opt.list ? 'ls' + (r.pos <= 3 ? ' top' : '') : r.keeps ? 'ok' : 'no'}"><td>${r.pos}</td><td><b>${esc(r.d.name)}</b><small>${lbl}</small></td>`
+                + r.per.map(p => `<td class="${p.n === null ? 'na' : p.n ? 'some' : ''}" title="${p.n === null ? 'non in servizio in quel periodo' : p.n + ' giorni di ferie in questo periodo nel ' + p.y}">${p.n === null ? '–' : p.n}</td>`).join('')
+                + `<td class="avg">${r.avg === null ? '–' : (Math.round(r.avg * 10) / 10).toString().replace('.', ',')}</td></tr>`;
+        });
+        return h + '</tbody></table></div>';
+    }
+    function sfDirittoHtml(conf) {
+        const y = desYear || SHIFT_YEAR + 1;
+        let h = `<div class="sf-expl"><b>Regola:</b> al massimo ${SF_MAX} in ferie insieme. Se in un periodo sono di più, ha più diritto chi negli anni passati è andato <b>meno</b> in ferie negli stessi giorni: per ogni anno si contano i giorni di ferie (C.O. e residue) negli stessi giorni del periodo, poi si fa la media sugli anni in cui la persona era in servizio. Media più bassa = più diritto. A parità conta chi ne ha fatte meno l'anno più recente.</div>`;
+        h += `<h3 class="sf-h">Ferie desiderate ${y}: periodi con più di ${SF_MAX} in ferie</h3>`;
+        if(!conf.length) h += `<p class="sf-none"><span class="material-icons-round">check_circle</span>Nessun periodo con più di ${SF_MAX} in ferie nelle desiderate del ${y}.</p>`;
+        conf.forEach(c => {
+            const people = [...c.who];
+            h += `<div class="sf-conf" id="sf-c-${c.from}"><div class="sf-conf-h"><span class="material-icons-round">groups</span><b>${c.from === c.to ? sfFmt(c.from, y, true) : sfFmt(c.from, y, true) + ' → ' + sfFmt(c.to, y, true)}</b><span class="sf-n">${c.max} in ferie</span></div>${sfRankHtml(people, c.keys, y)}</div>`;
+        });
+        // calcolo a mano su un periodo qualsiasi
+        const act = drivers.filter(d => !d.hidden);
+        if(!sfManual.who) sfManual.who = new Set();
+        h += `<h3 class="sf-h">Prova su un periodo a scelta</h3><div class="sf-man">
+            <label>Dal <input type="date" id="sf-from" value="${sfManual.from}" onchange="sfManual.from=this.value"></label>
+            <label>Al <input type="date" id="sf-to" value="${sfManual.to}" onchange="sfManual.to=this.value"></label>
+            <div class="sf-who">${act.map(d => `<label><input type="checkbox" ${sfManual.who.has(d.originalName) ? 'checked' : ''} onchange="sfManWho('${esc(d.originalName).replace(/'/g, '&#39;')}',this.checked)">${esc(d.name)}</label>`).join('')}</div>
+            <button class="des-b2" onclick="sfManCalc()"><span class="material-icons-round">balance</span>Calcola</button>
+            <div id="sf-man-out"></div></div>`;
+        return h;
+    }
+    function sfManWho(n, on) { if(on) sfManual.who.add(n); else sfManual.who.delete(n); }
+    function sfManCalc() {
+        const f = sfManual.from, t = sfManual.to || sfManual.from, out = document.getElementById('sf-man-out');
+        const people = drivers.filter(d => sfManual.who.has(d.originalName));
+        if(!f || people.length < 2) { out.innerHTML = '<p class="sf-none">Scegli le date e almeno 2 infermieri.</p>'; return; }
+        if(t < f) { out.innerHTML = '<p class="sf-none">La data di fine è prima di quella di inizio.</p>'; return; }
+        const y = +f.slice(0, 4), keys = sfRangeKeys(f.slice(5), t.slice(5), 0);
+        out.innerHTML = sfRankHtml(people, keys, y);
+    }
+    // nella vista "Tutti" delle desiderate: toccando il numero degli assenti di un giorno con più di 2 in ferie
+    function sfAssTap(key) {
+        const c = sfConflicts().find(x => x.keys.includes(key));
+        if(c) openStoricoFerie('diritto', c.from);
+    }
+
+    // ── Classifica trascinando sulle date (06/12/2026, Mat) ───────────────────────
+    // Nel calendario Ferie desiderate (viste Tutti e Colonne) si preme sulla colonna DATA e si
+    // trascina: i giorni scelti si colorano e, lasciando, si apre la classifica di tutti gli infermieri
+    // per quei giorni (stessa formula di "Chi ha diritto"). Come lo storico, serve la password.
+    let sfSel = null;
+    function sfDateKeyAt(x, y) {
+        const el = document.elementFromPoint(x, y), td = el && el.closest('#des-all td.d, #des-table td.td-date'), tr = td && td.closest('tr[data-key]');
+        return tr ? tr.dataset.key : null;
+    }
+    function sfSelPaint() {
+        const a = sfSel && (sfSel.a < sfSel.b ? sfSel.a : sfSel.b), b = sfSel && (sfSel.a < sfSel.b ? sfSel.b : sfSel.a);
+        document.querySelectorAll('#des-all tr[data-key], #des-body tr[data-key]').forEach(tr => tr.classList.toggle('sf-sel', !!sfSel && tr.dataset.key >= a && tr.dataset.key <= b));
+    }
+    function sfSelEnd() {
+        if(!sfSel) return;
+        const a = sfSel.a < sfSel.b ? sfSel.a : sfSel.b, b = sfSel.a < sfSel.b ? sfSel.b : sfSel.a;
+        sfSel = null;
+        const go = () => { sfRankPop(a, b); };
+        if(sfUnlocked()) go(); else { sfSelPaint(); sfGate(null, null, go); }
+    }
+    function sfRankPop(a, b) {
+        vibrate();
+        const y = desYear || SHIFT_YEAR + 1, keys = sfRangeKeys(a, b, 0), act = drivers.filter(d => !d.hidden);
+        const asked = new Set(act.filter(d => { const r = desResolveShow(d, y); return keys.some(k => r[k] && sfInFerie(r[k].t)); }));
+        let pop = document.getElementById('sf-rkpop');
+        if(!pop) { pop = document.createElement('div'); pop.id = 'sf-rkpop'; pop.onclick = e => { if(e.target === pop) sfRankPopClose(); }; document.body.appendChild(pop); }
+        pop.innerHTML = `<div class="sf-rkpop-box"><div class="sf-rkpop-h"><span class="material-icons-round">leaderboard</span><b>Chi ha più diritto</b><button onclick="sfRankPopClose()" title="Chiudi"><span class="material-icons-round">close</span></button></div>
+            <div class="sf-rkpop-sub">${a === b ? sfFmt(a, y, true) : 'dal ' + sfFmt(a, y, true) + ' al ' + sfFmt(b, y, true)} ${y} · ${asked.size ? `<b>${asked.size}</b> ${asked.size === 1 ? 'ha' : 'hanno'} chiesto ferie in questi giorni` : 'nessuno ha chiesto ferie in questi giorni'}</div>
+            ${sfRankHtml(act, keys, y, { list: true, asked })}
+            <p class="sf-rkpop-note">1° = chi negli anni è andato meno in ferie in questi giorni, quindi ha più diritto. Media dei giorni di ferie per anno in servizio; "–" = non in servizio.</p></div>`;
+        pop.classList.add('open');
+    }
+    function sfRankPopClose() { const p = document.getElementById('sf-rkpop'); if(p) p.classList.remove('open'); sfSel = null; sfSelPaint(); }
+    (function sfSelSetup() {
+        document.addEventListener('pointerdown', e => {
+            if(e.button > 0 || !e.target.closest || !e.target.closest('#des-all td.d, #des-table td.td-date')) return;
+            const k = sfDateKeyAt(e.clientX, e.clientY); if(!k) return;
+            e.preventDefault(); sfSel = { a: k, b: k, id: e.pointerId }; sfSelPaint();
+        });
+        document.addEventListener('pointermove', e => {
+            if(!sfSel || e.pointerId !== sfSel.id) return;
+            const k = sfDateKeyAt(e.clientX, e.clientY); if(k && k !== sfSel.b) { sfSel.b = k; sfSelPaint(); }
+            // vicino ai bordi la tabella scorre da sola
+            const sc = document.getElementById('des-scroll'); if(sc) { const r = sc.getBoundingClientRect(); if(e.clientY > r.bottom - 40) sc.scrollTop += 14; else if(e.clientY < r.top + 130) sc.scrollTop -= 14; }
+        });
+        document.addEventListener('pointerup', e => { if(sfSel && e.pointerId === sfSel.id) sfSelEnd(); });
+        document.addEventListener('pointercancel', e => { if(sfSel && e.pointerId === sfSel.id) { sfSel = null; sfSelPaint(); } });
+    })();
+
 </script>
 </body>
 </html>
