@@ -11149,6 +11149,8 @@ body.dark-mode #xl-view { background: #fff; }
         // 06/12/2026 (Mat): ferie residue dell'anno prima (es. scrivendo il 2027: le ferie 2026 non ancora fatte).
         // Contano a parte: sulle ferie rimaste dell'anno prima, non sulle ferie nuove dell'anno.
         S: { label:'Ferie residue', short:'Ferie res.', cls:'spec-ferie', bg:'var(--bg-ferie)', fg:'var(--t-ferie)', icon:'history' },
+        // 07/12/2026 (Mat): RIPOSO messo a mano, solo per il coordinatore e l'admin della riunione (valore 'Q')
+        Q: { label:'Riposo', cls:'t-R', bg:'var(--c-R)', fg:'var(--t-R)', icon:'bedtime' },
         X: { label:'Cancella', cls:'', bg:'#e2e8f0', fg:'#334155', icon:'backspace' },   // ink_eraser non c'è nel font Material Icons Round: compariva un rettangolo vuoto
         N: { label:'Nota', cls:'', bg:'#7c3aed', fg:'#fff', icon:'edit_note' },
         B: { label:'Barra', cls:'', bg:'#111827', fg:'#fff', icon:'strikethrough_s' },
@@ -11203,13 +11205,14 @@ body.dark-mode #xl-view { background: #fff; }
             const v = days[key];
             if(v === 'F' || v === 'S') { run++; out[key] = run % 5 === 0 ? { t:'R', auto:true, n:run } : { t:v }; }
             else if(v === 'P') out[key] = { t:'P' };
+            else if(v === 'Q') { out[key] = { t:'R', manual:true }; run = 0; }
             else run = 0;
         });
         return out;
     }
     function desCount(days, y) {
         const r = desResolve(days, y); let f = 0, p = 0, auto = 0, s = 0;
-        Object.values(r).forEach(x => { if(x.t === 'F') f++; else if(x.t === 'S') s++; else if(x.t === 'R') auto++; else p++; });
+        Object.values(r).forEach(x => { if(x.t === 'F') f++; else if(x.t === 'S') s++; else if(x.t === 'R') { if(x.auto) auto++; } else p++; });
         return { f, p, auto, s };
     }
     // Ferie residue che restano a una persona (anno prima = anno aperto nei turni): spettanza C.O.
@@ -11299,6 +11302,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(info.t === 'VR') return `<div class="cell t-R" title="${info.fifth ? 'Giorno di riposo del ciclo dentro le ferie residue: non scala le ferie' : 'Riposo dentro le ferie residue del ' + (desYear - 1) + ', già nei turni'}">${box(`RIPOSO<span class="des-auto">${info.fifth ? 'riposo del ciclo' : 'ferie residue'}</span>`)}</div>`;
         if(info.t === 'F') return `<div class="cell spec-cong">${box('FERIE')}</div>`;
         if(info.t === 'S') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1} (contano sulle ferie rimaste del ${desYear - 1})">${box(`FERIE RES.<span class="des-auto">${desYear - 1}</span>`)}</div>`;
+        if(info.t === 'R' && info.manual) return `<div class="cell t-R" title="Riposo messo a mano dal coordinatore">${box('RIPOSO<span class="des-auto">a mano</span>')}</div>`;
         if(info.t === 'R') return `<div class="cell t-R" title="Quinto giorno di ferie di fila: è un riposo, non scala le ferie">${box(`RIPOSO<span class="des-auto">${info.n}° giorno ferie</span>`)}</div>`;
         return `<div class="cell spec-perm">${box('PERMESSO')}</div>`;
     }
@@ -11529,7 +11533,7 @@ body.dark-mode #xl-view { background: #fff; }
                 const isToday = y === today.getFullYear() && m === today.getMonth() && d === today.getDate();
                 if(r) { if(r.t === 'F') mf++; else if(r.t === 'P') mp++; else if(r.t === 'S') ms++; }   // le residue (V) non contano qui
                 const cls = ['yg-d', r ? r.t : '', r && oks[key] ? 'ok' : '', r && T3[key] && T3[key].has(who.idx) ? 'x3' : '', (wd === 0 || wd === 6 || hol) && !r ? 'red' : '', hol ? 'hol' : '', isToday ? 'today' : '', mine ? '' : 'ro'].filter(Boolean).join(' ');
-                const tip = (hol ? hol + ' · ' : '') + (r ? (r.t === 'F' ? 'Ferie' : r.t === 'S' ? 'Ferie residue del ' + (y - 1) : r.t === 'P' ? 'Permesso' : r.t === 'V' ? 'Ferie residue del ' + (y - 1) + ' (già nei turni)' : r.t === 'VR' ? 'Riposo (ferie residue)' : 'Riposo (' + r.n + '° giorno di ferie)') : '');
+                const tip = (hol ? hol + ' · ' : '') + (r ? (r.t === 'F' ? 'Ferie' : r.t === 'S' ? 'Ferie residue del ' + (y - 1) : r.t === 'P' ? 'Permesso' : r.t === 'V' ? 'Ferie residue del ' + (y - 1) + ' (già nei turni)' : r.t === 'VR' ? 'Riposo (ferie residue)' : r.manual ? 'Riposo (messo a mano)' : 'Riposo (' + r.n + '° giorno di ferie)') : '');
                 const nt = notes[key];
                 cells += `<button class="${cls}"${tip || nt ? ` title="${esc([tip, nt].filter(Boolean).join(' · '))}"` : ''}${mine ? ` data-key="${key}"` : ''} onclick="desCellTap('${key}',${who.idx})">${d}${r ? `<small>${r.t === 'F' ? 'FER' : r.t === 'P' ? 'PERM' : r.t === 'V' || r.t === 'S' ? 'RES' : 'RIP'}</small>` : ''}${nt ? '<span class="des-nt">nota<i></i></span>' : ''}</button>`;
             }
@@ -11609,6 +11613,7 @@ body.dark-mode #xl-view { background: #fff; }
         let x = desIsoAdd(a, 1), n = 0;
         while(x < b) {
             if(++n > 3) return false;
+            if(desDaysOf(d)[x.slice(5)] === 'Q') { x = desIsoAdd(x, 1); continue; }
             try { const r = repRowOfDate(x); if(!r || shiftRowYear(r) !== +x.slice(0, 4)) return false; if(String(((finalData[r] || [])[d.idx] || {}).v || '').trim().toUpperCase() !== 'R') return false; }
             catch(e) { return false; }
             x = desIsoAdd(x, 1);
@@ -11684,6 +11689,7 @@ body.dark-mode #xl-view { background: #fff; }
     // ── modifica: tocco sulle caselle o periodo "dal… al…" ──
     // Ognuno scrive nella sua colonna; con l'accesso admin (riunione) si scrive in tutte.
     function desAllow(d) { return typeof absAllowFor === 'function' ? absAllowFor(d) : { co:31, sp:6 }; }
+    function desRestOk() { return desAdmin || (typeof isCoordinator !== 'undefined' && !!isCoordinator); }
     function desCanEdit(d) { const me = desMe(); return !!d && (desAll() || (!!me && d === me)); }
     function desDriverByIdx(idx) { return idx == null ? desMe() : drivers.find(x => x.idx === +idx) || null; }
     function desOkOf(d) { return (d && desOk[desDKey(d)]) || {}; }
@@ -11877,6 +11883,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(!desCanEdit(d)) { desOtherTap(key, d.idx); return; }
         if(desTool === 'N') { desOpenNote(key, false, d); return; }
         if(desTool === 'I') { if(desAdmin) desImportTap(key, d); return; }
+        if(desTool === 'Q' && !desRestOk()) { desTool = 'F'; desRenderWheel(); desToast('Il riposo lo mette solo il coordinatore'); return; }
         if((desTool === 'F' || desTool === 'P' || desTool === 'S') && !desDaysOf(d)[key] && desResidueOn(d, key)) { desToast('Quel giorno è già ferie residue del ' + (desYear - 1) + ' nei turni'); return; }
         vibrate();
         if(desTool === 'B') { if(!desToggleOk([key], d) && !desDaysOf(d)[key]) desToast('Si barrano solo i giorni con ferie o permesso'); }
@@ -12063,7 +12070,7 @@ body.dark-mode #xl-view { background: #fff; }
         return out.map(x => ({ v: x.v, n: x.n, txt: (x.d1 === x.d2 ? x.d1 : x.d1 + '–' + x.d2) + ' ' + MN[x.m - 1] }));
     }
     function desLogWhat(r) {
-        const L = { F:'Ferie', S:'Ferie residue', P:'Permesso', '':'Tolto' }, C = { F:'F', S:'S', P:'P', '':'X' };
+        const L = { F:'Ferie', S:'Ferie residue', P:'Permesso', Q:'Riposo', '':'Tolto' }, C = { F:'F', S:'S', P:'P', Q:'Q', '':'X' };
         const parts = desLogSpans(r.days).map(x => `<span class="dl-chip k${C[x.v] || 'X'}">${L[x.v] || x.v}: ${x.txt}${x.n > 1 ? ' (' + x.n + ' gg)' : ''}</span>`);
         Object.keys(r.notes || {}).sort().forEach(k => { const t = r.notes[k], [m, d] = k.split('-').map(Number); parts.push(`<span class="dl-chip kN">Nota ${d}/${m}: ${t ? '“' + esc(t) + '”' : 'tolta'}</span>`); });
         return parts.join('');
@@ -12081,7 +12088,7 @@ body.dark-mode #xl-view { background: #fff; }
     function desLogCsv() {
         const list = desLogList(); if(!list.length) { desToast('Niente da scaricare'); return; }
         const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-        const L = { F:'Ferie', S:'Ferie residue', P:'Permesso', '':'Tolto' };
+        const L = { F:'Ferie', S:'Ferie residue', P:'Permesso', Q:'Riposo', '':'Tolto' };
         const rows = [['Data', 'Ora', 'Operatore', 'Dispositivo', 'Colonna', 'Giorno', 'Cosa', 'Nota']];
         list.forEach(r => {
             const dt = new Date(r.ms), dd = dt.toLocaleDateString('it-IT'), hh = dt.toLocaleTimeString('it-IT');
@@ -12099,7 +12106,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(!desAdmin) { el.innerHTML = ''; return; }
         const b = (id, icon, label, fn, on) => `<button id="${id}" class="${on ? 'on' : ''}" onclick="${fn}"><span class="material-icons-round">${icon}</span>${label}</button>`;
         el.innerHTML = `<span class="dab-t"><span class="material-icons-round" style="font-size:17px">admin_panel_settings</span>ADMIN · scrivi nelle colonne di tutti</span>`
-            + b('dab-f', 'edit', 'Inserisci', "desPickTool('F')", ['F', 'S', 'P', 'X', 'N'].includes(desTool))
+            + b('dab-f', 'edit', 'Inserisci', "desPickTool('F')", ['F', 'S', 'P', 'Q', 'X', 'N'].includes(desTool))
             + b('dab-b', 'strikethrough_s', 'Barra giorni', "desPickTool('B')", desTool === 'B')
             + b('dab-i', 'move_down', 'Importa un periodo', "desAdmImportOne()", desTool === 'I')
             + b('dab-a', 'playlist_add_check', 'Importa tutte', "desAdmImportAll()", false)
@@ -12438,7 +12445,8 @@ body.dark-mode #xl-view { background: #fff; }
         w.classList.toggle('readonly', !desMe() && !desAll());
         const S = 250, c = S / 2, r0 = 46, r1 = 118;
         // ruota semplice: solo i cinque strumenti di tutti i giorni (Dal… al… e l'admin hanno i loro tasti in alto)
-        const ids = ['F', 'S', 'P', 'X', 'N'], step = 360 / ids.length;
+        if(desTool === 'Q' && !desRestOk()) desTool = 'F';
+        const ids = desRestOk() ? ['F', 'S', 'P', 'Q', 'X', 'N'] : ['F', 'S', 'P', 'X', 'N'], step = 360 / ids.length;
         const items = ids.map((id, i) => [id, i * step]);
         let paths = '', lbls = '';
         items.forEach(([id, a]) => {
@@ -12450,10 +12458,10 @@ body.dark-mode #xl-view { background: #fff; }
         });
         document.getElementById('dw-ring').innerHTML = `<svg viewBox="0 0 ${S} ${S}">${paths}</svg>${lbls}`;
         const k = DES_KINDS[desTool];
-        const now = { F:'Metti <b>FERIE</b>: tocca i giorni', S:'Metti <b>FERIE RESIDUE</b> del ' + (desYear - 1) + ': tocca i giorni', P:'Metti <b>PERMESSO</b>: tocca i giorni', X:'<b>CANCELLA</b>: tocca i giorni', N:'<b>NOTA</b>: tocca un giorno', B:'<b>BARRA</b>: tocca i giorni già nei turni', I:'<b>IMPORTA</b>: tocca un periodo' }[desTool] || '';
+        const now = { F:'Metti <b>FERIE</b>: tocca i giorni', S:'Metti <b>FERIE RESIDUE</b> del ' + (desYear - 1) + ': tocca i giorni', P:'Metti <b>PERMESSO</b>: tocca i giorni', Q:'Metti <b>RIPOSO</b>: tocca i giorni', X:'<b>CANCELLA</b>: tocca i giorni', N:'<b>NOTA</b>: tocca un giorno', B:'<b>BARRA</b>: tocca i giorni già nei turni', I:'<b>IMPORTA</b>: tocca un periodo' }[desTool] || '';
         let nw = document.getElementById('dw-now'); if(!nw) { nw = document.createElement('div'); nw.id = 'dw-now'; nw.className = 'dw-now'; nw.onclick = desToggleWheel; w.appendChild(nw); }
         nw.innerHTML = now;
-        document.getElementById('dw-hub').innerHTML = `<span class="dw-hub-sw" style="background:${k.bg};color:${k.fg}">${desTool === 'X' || desTool === 'N' || desTool === 'B' || desTool === 'I' ? `<span class="material-icons-round">${k.icon}</span>` : (desTool === 'F' ? 'FERIE' : desTool === 'S' ? 'RES.' : 'PERM.')}</span><small>${w.classList.contains('collapsed') ? 'strumenti' : 'chiudi'}</small>`;
+        document.getElementById('dw-hub').innerHTML = `<span class="dw-hub-sw" style="background:${k.bg};color:${k.fg}">${desTool === 'X' || desTool === 'N' || desTool === 'B' || desTool === 'I' ? `<span class="material-icons-round">${k.icon}</span>` : (desTool === 'F' ? 'FERIE' : desTool === 'S' ? 'RES.' : desTool === 'Q' ? 'RIP.' : 'PERM.')}</span><small>${w.classList.contains('collapsed') ? 'strumenti' : 'chiudi'}</small>`;
         document.getElementById('dw-caption').innerHTML = desTool === 'I' ? 'Tocca un <b>periodo</b> di ferie o permessi: lo importo nel calendario turni e lo barro' : desTool === 'B' ? 'Tocca un giorno per <b>barrarlo</b> (già inserito nei turni); ritocca per togliere<br><small>Tieni premuto e trascina per più giorni</small>' : desTool === 'N' ? 'Tocca un tuo giorno per <b>scrivere una nota</b>' : (desTool === 'X' ? 'Tocca una tua casella per <b>cancellarla</b>' : `Tocca una tua casella per mettere <b>${esc(k.label.toLowerCase())}</b>; ritocca per togliere`) + '<br><small>Tieni premuto e trascina per più giorni</small>';
     }
     function desToggleWheel() { vibrate(); const w = document.getElementById('des-wheel'); w.classList.toggle('collapsed'); desRenderWheel(); }
@@ -12478,7 +12486,7 @@ body.dark-mode #xl-view { background: #fff; }
         const y = desYear, f = document.getElementById('dr-from'), t = document.getElementById('dr-to');
         f.min = t.min = y + '-01-01'; f.max = t.max = y + '-12-31';
         if(!f.value || +f.value.slice(0, 4) !== y) { f.value = ''; t.value = ''; }
-        desRangeKind = desTool === 'X' ? 'X' : (desTool === 'P' || desTool === 'S' ? desTool : 'F');
+        desRangeKind = desTool === 'X' ? 'X' : (desTool === 'P' || desTool === 'S' || (desTool === 'Q' && desRestOk()) ? desTool : 'F');
         desRangePreview();
         const m = document.getElementById('des-range'); m.style.display = 'flex'; setTimeout(() => m.classList.add('open'), 10);
     }
@@ -12494,7 +12502,7 @@ body.dark-mode #xl-view { background: #fff; }
         return desYearDays(desYear).filter(x => x.date >= a && x.date <= b);
     }
     function desRangePreview() {
-        document.getElementById('dr-kinds').innerHTML = ['F', 'S', 'P', 'X'].map(k => `<button class="${desRangeKind === k ? 'on' : ''}" onclick="desRangeSel('${k}')"><i style="background:${DES_KINDS[k].bg}"></i>${DES_KINDS[k].label}</button>`).join('');
+        document.getElementById('dr-kinds').innerHTML = (desRestOk() ? ['F', 'S', 'P', 'Q', 'X'] : ['F', 'S', 'P', 'X']).map(k => `<button class="${desRangeKind === k ? 'on' : ''}" onclick="desRangeSel('${k}')"><i style="background:${DES_KINDS[k].bg}"></i>${DES_KINDS[k].label}</button>`).join('');
         const list = desRangeKeys(), pv = document.getElementById('dr-preview'), go = document.getElementById('dr-go');
         if(!list || !list.length) { pv.innerHTML = 'Scegli il primo e l’ultimo giorno del periodo.'; go.disabled = true; return; }
         go.disabled = false;
@@ -12506,7 +12514,7 @@ body.dark-mode #xl-view { background: #fff; }
         const me = desRangeWho(), al = desLimits(me), days = Object.assign({}, desDaysOf(me)); let skip = 0;
         list.forEach(x => { if(days[x.key] === desRangeKind) return; const was = days[x.key], b = desCount(days, desYear); days[x.key] = desRangeKind; const c = desCount(days, desYear); if(desOverLim(b, c, al)) { if(was) days[x.key] = was; else delete days[x.key]; skip++; } });
         const res = desResolve(days, desYear); let f = 0, p = 0, s = 0, auto = [];
-        list.forEach(x => { const r = res[x.key]; if(!r) return; if(r.t === 'F') f++; else if(r.t === 'S') s++; else if(r.t === 'R') auto.push(r.n + '°'); else p++; });
+        list.forEach(x => { const r = res[x.key]; if(!r) return; if(r.t === 'F') f++; else if(r.t === 'S') s++; else if(r.t === 'R') { if(r.auto) auto.push(r.n + '°'); } else p++; });
         pv.innerHTML = range + `<br>Diventano ` + [s ? `<b>${s} ${s === 1 ? 'giorno' : 'giorni'} di ferie residue del ${desYear - 1}</b>` : '', f || !s ? `<b>${f} ${f === 1 ? 'giorno' : 'giorni'} di ferie</b>` : ''].filter(Boolean).join(' e ') + (p ? ` e <b>${p} ${p === 1 ? 'permesso' : 'permessi'}</b>` : '') + (auto.length ? ` + <b>${auto.length} ${auto.length === 1 ? 'riposo' : 'riposi'}</b> (il ${auto.join(', ')} giorno di fila è riposo e non scala le ferie)` : '') + '.' + (skip ? `<br><b style="color:#b91c1c">${skip} ${skip === 1 ? 'giorno resta fuori' : 'giorni restano fuori'}: superano le tue spettanze (${al.co} ferie, ${al.sp} permessi${al.res != null ? ', ' + al.res + ' ferie residue del ' + (desYear - 1) : ''}).</b>` : '');
     }
     function desApplyRange() {
@@ -24267,7 +24275,9 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
     const avAskWaits = r => !!r && r.type === 'cambio_turno' && !!r.swapWith && !r.shiftMove && r.needsAccept === true && !r.accepted && !r.refused && !r.obscured;
     const avShiftName = c => ({ M: 'mattina', P: 'pomeriggio', N: 'notte', R: 'riposo', S: 'smonto' })[String(c || '').toUpperCase().charAt(0)] || String(c || '');
     const avAskDay = iso => { const p = String(iso || '').split('-').map(Number); return p.length === 3 ? new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) : ''; };
-    const avAskDetail = r => `${r.name} ti chiede il cambio turno di ${avAskDay(r.dateFrom)}` + (r.myShift && r.otherShift ? `: tu faresti ${avShiftName(r.myShift)}, ${r.name} farebbe ${avShiftName(r.otherShift)}.` : '.');
+    const avAskDetail = r => (r.nightSwap && r.otherDate)   // cambio notte (07/12/2026): due notti in giorni diversi
+        ? `${r.name} ti chiede il cambio notte: ${r.name} farebbe la tua notte di ${avAskDay(r.otherDate)}, tu faresti la sua notte di ${avAskDay(r.dateFrom)}.` + (r.nightSwapKind && r.nightSwapKind !== 'swap' ? ' Con mattina + notte: lo inserisce il coordinatore.' : '')
+        : `${r.name} ti chiede il cambio turno di ${avAskDay(r.dateFrom)}` + (r.myShift && r.otherShift ? `: tu faresti ${avShiftName(r.myShift)}, ${r.name} farebbe ${avShiftName(r.otherShift)}.` : '.');
     function avAskScan(docs, me, seen, first) {
         const out = [];
         Object.keys(AV_ASKS).forEach(k => delete AV_ASKS[k]);
@@ -24340,9 +24350,12 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
             if (ok) {
                 await db.collection(coll).doc(id).update({ accepted: true, acceptedBy: me, acceptedAt: now });
                 // come il portale: lo scambio entra nei turni (turno_overrides, id = id della richiesta)
-                if (r.dateFrom) await db.collection('turno_overrides').doc(id).set({ date: r.dateFrom, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
+                // cambio notte (07/12/2026): notti lontane = due scambi (la mia notte e la sua); con mattina + notte lo fa il coordinatore
+                const nightHand = r.nightSwap === true && (r.nightSwapKind !== 'swap' || !r.otherDate);
+                const second = r.nightSwap ? r.otherDate : r.restDateOther;
+                if (r.dateFrom && !nightHand) await db.collection('turno_overrides').doc(id).set({ date: r.dateFrom, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
                 // riposo restituito in un altro giorno (stessa richiesta): quel giorno lo scambio si fa al contrario, come nel portale
-                if (r.restDateOther) await db.collection('turno_overrides').doc(id + '_riposo').set({ date: r.restDateOther, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
+                if (second && !nightHand) await db.collection('turno_overrides').doc(id + '_riposo').set({ date: second, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
             } else {
                 await db.collection(coll).doc(id).update({ refused: true, refusedBy: me, refusedAt: now, obscured: true });
                 await db.collection('turno_overrides').doc(id).delete().catch(() => {});
@@ -24664,7 +24677,10 @@ function ccNavMore(force) {
         const T = r && AU_BY[r.type]; if(!T || !auCellKind(T.k) || !auEligible(r) || !auOn(r.type)) return false;
         const s = auSince(r.type); return !s || String(r.timestamp || '') >= s;
     }
-    function auWhat(r) { const T = AU_BY[r.type]; return (T && T.l) || (RICHIESTE_TYPE_LABELS && RICHIESTE_TYPE_LABELS[r.type]) || String(r.type || 'Richiesta').replace(/_/g, ' '); }
+    function auWhat(r) { const T = AU_BY[r.type];
+        if(r.type === 'cambio_turno' && r.shiftMove) return r.myShift === 'P' ? 'Passaggio dal pomeriggio alla mattina' : 'Passaggio dalla mattina al pomeriggio';
+        if(r.type === 'cambio_turno' && r.nightSwap) return 'Cambio notte';
+        return (T && T.l) || (RICHIESTE_TYPE_LABELS && RICHIESTE_TYPE_LABELS[r.type]) || String(r.type || 'Richiesta').replace(/_/g, ' '); }
     function auFmt(iso) { if(!iso) return ''; const p = String(iso).split('-').map(Number); return p.length === 3 ? new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) : iso; }
     // "il 12 dic", "l'11 dic", "dall'8", "all'11"
     const auEl = iso => { const d = +String(iso || '').split('-')[2]; return d === 8 || d === 11; };
@@ -24752,7 +24768,9 @@ function ccNavMore(force) {
             && !(typeof saveInFlight !== 'undefined' && saveInFlight);
     }
     function auTodo(reqs) {
-        return reqs.filter(r => { const T = AU_BY[r.type]; if(!T || !auCellKind(T.k) || !auOn(r.type) || !auEligible(r) || (auDone && auDone[r.id])) return false;
+        return reqs.filter(r => { const T = AU_BY[r.type]; if(!T || !auCellKind(T.k) || !auEligible(r) || (auDone && auDone[r.id])) return false;
+            if(r.type === 'cambio_turno' && r.shiftMove) return true;   // passaggio mattina ⇄ pomeriggio: sempre automatico (come gli autisti)
+            if(!auOn(r.type)) return false;
             const s = auSince(r.type); return !s || String(r.timestamp || '') >= s; }).reverse();
     }
     async function auRun(reqs) {
@@ -24785,15 +24803,47 @@ function ccNavMore(force) {
         const T = AU_BY[r.type]; if(!T || !auCellKind(T.k)) return { reason: 'Questo tipo di richiesta si inserisce a mano.' };
         const d = auDriverOf(r.name); if(!d) return { reason: `Non trovo ${r.name || 'la persona'} fra gli operatori.` };
         const at = (row, x) => { const mName = finalData[row][0].v, dNum = finalData[row][1].v; return { doc: monthDocName(shiftRowYear(row), MONTH_MAP[mName]), cell: `${x.originalName || x.name}__${mName}-${dNum}` }; };
+        if(T.k === 'xcell' && r.shiftMove) {   // passaggio mattina ⇄ pomeriggio senza collega (07/12/2026, come gli autisti)
+            const iso = r.dateFrom, row = iso && repRowOfDate(iso); if(!row) return { reason: iso ? `${auIl(iso, true)} non è ancora nel calendario.` : 'La richiesta non ha la data.' };
+            const ca = finalData[row][d.idx] || {}, to = String(r.otherShift || '').toUpperCase(), from = String(r.myShift || '').toUpperCase();
+            if(!/^[MP]$/.test(to) || !/^[MP]$/.test(from) || to === from) return { reason: 'Il passaggio si fa solo fra mattina e pomeriggio.' };
+            if(auHasAbs(ca)) return { reason: `${auIl(iso, true)} ${d.name} è assente.` };
+            const v = String(ca.v || '').trim();
+            if(v.charAt(0).toUpperCase() !== from) return { reason: `${auIl(iso, true)} ${d.name} non fa ${from === 'M' ? 'la mattina' : 'il pomeriggio'}.` };
+            const nv = (v.charAt(0) === v.charAt(0).toLowerCase() ? to.toLowerCase() : to) + v.slice(1);   // m/p minuscole restano minuscole, "/R" resta
+            return { plan: [Object.assign({ iso, row, col: d.idx, cur: ca, setV: nv, next: { v: nv, subV: '' } }, at(row, d))], d };
+        }
         if(T.k === 'xcell') {   // cambio turno: le due caselle del giorno si scambiano
             const o = auDriverOf(r.swapWith); if(!o) return { reason: `Non trovo ${r.swapWith || 'il collega'} fra gli operatori.` };
             if(o === d) return { reason: 'Il cambio è con sé stessi.' };
-            const iso = r.dateFrom, row = iso && repRowOfDate(iso); if(!row) return { reason: iso ? `${auIl(iso, true)} non è ancora nel calendario.` : 'La richiesta non ha la data.' };
-            const ca = finalData[row][d.idx] || {}, cb = finalData[row][o.idx] || {};
-            if(auHasAbs(ca) || auHasAbs(cb)) return { reason: `${auIl(iso, true)} ${auHasAbs(ca) ? d.name : o.name} è assente.` };
-            if(auBase(ca) === auBase(cb)) return { reason: `${auIl(iso, true)} hanno già lo stesso turno.`, empty: true };
-            const pa = Object.assign({ iso, row, col: d.idx, cur: ca, pair: 1, next: { v: cb.v || '', subV: '' } }, at(row, d)), pb = Object.assign({ iso, row, col: o.idx, cur: cb, pair: 0, next: { v: ca.v || '', subV: '' } }, at(row, o));
-            return { plan: [pa, pb], d };
+            // cambio notte con mattina + notte (notti vicine): non è uno scambio di caselle, lo fa il coordinatore
+            const nKind = r.nightSwap ? (r.nightSwapKind || '') : '';
+            if(r.nightSwap && (nKind !== 'swap' || !r.otherDate)) return { reason: 'Cambio notte con mattina + notte: va inserito a mano.' };
+            // giorni da scambiare: il giorno del cambio e, se c'è, la restituzione del riposo o la notte del collega
+            const days = [r.dateFrom].concat(r.nightSwap ? [r.otherDate] : r.restDateOther ? [r.restDateOther] : []);
+            const plan = [];
+            for(const iso of days) {
+                const row = iso && repRowOfDate(iso); if(!row) return { reason: iso ? `${auIl(iso, true)} non è ancora nel calendario.` : 'La richiesta non ha la data.' };
+                const ca = finalData[row][d.idx] || {}, cb = finalData[row][o.idx] || {};
+                if(auHasAbs(ca) || auHasAbs(cb)) return { reason: `${auIl(iso, true)} ${auHasAbs(ca) ? d.name : o.name} è assente.` };
+                if(auBase(ca) === auBase(cb)) { if(days.length === 1) return { reason: `${auIl(iso, true)} hanno già lo stesso turno.`, empty: true }; continue; }
+                const k = plan.length;
+                plan.push(Object.assign({ iso, row, col: d.idx, cur: ca, pair: k + 1, next: { v: cb.v || '', subV: '' } }, at(row, d)), Object.assign({ iso, row, col: o.idx, cur: cb, pair: k, next: { v: ca.v || '', subV: '' } }, at(row, o)));
+            }
+            if(!plan.length) return { reason: 'Hanno già gli stessi turni.', empty: true };
+            if(force || plan.length === 2) return { plan, d };
+            // più giorni: prima del via, stessi controlli di riposo dopo la notte
+            const saved = plan.map(p => finalData[p.row][p.col]);
+            let rest = '';
+            try {
+                plan.forEach(p => { finalData[p.row][p.col] = Object.assign({}, p.cur, p.next); });
+                plan.forEach(p => { if(rest) return;
+                    const who = (getDriverByIdx(p.col) || {}).name || '', c = workCode(p.row, p.col), prev = p.row > 1 ? workCode(p.row - 1, p.col) : '', nx = finalData[p.row + 1] ? workCode(p.row + 1, p.col) : '';
+                    if(prev === 'N' && /^(M|P|m|p|M\+N)$/.test(c)) rest = `${who} viene dalla notte del giorno prima.`;
+                    else if((c === 'N' || c === 'M+N') && /^(M|m|P|p|M\+N)$/.test(nx)) rest = `${who} il giorno dopo la notte lavorerebbe ancora.`; });
+            } finally { plan.forEach((p, i) => { finalData[p.row][p.col] = saved[i]; }); }
+            if(rest) return { reason: rest };
+            return { plan, d };
         }
         const from = r.dateFrom, to = r.dateTo && r.dateTo >= r.dateFrom ? r.dateTo : r.dateFrom;
         if(!from) return { reason: 'La richiesta non ha la data.' };
@@ -24861,6 +24911,10 @@ function ccNavMore(force) {
                     if(old && auHasAbs(old)) { if(p.sub && String(old.subV).trim().toLowerCase() === p.sub) continue; return { ok: false, reason: `${auIl(p.iso, true)} c’è già un’assenza.` }; }
                     let next;
                     if(p.sub) next = { v: (old && old.v !== undefined ? old.v : p.cur.v) || '', subV: p.sub };
+                    else if(p.setV !== undefined) {   // passaggio senza collega: la casella deve essere ancora quella letta
+                        if(old && String(old.v || '').trim() !== String(p.cur.v || '').trim()) return { ok: false, reason: `${auIl(p.iso, true)} il turno è cambiato nel frattempo.` };
+                        next = { v: p.setV, subV: '' };
+                    }
                     else { const q = P.plan[p.pair], oq = docs[q.doc][q.cell]; next = { v: (oq && oq.v !== undefined ? oq.v : q.cur.v) || '', subV: '' }; }
                     (byDoc[p.doc] = byDoc[p.doc] || {})[p.cell] = cellWriteValue(next);
                     cells.push({ doc: p.doc, cell: p.cell, prev: auClean(old), next });
