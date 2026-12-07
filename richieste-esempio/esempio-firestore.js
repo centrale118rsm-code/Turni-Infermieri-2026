@@ -7,6 +7,7 @@
 // "Azzera esempio" (window.esempioReset) cancella le prove fatte su questo telefono.
 // ══════════════════════════════════════════════════════════════════════════
 import * as R from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 
 const KEY = 'esempio_richieste_' + location.pathname;
 let overlay = {};
@@ -22,7 +23,12 @@ const ovGet = (col, id) => (overlay[col] || {})[id];
 function ovSet(col, id, data) { (overlay[col] = overlay[col] || {})[id] = data === null ? { deleted: true } : { data: clone(data) }; save(); notify(col); }
 function notify(col) { setTimeout(() => listeners.forEach(l => { if (l.col === col) l.emit(); }), 0); }
 
-export function getFirestore(app) { return { real: R.getFirestore(app) }; }
+// 07/12/2026: le regole Firebase chiedono l'accesso (anonimo) anche per leggere: ogni lettura vera aspetta l'accesso.
+let authReady = Promise.resolve();
+export function getFirestore(app) {
+    authReady = (async () => { try { const a = getAuth(app); if (!a.currentUser) await signInAnonymously(a); } catch (e) { console.warn('Esempio: accesso anonimo non riuscito', e); } })();
+    return { real: R.getFirestore(app) };
+}
 export function collection(db, name) { return { kind: 'col', col: name, real: R.collection(db.real, name), db }; }
 export function doc(db, name, id) { return { kind: 'doc', col: name, id, real: R.doc(db.real, name, id), db }; }
 export function where(f, op, v) { return { t: 'where', f, op, v, real: R.where(f, op, v) }; }
@@ -62,23 +68,25 @@ export function onSnapshot(ref, cb, errCb) {
         } else cb(merged(ref.col, realDocs, ref.cons));
     } };
     listeners.add(l);
-    const unsub = R.onSnapshot(ref.real, (snap) => {
+    let unsub = null, gone = false;
+    authReady.then(() => { if (!gone) unsub = R.onSnapshot(ref.real, (snap) => {
         if (ref.kind === 'doc') { realOne = snap.exists() ? snap.data() : undefined; cacheReal(ref.col, ref.id, realOne); }
         else { realDocs = snap.docs.map(d => { const data = d.data(); cacheReal(ref.col, d.id, data); return { id: d.id, data }; }); }
         l.emit();
-    }, (e) => { l.emit(); if (errCb) errCb(e); });
-    return () => { listeners.delete(l); unsub(); };
+    }, (e) => { l.emit(); if (errCb) errCb(e); }); });
+    return () => { gone = true; listeners.delete(l); if (unsub) unsub(); };
 }
 export async function getDoc(ref) {
     const o = ovGet(ref.col, ref.id);
     if (o) return docSnap(ref.col, ref.id, o.deleted ? undefined : o.data);
+    await authReady;
     const s = await R.getDoc(ref.real); const data = s.exists() ? s.data() : undefined;
     cacheReal(ref.col, ref.id, data);
     return docSnap(ref.col, ref.id, data);
 }
 export async function getDocs(q) {
     let realDocs = [];
-    try { const s = await R.getDocs(q.real); realDocs = s.docs.map(d => ({ id: d.id, data: d.data() })); } catch (e) { console.warn('Esempio: lettura non riuscita', e); }
+    try { await authReady; const s = await R.getDocs(q.real); realDocs = s.docs.map(d => ({ id: d.id, data: d.data() })); } catch (e) { console.warn('Esempio: lettura non riuscita', e); }
     return merged(q.col, realDocs, q.cons);
 }
 async function currentData(ref) {
@@ -86,7 +94,7 @@ async function currentData(ref) {
     if (o) return o.deleted ? undefined : clone(o.data);
     const k = ref.col + '/' + ref.id;
     if (k in realCache) return clone(realCache[k]);
-    try { const s = await R.getDoc(ref.real); return s.exists() ? s.data() : undefined; } catch (e) { return undefined; }
+    try { await authReady; const s = await R.getDoc(ref.real); return s.exists() ? s.data() : undefined; } catch (e) { return undefined; }
 }
 function applyFields(target, data) {
     Object.entries(data).forEach(([path, v]) => {
