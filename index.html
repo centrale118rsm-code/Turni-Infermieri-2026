@@ -11258,8 +11258,8 @@ body.dark-mode #xl-view { background: #fff; }
         return !String(c.subV || '').trim() && String(c.v || '').trim().toUpperCase() === 'R';
     }
     // Ferie residue già nei turni (07/12/2026, Mat): un riposo dei turni in mezzo a un periodo di
-    // residue si vede come RIPOSO (prima restava una casella vuota) e, come per le desiderate,
-    // in un periodo di residue di fila il 5° giorno è sempre riposo; dopo un riposo si ricomincia a contare.
+    // residue si vede come RIPOSO (prima restava una casella vuota) e il giorno di riposo del ciclo
+    // (quello che i conteggi non contano come ferie) si vede come RIPOSO; dopo un riposo si ricomincia.
     function desResolveShow(d, y) {
         const out = desResolve(desDaysOf(d), y), yd = desYearDays(y);
         const rv = yd.map(({ key }) => out[key] ? false : desResidueOn(d, key, y));
@@ -11272,7 +11272,10 @@ body.dark-mode #xl-view { background: #fff; }
             if(!v || out[key]) { run = 0; return; }
             if(v === 'R') { out[key] = { t: 'VR' }; run = 0; return; }
             run++;
-            if(run % 5 === 0) { out[key] = { t: 'VR', fifth: true }; run = 0; }
+            // come nei conteggi (absCycleCode): per i turnisti il giorno che nel ciclo P M N SM R cade
+            // di riposo non scala le ferie; se il ciclo non si sa, il 5° giorno di fila è riposo
+            let cyc = null; try { const r = repRowOfDate(y + '-' + key); if(r && typeof absCycleCode === 'function') cyc = absCycleCode(r, d.idx); } catch(e) {}
+            if(cyc === 'R' || (cyc == null && run % 5 === 0)) { out[key] = { t: 'VR', fifth: true }; run = 0; }
             else out[key] = { t: 'V' };
         });
         return out;
@@ -11281,7 +11284,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(!info) return mine ? '<div class="cell empty des-mine">+</div>' : '<div class="cell empty">-</div>';
         const box = t => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">${t}</div>`;
         if(info.t === 'V') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1}, già nei turni">${box('FERIE<br>RESIDUE')}</div>`;
-        if(info.t === 'VR') return `<div class="cell t-R" title="${info.fifth ? '5° giorno di ferie residue di fila: è un riposo, non scala le ferie' : 'Riposo dentro le ferie residue del ' + (desYear - 1) + ', già nei turni'}">${box(`RIPOSO<span class="des-auto">${info.fifth ? '5° giorno residue' : 'ferie residue'}</span>`)}</div>`;
+        if(info.t === 'VR') return `<div class="cell t-R" title="${info.fifth ? 'Giorno di riposo del ciclo dentro le ferie residue: non scala le ferie' : 'Riposo dentro le ferie residue del ' + (desYear - 1) + ', già nei turni'}">${box(`RIPOSO<span class="des-auto">${info.fifth ? 'riposo del ciclo' : 'ferie residue'}</span>`)}</div>`;
         if(info.t === 'F') return `<div class="cell spec-cong">${box('FERIE')}</div>`;
         if(info.t === 'S') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1} (contano sulle ferie rimaste del ${desYear - 1})">${box(`FERIE RES.<span class="des-auto">${desYear - 1}</span>`)}</div>`;
         if(info.t === 'R') return `<div class="cell t-R" title="Quinto giorno di ferie di fila: è un riposo, non scala le ferie">${box(`RIPOSO<span class="des-auto">${info.n}° giorno ferie</span>`)}</div>`;
