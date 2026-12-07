@@ -11294,10 +11294,15 @@ body.dark-mode #xl-view { background: #fff; }
         });
         return out;
     }
+    function desIsHol(key, y) {
+        try { y = y || desYear; const C = desIsHol.c || (desIsHol.c = {}), H = C[y] || (C[y] = holidaysFor(y)); return !!H[(+key.slice(0, 2) - 1) + '-' + (+key.slice(3, 5))]; } catch(e) { return false; }
+    }
     function desCount(days, y) {
-        const r = desResolve(days, y); let f = 0, p = 0, auto = 0, s = 0;
-        Object.values(r).forEach(x => { if(x.t === 'F') f++; else if(x.t === 'S') s++; else if(x.t === 'R') { if(x.auto) auto++; } else p++; });
-        return { f, p, auto, s };
+        const r = desResolve(days, y); let f = 0, p = 0, auto = 0, s = 0, hol = 0;
+        // 07/12/2026 (Mat): le ferie su un festivo valgono come festivo, non scalano le ferie
+        Object.keys(r).forEach(k => { const x = r[k]; if((x.t === 'F' || x.t === 'S') && desIsHol(k, y)) { hol++; return; }
+            if(x.t === 'F') f++; else if(x.t === 'S') s++; else if(x.t === 'R') { if(x.auto) auto++; } else p++; });
+        return { f, p, auto, s, hol };
     }
     // Ferie residue che restano a una persona (anno prima = anno aperto nei turni): spettanza C.O.
     // meno le ferie già usate nei turni di quell'anno (comprese le residue già messe nell'anno dopo).
@@ -11681,14 +11686,16 @@ body.dark-mode #xl-view { background: #fff; }
         const c = desCount(desDaysOf(me), desYear), al = desAllow(me), rmax = desResidueMax(me);
         // residue: quelle desiderate + quelle già nei turni; le desiderate F che nei turni sono residue contano come residue
         let rIn = new Set(); try { rIn = desResInShifts(me, desYear); } catch(e) {}
-        const rRes = desResolve(desDaysOf(me), desYear), dupS = Object.keys(rRes).filter(k => rRes[k].t === 'S' && rIn.has(k)).length, fIn = Object.keys(rRes).filter(k => rRes[k].t === 'F' && (rIn.has(k) || desNgOn(me, k, desYear))).length;
-        const sAll = c.s - dupS + rIn.size, fEff = c.f - fIn, rAll = rmax != null ? rmax - (rIn.size ? dupS : 0) + rIn.size : null;
+        const rRes = desResolve(desDaysOf(me), desYear), dupS = Object.keys(rRes).filter(k => rRes[k].t === 'S' && rIn.has(k)).length, fIn = Object.keys(rRes).filter(k => rRes[k].t === 'F' && !desIsHol(k, desYear) && (rIn.has(k) || desNgOn(me, k, desYear))).length;
+        const dupS2 = dupS - Object.keys(rRes).filter(k => rRes[k].t === 'S' && rIn.has(k) && desIsHol(k, desYear)).length;
+        const sAll = c.s - dupS2 + rIn.size, fEff = c.f - fIn, rAll = rmax != null ? rmax - (rIn.size ? dupS : 0) + rIn.size : null;
         const save = { ok:['cloud_done', 'Salvato'], saving:['sync', 'Salvo…'], err:['cloud_off', 'Non salvato'], offline:['cloud_off', 'Solo su questo telefono'] }[desSaveState] || ['cloud_done', 'Salvato'];
         el.innerHTML = (desIsPS() ? `<span class="des-pill"><b class="des-ps-tag">${desPSTag()}</b> a nome di <b>${esc(me.name)}</b></span><span class="des-who"><button onclick="desPSPick()">cambia</button> · <button onclick="desLogOpen()">Storico</button></span>` : '')
             + `<span class="des-pill${rAll != null && sAll > rAll ? ' over' : ''}" title="Ferie residue del ${desYear - 1} programmate nel ${desYear}${rIn.size ? ': ' + rIn.size + ' già nei turni' : ''}"><i style="background:var(--bg-ferie)"></i>Residue ${desYear - 1} <b>${sAll}</b>${rAll != null ? '/' + rAll : ''}${rIn.size ? ` <small>(${rIn.size} nei turni)</small>` : ''}</span>`
             + `<span class="des-pill${fEff > al.co ? ' over' : ''}" title="Ferie nuove del ${desYear}${fIn ? ' (' + fIn + ' giorni chiesti come ' + desYear + ' sono residue nei turni)' : ''}"><i style="background:var(--bg-cong)"></i>Ferie ${desYear} <b>${fEff}</b>/${al.co}</span>`
             + `<span class="des-pill${c.p > al.sp ? ' over' : ''}"><i style="background:var(--bg-perm)"></i>Permessi <b>${c.p}</b>/${al.sp}</span>`
             + (c.auto ? `<span class="des-pill"><i style="background:var(--c-R)"></i>Riposi al 5° giorno <b>${c.auto}</b></span>` : '')
+            + (c.hol ? `<span class="des-pill" title="Ferie messe su un giorno festivo: valgono come festivo, non scalano le ferie"><i style="background:#dc2626"></i>Su festivi <b>${c.hol}</b></span>` : '')
             + `<span class="des-pill des-leg" title="Le caselle con il trattino verde a sinistra sono ferie già inserite nei turni"><i style="width:16px;height:14px;border-radius:3px;background:var(--bg-ferie);box-shadow:inset 4px 0 0 #14532d"></i>Ferie già nei turni</span>`
             + `<span class="des-save${desSaveState === 'err' || desSaveState === 'offline' ? ' err' : ''}" title="${save[1]}"><span class="material-icons-round">${save[0]}</span><span class="des-save-t">${save[1]}</span></span>`;
     }
