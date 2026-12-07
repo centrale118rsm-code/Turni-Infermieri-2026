@@ -14318,9 +14318,8 @@ body.dark-mode #xl-view { background: #fff; }
     // "Ferie 2026 da fare nel 2027" = ferie 2026 messe nel 2027 (residue e C.O. di gen-mar), contano nelle ferie 2026.
     function absResHtml(r, Q) {
         if(!r || !Q || !Q.co) return '';
-        const v = (r.counts && r.counts.v) || 0, nx = r.nextF || 0, left = Math.round((Q.co.max - Q.co.used) * 100) / 100, g = n => n === 1 ? 'giorno' : 'giorni';
-        return `<div class="ab-res"><div style="--pc:${typeColor('v')}"><small>Ferie residue ${SHIFT_YEAR - 1}</small><b>${v} ${g(v)}</b><em>ferie del ${SHIFT_YEAR - 1} fatte nel ${SHIFT_YEAR}: non scalano le ferie ${SHIFT_YEAR}</em></div>`
-            + `<div style="--pc:${typeColor('f')}"><small>Ferie ${SHIFT_YEAR} da fare nel ${SHIFT_YEAR + 1}</small><b>${nx} ${g(nx)} già messi</b><em>${left > 0 ? 'ne restano ' + absFmtQ(left, '') + ' da mettere' : left < 0 ? 'oltre di ' + absFmtQ(-left, '') : 'nessuna rimasta'} · contano nelle ferie ${SHIFT_YEAR}</em></div></div>`;
+        const nx = r.nextF || 0, left = Math.round((Q.co.max - Q.co.used) * 100) / 100, g = n => n === 1 ? 'giorno' : 'giorni';
+        return `<div class="ab-res" style="grid-template-columns:1fr"><div style="--pc:${typeColor('v')}"><small>Ferie residue in programma nel ${SHIFT_YEAR + 1}</small><b>${nx} ${g(nx)} effettivi</b><em>ferie del ${SHIFT_YEAR} messe nel ${SHIFT_YEAR + 1} (senza i riposi) · contano nelle ferie ${SHIFT_YEAR} · ${left > 0 ? 'ne restano ' + absFmtQ(left, '') + ' da mettere' : left < 0 ? 'oltre di ' + absFmtQ(-left, '') : 'nessuna rimasta'}</em></div></div>`;
     }
     // dettaglio della persona: contatori con fatti/in programma/restano e grafico mese per mese
     function renderAbsDetail() {
