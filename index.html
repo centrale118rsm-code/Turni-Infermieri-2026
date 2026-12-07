@@ -11250,16 +11250,38 @@ body.dark-mode #xl-view { background: #fff; }
         if(!(sub === 'f' && y === SHIFT_YEAR + 1 && +key.slice(0, 2) <= CO_CARRY_MONTHS && !(+c.coY > SHIFT_YEAR))) return false;
         return String(c.v || '').trim().toUpperCase() === 'R' ? 'R' : true;
     }
+    // riposo nei turni (R/r senza assenza) di quella persona in quel giorno
+    function desShiftRest(d, key, y) {
+        if(!d || !finalData.length) return false;
+        const r = repRowOfDate(y + '-' + key); if(!r || shiftRowYear(r) !== y) return false;
+        const c = (finalData[r] || [])[d.idx] || {};
+        return !String(c.subV || '').trim() && String(c.v || '').trim().toUpperCase() === 'R';
+    }
+    // Ferie residue già nei turni (07/12/2026, Mat): un riposo dei turni in mezzo a un periodo di
+    // residue si vede come RIPOSO (prima restava una casella vuota) e, come per le desiderate,
+    // in un periodo di residue di fila il 5° giorno è sempre riposo; dopo un riposo si ricomincia a contare.
     function desResolveShow(d, y) {
-        const out = desResolve(desDaysOf(d), y);
-        desYearDays(y).forEach(({ key }) => { if(out[key]) return; const rv = desResidueOn(d, key, y); if(rv) out[key] = { t: rv === 'R' ? 'VR' : 'V' }; });
+        const out = desResolve(desDaysOf(d), y), yd = desYearDays(y);
+        const rv = yd.map(({ key }) => out[key] ? false : desResidueOn(d, key, y));
+        const rest = i => i < yd.length && !out[yd[i].key] && !rv[i] && desShiftRest(d, yd[i].key, y);
+        let run = 0;
+        yd.forEach(({ key }, i) => {
+            let v = rv[i];
+            // riposo dei turni dentro il periodo (al massimo 2 di fila, poi altre residue)
+            if(!v && run && rest(i) && (rv[i + 1] || (rest(i + 1) && rv[i + 2]))) v = 'R';
+            if(!v || out[key]) { run = 0; return; }
+            if(v === 'R') { out[key] = { t: 'VR' }; run = 0; return; }
+            run++;
+            if(run % 5 === 0) { out[key] = { t: 'VR', fifth: true }; run = 0; }
+            else out[key] = { t: 'V' };
+        });
         return out;
     }
     function desCellHtml0(info, mine) {
         if(!info) return mine ? '<div class="cell empty des-mine">+</div>' : '<div class="cell empty">-</div>';
         const box = t => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">${t}</div>`;
         if(info.t === 'V') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1}, già nei turni">${box('FERIE<br>RESIDUE')}</div>`;
-        if(info.t === 'VR') return `<div class="cell t-R" title="Riposo dentro le ferie residue del ${desYear - 1}, già nei turni">${box('RIPOSO<span class="des-auto">ferie residue</span>')}</div>`;
+        if(info.t === 'VR') return `<div class="cell t-R" title="${info.fifth ? '5° giorno di ferie residue di fila: è un riposo, non scala le ferie' : 'Riposo dentro le ferie residue del ' + (desYear - 1) + ', già nei turni'}">${box(`RIPOSO<span class="des-auto">${info.fifth ? '5° giorno residue' : 'ferie residue'}</span>`)}</div>`;
         if(info.t === 'F') return `<div class="cell spec-cong">${box('FERIE')}</div>`;
         if(info.t === 'S') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1} (contano sulle ferie rimaste del ${desYear - 1})">${box(`FERIE RES.<span class="des-auto">${desYear - 1}</span>`)}</div>`;
         if(info.t === 'R') return `<div class="cell t-R" title="Quinto giorno di ferie di fila: è un riposo, non scala le ferie">${box(`RIPOSO<span class="des-auto">${info.n}° giorno ferie</span>`)}</div>`;
