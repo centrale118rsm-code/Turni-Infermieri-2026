@@ -541,6 +541,10 @@
         body.dark-mode .hs-table tr.hs-mrow th, body.dark-mode .hs-table tr.hs-mrow td { background: #1b2742; }
         .hs-wrap.hs-one .hs-table { width: 100%; font-size: 0.82rem; }
         .hs-wrap.hs-one .hs-table tbody th, .hs-wrap.hs-one .hs-table tbody td { height: 30px; }
+        .hs-table td.hs-sp, .hs-table th.hs-sp, .hs-table tr.hs-gap td { padding: 0; border: 0 !important; background: transparent; }
+        .hs-wrap.hs-virt .hs-name { overflow: hidden; text-overflow: ellipsis; max-width: none; }
+        .hs-wrap.hs-virt .hs-mtot { overflow: hidden; }
+        .hs-table tr.hs-today th.hs-date { background: linear-gradient(rgba(249,115,22,.12), rgba(249,115,22,.12)), var(--bg-card); }   /* oggi: la colonna dei giorni resta coprente quando si scorre di lato */
         .src-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         @media (max-width: 560px) { .src-switch { grid-template-columns: 1fr; } }
         .src-opt { display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border: 1.5px solid var(--cc-line); border-radius: 14px; background: var(--cc-surface); color: var(--cc-text); cursor: pointer; font-family: inherit; position: relative; }
@@ -9198,23 +9202,53 @@ body.dark-mode #xl-view { background: #fff; }
     // Nelle finestre nessuna scritta sotto i 12 px (14 px con "Scritte più grandi" in Opzioni › Aspetto).
     // Il calendario resta fuori: lì decide "Grandezza del testo".
     const MINFS_ROOTS = '.modal-content, #me-body, #mn-head, #mn-body, #bnav, #guide-view, #ch-body, #acct-gate, #notif-center, .nc-panel';
-    function minFsFix(root) {
-        const min = prefs && prefs.bigText && root.id !== 'bnav' ? 14 : 12;   // la barra in basso resta a 12: sei tasti devono starci
-        root.querySelectorAll('[data-mfs]').forEach(el => { el.style.fontSize = ''; delete el.dataset.mfs; });
-        root.querySelectorAll('*').forEach(el => {
-            if(el instanceof SVGElement || el.closest('svg, canvas, .th-av')) return;
+    // 07/12/2026 (Conteggio orario lentissimo): prima si leggeva e si correggeva una casella alla volta
+    // (ogni correzione obbligava il telefono a ricalcolare tutta la finestra prima della lettura dopo):
+    // con le tabelle grandi erano secondi di blocco a ogni aggiornamento. Ora prima tutte le letture,
+    // poi tutte le correzioni; e nelle finestre molto grandi si guardano solo le parti appena aggiunte.
+    function minFsScan(els, min) {
+        const fix = [];
+        for(const el of els) {
+            if(el instanceof SVGElement || el.closest('svg, canvas, .th-av')) continue;
             let txt = false; for(const n of el.childNodes) if(n.nodeType === 3 && n.textContent.trim()) { txt = true; break; }
-            if(!txt) return;
+            if(!txt) continue;
             const fs = parseFloat(getComputedStyle(el).fontSize);
-            if(fs && fs < min - 0.05) { el.style.fontSize = min + 'px'; el.dataset.mfs = '1'; }
-        });
+            if(fs && fs < min - 0.05) fix.push(el);
+        }
+        fix.forEach(el => { el.style.fontSize = min + 'px'; el.dataset.mfs = '1'; });
+    }
+    function minFsMin(root) { return prefs && prefs.bigText && root.id !== 'bnav' ? 14 : 12; }   // la barra in basso resta a 12: sei tasti devono starci
+    function minFsFix(root) {
+        root.querySelectorAll('[data-mfs]').forEach(el => { el.style.fontSize = ''; delete el.dataset.mfs; });
+        minFsScan(root.querySelectorAll('*'), minFsMin(root));
     }
     function minFsAll() { document.querySelectorAll(MINFS_ROOTS).forEach(minFsFix); }
-    let minFsQ = new Set(), minFsT = null;
+    const MINFS_BIG = 1500;   // oltre questi elementi si controllano solo le parti nuove
+    let minFsQ = new Map(), minFsT = null;
+    function minFsRun() {
+        const q = [...minFsQ]; minFsQ.clear(); minFsT = null;
+        q.forEach(([r, x]) => {
+            try {
+                if(!r.isConnected) return;
+                if(x.full || r.getElementsByTagName('*').length <= MINFS_BIG) { minFsFix(r); return; }
+                const els = [];
+                x.nodes.forEach(n => { if(!n.isConnected || !r.contains(n)) return; els.push(n); if(x.deep.has(n)) els.push(...n.getElementsByTagName('*')); });
+                minFsScan(els, minFsMin(r));
+            } catch(e) {}
+        });
+    }
     try {
         new MutationObserver(list => {
-            for(const m of list) { const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; const r = t && t.closest && t.closest(MINFS_ROOTS); if(r && !(m.type === 'attributes')) minFsQ.add(r); }
-            if(minFsQ.size && !minFsT) minFsT = setTimeout(() => { const q = [...minFsQ]; minFsQ.clear(); minFsT = null; q.forEach(r => { try { minFsFix(r); } catch(e) {} }); }, 80);
+            for(const m of list) {
+                if(m.type === 'attributes') continue;
+                const t = m.target.nodeType === 1 ? m.target : m.target.parentElement; const r = t && t.closest && t.closest(MINFS_ROOTS); if(!r) continue;
+                let x = minFsQ.get(r); if(!x) minFsQ.set(r, x = { nodes: new Set(), deep: new Set(), full: false });
+                if(x.nodes.size > 5000) { x.full = true; continue; }
+                if(m.type === 'characterData') { x.nodes.add(t); continue; }
+                x.nodes.add(t);
+                m.addedNodes.forEach(n => { if(n.nodeType === 1) { x.nodes.add(n); x.deep.add(n); } });
+            }
+            if(minFsQ.size && !minFsT) minFsT = setTimeout(minFsRun, 80);
         }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     } catch(e) {}
     if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(minFsAll, 300)); else setTimeout(minFsAll, 300);
@@ -15285,12 +15319,12 @@ body.dark-mode #xl-view { background: #fff; }
     // Tutto l'anno in un solo foglio che scorre in verticale (un'intestazione per ogni mese con le
     // ore del mese di ognuno). In alto si sceglie se vedere tutti gli operatori affiancati o uno solo.
     let hsPick = (() => { try { return localStorage.getItem('hs_pick_v1') || ''; } catch(e) { return ''; } })();
-    let hsGen = 0;
+    let hsGen = 0, hsV = null;   // hsV: foglio disegnato a pezzi (solo la parte visibile)
     function hsSetPick(v) {
         vibrate(); hsPick = v; try { localStorage.setItem('hs_pick_v1', v); } catch(e) {}
         // si resta sullo stesso giorno: si ricorda la prima riga visibile e la si ritrova dopo
-        const w = document.querySelector('#hg-grid .hs-wrap'); let anchor = null;
-        if(w) { const head = w.querySelector('thead').offsetHeight, rows = [...w.querySelectorAll('tbody tr')]; const i = rows.findIndex(r => r.offsetTop + r.offsetHeight > w.scrollTop + head); if(i >= 0) anchor = { d: rows[i].dataset.d, off: rows[i].offsetTop - w.scrollTop }; }
+        const V = hsV, w = V && V.w; let anchor = null;
+        if(w && w.isConnected) { const y = w.scrollTop - V.head; let i = 0; while(i < V.items.length - 1 && V.itemTop(i + 1) <= y) i++; const it = V.items[i]; if(it) anchor = { d: it.mk !== undefined ? 'm' + it.mk : ymd(it.dd.date), off: V.itemTop(i) + V.head - w.scrollTop }; }
         renderHoursSheet(anchor);
     }
     function hsPickHtml(people) {
@@ -15346,57 +15380,110 @@ body.dark-mode #xl-view { background: #fff; }
         const one = data.length === 1, wd = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
         const colorOf = d => HS_HEAD_COLORS[everyone.indexOf(d) % HS_HEAD_COLORS.length];
         const tY = +today.slice(0, 4), curM = tY === SHIFT_YEAR ? new Date().getMonth() : (tY === SHIFT_YEAR + 1 && all.some(dd => dd.y === tY) ? 12 + new Date().getMonth() : 0);
-        const head1 = `<tr><th class="hs-date hs-h1" rowspan="2">${SHIFT_YEAR}</th>${data.map(p => `<th class="hs-name" colspan="4" style="--hc:${colorOf(p.d)}" onclick="openHoursDetail(${p.d.idx}${curM < 12 ? ', ' + curM : ''})">${esc(p.d.name)}<small>${getContractHours(p.d.idx)} h/sett.</small></th>`).join('')}</tr>`;
-        const head2 = `<tr>${data.map(() => `<th class="hs-sub">Turno</th><th class="hs-sub">Ore</th><th class="hs-sub">Ass.</th><th class="hs-sub hs-wk">Sett.</th>`).join('')}</tr>`;
-        const parts = {}; let lastM = -1;
-        all.forEach(dd => {
-            if(dd.mk !== lastM) {
-                lastM = dd.mk; parts[lastM] = '';
+        const hsp = n => n > 0 ? `<th class="hs-sp" colspan="${n * 4}"></th>` : '';
+        const headHtml = (a, b) => `<tr><th class="hs-date hs-h1" rowspan="2">${SHIFT_YEAR}</th>${hsp(a)}${data.slice(a, b).map(p => `<th class="hs-name" colspan="4" style="--hc:${colorOf(p.d)}" onclick="openHoursDetail(${p.d.idx}${curM < 12 ? ', ' + curM : ''})">${esc(p.d.name)}<small>${getContractHours(p.d.idx)} h/sett.</small></th>`).join('')}${hsp(data.length - b)}</tr>`
+            + `<tr>${hsp(a)}${data.slice(a, b).map(() => `<th class="hs-sub">Turno</th><th class="hs-sub">Ore</th><th class="hs-sub">Ass.</th><th class="hs-sub hs-wk">Sett.</th>`).join('')}${hsp(data.length - b)}</tr>`;
+        // 07/12/2026 (Mat: "lentissimo, si blocca nello scorrere"): con tutti gli operatori il foglio aveva
+        // decine di migliaia di caselle e i mesi si aggiungevano uno alla volta mentre si scorreva (ogni
+        // aggiunta ridisegnava tutta la tabella e fermava il dito). Ora si disegnano solo i mesi e le persone
+        // che si vedono, più un margine; il resto è spazio vuoto della stessa misura, ridisegnato scorrendo.
+        const items = [], months = []; let lastM = -1;
+        all.forEach(dd => { if(dd.mk !== lastM) { lastM = dd.mk; months.push({ mk: lastM, i0: items.length }); items.push({ mk: lastM, dd }); } items.push({ dd }); });
+        months.forEach((m, j) => { m.i1 = j + 1 < months.length ? months[j + 1].i0 : items.length; });
+        const monthCell = (mk, p) => {
+            const M = p.month[mk]; if(!M || (!M.inS && !M.tot)) return '<td class="hs-mtot" colspan="4"></td>';
+            const df = M.tot - M.tgt, cls = Math.abs(df) < 1 ? '' : (df < 0 ? 'neg' : 'pos');
+            return `<td class="hs-mtot" colspan="4"><b>${hsHM(M.tot)}</b><span>ore del mese</span>${M.tgt ? `<em class="${cls}">${cls ? (df > 0 ? '+' : '') + hsHM(df) : 'in pari'}</em>` : ''}</td>`;
+        };
+        const dayCells = (dd, p, g, prevIso) => {
+            const c = p.byRow[dd.rowIdx]; if(!c) return '<td></td><td></td><td></td><td class="hs-wk"></td>';
+            const meta = ccCodeMeta(c.info), code = c.info.code;
+            const codeCell = code ? `<td class="hs-code"><span style="${swatchStyle(meta.colors)}">${esc(meta.short || code)}</span></td>` : `<td class="hs-code"><span class="hs-dash">${c.inS ? '-' : ''}</span></td>`;
+            const ore = `<td class="hs-ore ${c.work ? '' : 'z'}">${c.inS || c.work ? hsHM(c.work) : ''}</td>`;
+            const ass = c.abs ? `<td class="hs-ass" style="background:var(${(meta.colors && meta.colors.bg) || '--bg-mal'});color:var(${(meta.colors && meta.colors.fg) || '--t-mal'})">${hsHM(c.abs)}</td>` : '<td class="hs-ass"></td>';
+            let wk = '';
+            if(p.weekEnd[dd.rowIdx] !== undefined && p.inYear) wk = `<b>${hsHM(p.weekEnd[dd.rowIdx])}</b>`;
+            else if(g === 1 && p.balAfter[prevIso] !== undefined && p.inYear) { const b = p.balAfter[prevIso]; wk = `<em class="${Math.abs(b) < 1 ? '' : (b < 0 ? 'neg' : 'pos')}" title="Saldo dal 1° gennaio ${SHIFT_YEAR}">${b > 0 ? '+' : ''}${hsHM(b)}</em>`; }
+            return codeCell + ore + ass + `<td class="hs-wk">${wk}</td>`;
+        };
+        const sp = n => n > 0 ? `<td class="hs-sp" colspan="${n * 4}"></td>` : '';
+        const rowHtml = (it, a, b) => {
+            const dd = it.dd, ps = data.slice(a, b);
+            if(it.mk !== undefined) {
                 const mName = MONTH_NAMES_IT[dd.monthIdx] + (dd.y !== SHIFT_YEAR ? ' ' + dd.y : '');
-                parts[lastM] += `<tr class="hs-mrow" id="hs-m-${lastM}" data-d="m${lastM}"><th class="hs-date hs-mlabel">${mName.charAt(0).toUpperCase() + mName.slice(1)}</th>${data.map(p => {
-                    const M = p.month[lastM]; if(!M || (!M.inS && !M.tot)) return '<td class="hs-mtot" colspan="4"></td>';
-                    const df = M.tot - M.tgt, cls = Math.abs(df) < 1 ? '' : (df < 0 ? 'neg' : 'pos');
-                    return `<td class="hs-mtot" colspan="4"><b>${hsHM(M.tot)}</b><span>ore del mese</span>${M.tgt ? `<em class="${cls}">${cls ? (df > 0 ? '+' : '') + hsHM(df) : 'in pari'}</em>` : ''}</td>`;
-                }).join('')}</tr>`;
+                return `<tr class="hs-mrow" data-d="m${it.mk}"><th class="hs-date hs-mlabel">${mName.charAt(0).toUpperCase() + mName.slice(1)}</th>${sp(a)}${ps.map(p => monthCell(it.mk, p)).join('')}${sp(data.length - b)}</tr>`;
             }
-            const iso = ymd(dd.date), g = dd.date.getDay(), red = g === 0 || !!(dd.y === SHIFT_YEAR ? HOLIDAYS : HOL2)[`${dd.monthIdx}-${dd.day}`], sun = g === 0;
-            const prevSun = new Date(dd.date); prevSun.setDate(prevSun.getDate() - 1);
-            const cells = data.map(p => {
-                const c = p.byRow[dd.rowIdx]; if(!c) return '<td></td><td></td><td></td><td class="hs-wk"></td>';
-                const meta = ccCodeMeta(c.info), code = c.info.code;
-                const codeCell = code ? `<td class="hs-code"><span style="${swatchStyle(meta.colors)}">${esc(meta.short || code)}</span></td>` : `<td class="hs-code"><span class="hs-dash">${c.inS ? '-' : ''}</span></td>`;
-                const ore = `<td class="hs-ore ${c.work ? '' : 'z'}">${c.inS || c.work ? hsHM(c.work) : ''}</td>`;
-                const ass = c.abs ? `<td class="hs-ass" style="background:var(${(meta.colors && meta.colors.bg) || '--bg-mal'});color:var(${(meta.colors && meta.colors.fg) || '--t-mal'})">${hsHM(c.abs)}</td>` : '<td class="hs-ass"></td>';
-                let wk = '';
-                if(p.weekEnd[dd.rowIdx] !== undefined && p.inYear) wk = `<b>${hsHM(p.weekEnd[dd.rowIdx])}</b>`;
-                else if(g === 1 && p.balAfter[ymd(prevSun)] !== undefined && p.inYear) { const b = p.balAfter[ymd(prevSun)]; wk = `<em class="${Math.abs(b) < 1 ? '' : (b < 0 ? 'neg' : 'pos')}" title="Saldo dal 1° gennaio ${SHIFT_YEAR}">${b > 0 ? '+' : ''}${hsHM(b)}</em>`; }
-                return codeCell + ore + ass + `<td class="hs-wk">${wk}</td>`;
-            }).join('');
-            parts[lastM] += `<tr class="${sun ? 'hs-sun' : ''} ${iso === today ? 'hs-today' : ''}" data-d="${iso}"><th class="hs-date ${red ? 'red' : ''}"><b>${dd.day}</b><small>${wd[g]}</small></th>${cells}</tr>`;
-        });
-        const months = Object.keys(parts).map(Number).sort((a, b) => a - b), gen = ++hsGen;
-        const tb = m => `<tbody data-m="${m}">${parts[m]}</tbody>`;
-        const startM = months.includes(curM) ? curM : months[0], progressive = !keepTop && months.length > 2;
-        // si parte dal mese corrente più il successivo, così c'è spazio per portare oggi in alto
-        const firstMs = progressive ? months.filter(m => m >= startM).slice(0, 2) : months;
-        el.innerHTML = `<div class="hs-wrap ${one ? 'hs-one' : ''}"><table class="hs-table"><thead>${head1}${head2}</thead>${firstMs.map(tb).join('')}</table></div>`;
-        if(progressive) {
-            const after = months.filter(m => m > firstMs[firstMs.length - 1]), before = months.filter(m => m < startM).reverse();
-            const step = () => {
-                const w = el.querySelector('.hs-wrap'), table = w && w.querySelector('table');
-                if(gen !== hsGen || !table) return;
-                if(after.length) table.insertAdjacentHTML('beforeend', tb(after.shift()));
-                else if(before.length) { const h0 = w.scrollHeight; table.querySelector('tbody').insertAdjacentHTML('beforebegin', tb(before.shift())); w.scrollTop += w.scrollHeight - h0; }
-                else return;
-                setTimeout(step, 20);
-            };
-            setTimeout(step, 60);
-        }
+            const iso = ymd(dd.date), g = dd.date.getDay(), red = g === 0 || !!(dd.y === SHIFT_YEAR ? HOLIDAYS : HOL2)[`${dd.monthIdx}-${dd.day}`];
+            const prev = new Date(dd.date); prev.setDate(prev.getDate() - 1); const prevIso = ymd(prev);
+            return `<tr class="${g === 0 ? 'hs-sun' : ''} ${iso === today ? 'hs-today' : ''}" data-d="${iso}"><th class="hs-date ${red ? 'red' : ''}"><b>${dd.day}</b><small>${wd[g]}</small></th>${sp(a)}${ps.map(p => dayCells(dd, p, g, prevIso)).join('')}${sp(data.length - b)}</tr>`;
+        };
+        // misure fisse (le righe e le colonne hanno sempre la stessa altezza e larghezza)
+        // le larghezze si misurano una volta su una copia nascosta con una sola persona (come si vedeva prima)
+        let DW = 64; const PW = [36, 38, 38, 48];
+        if(!one) try {
+            const pr = document.createElement('div'); pr.className = 'hs-wrap';
+            pr.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden;max-height:none;overflow:visible;width:auto';
+            pr.innerHTML = `<table class="hs-table"><thead>${headHtml(0, 1)}</thead><tbody>${items.map(it => rowHtml(it, 0, 1)).join('')}</tbody></table>`;
+            document.body.appendChild(pr);
+            if(typeof minFsScan === 'function') minFsScan(pr.querySelectorAll('*'), prefs && prefs.bigText ? 14 : 12);
+            const dw = pr.querySelector('thead th.hs-date').offsetWidth, sw = [...pr.querySelectorAll('thead tr:nth-child(2) th.hs-sub')].map(x => x.offsetWidth);
+            pr.remove();
+            if(dw) DW = Math.max(DW, dw + 2); sw.forEach((x, i) => { if(x) PW[i] = Math.max(PW[i], x + (i === 3 ? 8 : 2)); });
+        } catch(e) {}
+        const PWT = PW.reduce((s, x) => s + x, 0);
+        const cols = one ? '' : `<colgroup><col style="width:${DW}px">${data.map(() => PW.map(w => `<col style="width:${w}px">`).join('')).join('')}</colgroup>`;
+        const tableStyle = one ? '' : ` style="table-layout:fixed;width:${DW + PWT * data.length}px"`;
+        el.innerHTML = `<div class="hs-wrap ${one ? 'hs-one' : 'hs-virt'}"><table class="hs-table"${tableStyle}>${cols}<thead>${headHtml(0, one ? 1 : 0)}</thead><tbody></tbody></table></div>`;
+        const w = el.querySelector('.hs-wrap'), tbody = w.querySelector('tbody'), thead = w.querySelector('thead');
+        const V = hsV = { w, items, months, n: data.length, one, H: { d: one ? 30 : 24, m: 30 }, head: 0, m0: -1, m1: -1, a: -1, b: -1, gen: ++hsGen };
+        V.mTop = () => { const t = [0]; months.forEach(m => t.push(t[t.length - 1] + V.H.m + (m.i1 - m.i0 - 1) * V.H.d)); return t; };
+        V.itemTop = i => { const j = months.findIndex(m => i >= m.i0 && i < m.i1); if(j < 0) return 0; const t = V.mTop()[j]; return i === months[j].i0 ? t : t + V.H.m + (i - months[j].i0 - 1) * V.H.d; };
+        // mentre si scorre si disegna il minimo (quello che si vede più un margine); appena ci si ferma
+        // si prepara anche un po' attorno, così il passo dopo è già pronto
+        V.draw = mode => {
+            if(hsV !== V || !w.isConnected) return;
+            const tops = V.mTop(), y0 = w.scrollTop - V.head, y1 = y0 + (w.clientHeight || 600), mg = 300;
+            let m0 = 0, m1 = months.length, a = 0, b = data.length;
+            if(!one) {
+                while(m0 < months.length - 1 && tops[m0 + 1] < y0 - mg) m0++;
+                m1 = m0 + 1; while(m1 < months.length && tops[m1] < y1 + mg) m1++;
+                const x0 = w.scrollLeft, x1 = x0 + Math.max(0, (w.clientWidth || 400) - DW);
+                a = Math.max(0, Math.floor(x0 / PWT)); b = Math.min(data.length, Math.ceil(x1 / PWT));
+                if(mode !== 'force' && m0 >= V.m0 && m1 <= V.m1 && a >= V.a && b <= V.b && (mode !== 'wide' || V.wide)) return;
+                if(mode === 'wide') { m0 = Math.max(0, m0 - 1); m1 = Math.min(months.length, m1 + 1); a = Math.max(0, a - 1); b = Math.min(data.length, b + 1); }
+                else { a = Math.max(0, a - 1); b = Math.min(data.length, b + 1); }
+            } else if(mode !== 'force' && V.m0 === 0) return;
+            if(a !== V.a || b !== V.b) thead.innerHTML = headHtml(a, b);
+            V.m0 = m0; V.m1 = m1; V.a = a; V.b = b; V.wide = mode === 'wide';
+            const gap = h => h > 0 ? `<tr class="hs-gap"><td colspan="${1 + data.length * 4}" style="height:${h}px"></td></tr>` : '';
+            let html = gap(tops[m0]);
+            for(let j = m0; j < m1; j++) for(let i = months[j].i0; i < months[j].i1; i++) html += rowHtml(items[i], a, b);
+            tbody.innerHTML = html + gap(tops[months.length] - tops[m1]);
+        };
+        // posizione di partenza: lo stesso giorno di prima (cambio operatore) oppure oggi in alto
+        const idxOf = key => items.findIndex(it => it.mk !== undefined ? 'm' + it.mk === key : ymd(it.dd.date) === key);
+        V.draw('force');
+        // la finestra può non essere ancora aperta (misure a zero): si sistema appena è visibile
+        const place = tries => {
+            if(hsV !== V || !w.isConnected) return;
+            if(!w.offsetHeight && tries < 20) { setTimeout(() => place(tries + 1), 30); return; }
+            V.head = w.querySelector('thead').offsetHeight || 56;
+            const r1 = tbody.querySelector('tr:not(.hs-mrow):not(.hs-gap)'), r2 = tbody.querySelector('tr.hs-mrow');
+            if(r1 && r1.offsetHeight) V.H.d = r1.offsetHeight; if(r2 && r2.offsetHeight) V.H.m = r2.offsetHeight;
+            let top = 0;
+            if(keepTop) { const i = idxOf(keepTop.d); if(i >= 0) top = Math.max(0, V.itemTop(i) + V.head - keepTop.off); }
+            else { const i = idxOf(today); if(i >= 0) top = Math.max(0, V.itemTop(i) + V.head - 120); else { const j = months.findIndex(m => m.mk === curM); if(j > 0) top = V.itemTop(months[j].i0); } }
+            V.draw('force'); w.scrollTop = top; V.draw('force'); V.draw('wide');
+        };
+        place(0);
+        let raf = 0;
+        let idle = 0;
+        w.addEventListener('scroll', () => {
+            if(!raf) raf = requestAnimationFrame(() => { raf = 0; V.draw(); });
+            clearTimeout(idle); idle = setTimeout(() => V.draw('wide'), 250);
+        }, { passive: true });
         const note = document.querySelector('#hc-list-view .hg-note');
         if(note) note.innerHTML = 'Come il foglio Excel, con tutto l’anno da scorrere in verticale: per ognuno il turno, le ore lavorate e le ore di assenza giustificata (col colore dell’assenza). All’inizio di ogni mese le ore del mese e la differenza dal contratto; la domenica il totale della settimana, il lunedì dopo il saldo dall’inizio dell’anno (verde sopra, rosso sotto). Dopo dicembre il foglio prosegue con i mesi dell’anno dopo già in calendario e il saldo continua. Scegli un operatore dall’elenco per vedere solo lui; tocca un nome per il dettaglio.';
-        const w = el.querySelector('.hs-wrap'); if(!w) return;
-        if(keepTop) { const r = w.querySelector(`tbody tr[data-d="${keepTop.d}"]`); if(r) w.scrollTop = Math.max(0, r.offsetTop - keepTop.off); return; }
-        const t = el.querySelector('.hs-today'); if(t) setTimeout(() => { w.scrollTop = Math.max(0, t.offsetTop - 120); }, 30);
     }
 
     // ═══ ORIGINE DEI TURNI: DA EXCEL O SOLO DALL'APP ═════════════════════
