@@ -20665,8 +20665,9 @@ body.dark-mode #xl-view { background: #fff; }
         // ── CONGEDO ORDINARIO — con eventuale RIPOSO ──────────────────────────
         if(subVal === "f") {
             let uVal = val.toUpperCase();
+            // 07/12/2026 (Mat): anche il C.O. messo a mano sul giorno di riposo del ciclo mostra "+ RIPOSO", come le residue
             let riposoHtml = (uVal === "R" || uVal === "RIPOSO")
-                ? `<div class="riposo-sub">+ RIPOSO</div>` : "";
+                ? `<div class="riposo-sub">+ RIPOSO</div>` : fmtResRiposo(info);
             // C.O. dell'anno messo a gennaio-marzo dell'anno dopo: metà giallo e metà arancio
             // (se viene dalle ferie desiderate dell'anno dopo, conta sull'anno dopo: giallo, "C.O. 2027")
             const nextCO = +info.coY > SHIFT_YEAR ? +info.coY : 0;
