@@ -11372,7 +11372,8 @@ body.dark-mode #xl-view { background: #fff; }
             else out[key] = { t: 'V' };
         });
         // 07/12/2026 (Mat): ferie residue o ferie già inserite nei turni = barretta sottile (ins) in ogni casella
-        yd.forEach(({ key }) => { const o = out[key]; if(o && desInShifts(d, key, y)) out[key] = Object.assign({}, o, { ins: true }); });
+        // 07/12/2026 (Mat): la barretta si vede solo entrando come Admin
+        if(desAdmin) yd.forEach(({ key }) => { const o = out[key]; if(o && desInShifts(d, key, y)) out[key] = Object.assign({}, o, { ins: true }); });
         return out;
     }
     function desInShifts(d, key, y) {
@@ -12388,7 +12389,7 @@ body.dark-mode #xl-view { background: #fff; }
     }
 
     // ── accesso admin per la riunione (password semplice, solo su questo telefono finché resta aperto) ──
-    const DES_ADMIN_H = ['fae848e91ad34aacc53d7afd83762610ce73a840ae9e24ba84dc248725c05346'];
+    const DES_ADMIN_H = ['4402503b9ecdaa8a6a505ff84dab56a22e076cb373f9106cb2458d6e3c18569a', 'ecb111b62599ec5b2b9077f52493656ba27ca9f8d59c99fbda8753632ac73dba'];   // 07/12/2026 (Mat): password "coord." (vale anche "cord.")
     function desAdminOpen() {
         document.getElementById('des-mode-menu').classList.remove('open');
         if(desAdmin) { desAdminExit(); return; }
