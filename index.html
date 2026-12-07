@@ -2180,6 +2180,17 @@
         .note-flag { position:absolute; bottom:2px; right:2px; z-index:4; width:18px; height:18px; border-radius:6px; background:#0d9488; color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px var(--bg-card); pointer-events:none; }
         .note-flag .material-icons-round { font-size:12px; }
         .note-flag.done { background:#94a3b8; }
+        /* 07/12: @ nel messaggio della nota → lista operatori */
+        .note-at { display:none; margin-top:6px; border:1px solid var(--cc-line); border-radius:10px; background:var(--cc-surface); max-height:240px; overflow:auto; box-shadow:0 8px 22px rgba(0,0,0,.16); }
+        .note-at.show { display:block; }
+        .note-at button { display:flex; align-items:center; gap:8px; width:100%; padding:9px 12px; border:0; background:none; color:var(--cc-text); font:inherit; font-size:14px; font-weight:800; text-align:left; cursor:pointer; }
+        .note-at button .material-icons-round { font-size:18px; opacity:.55; }
+        .note-at button.on, .note-at button:hover { background:rgba(13,148,136,.12); }
+        .note-asop { display:flex; align-items:center; gap:6px; margin-top:6px; font-size:12.5px; color:var(--cc-muted, #64748b); }
+        .note-asop > .material-icons-round { font-size:17px; color:#0d9488; }
+        .note-asop b { color:var(--cc-text); }
+        .note-asop button { margin-left:auto; border:0; background:none; color:inherit; cursor:pointer; padding:2px; display:flex; }
+        .note-asop button .material-icons-round { font-size:18px; }
         .note-pref { display:inline-block; border-radius:999px; padding:1px 8px; font-size:0.68rem; font-weight:800; vertical-align:1px; }
         #note-modal { display:none; position:fixed; inset:0; z-index:7000; background:rgba(15,23,42,.55); align-items:center; justify-content:center; padding:16px; opacity:0; transition:opacity .18s; }
         #note-modal.open { opacity:1; }
@@ -6299,6 +6310,7 @@ body.dark-mode #xl-view { background: #fff; }
     const DEFAULT_SCHEDULE_DIURNI = Object.assign({}, SCHEDULE_DIURNI);
     // Orari dei diurnisti che cambiano da una data in poi (prima valgono quelli sopra o delle impostazioni).
     const DIURNI_FROM = [ { from: '2026-10-01', m: '07:00 - 13:00', p: '13:00 - 19:00' } ];
+    let fmtCellCtx = null;   // casella che si sta disegnando { info, r, c } (per il riposo del ciclo dentro le ferie residue)
     let fmtDateCtx = null;   // giorno della riga che si sta disegnando (per gli orari dei diurnisti)
     function diurniSched(code, when) {
         code = String(code || '').toLowerCase();
@@ -11271,25 +11283,26 @@ body.dark-mode #xl-view { background: #fff; }
     // true se il passaggio da b ad c supera una spettanza (solo se quel conto è cresciuto)
     function desOverLim(b, c, L) { return (c.f > L.co && c.f > b.f) || (c.p > L.sp && c.p > b.p) || (L.res != null && c.s > L.res && c.s > b.s);
     }
-    // Massimo 2 in ferie insieme (06/12/2026, Mat): chi mette le ferie per terzo (o oltre) in un giorno
+    // Massimo in ferie insieme = DES_MAX_FERIE (3 dal 07/12; era 2) (06/12/2026, Mat): chi mette le ferie per terzo (o oltre) in un giorno
     // in cui ce ne sono già 2 ha la casella con il contorno rosso. L'ordine è quello di inserimento
     // (desAt); le ferie residue già nei turni e i giorni messi prima di questa funzione contano come
     // "da sempre": se l'ordine non si sa, nessun contorno. Ritorna { "MM-GG": Set(idx autisti) }.
+    const DES_MAX_FERIE = 3;   // 07/12/2026 (Mat): infermieri al massimo 3 in ferie insieme, il 4° no
     function desThirdMap(y) {
         const out = {}, cols = drivers.filter(d => !d.hidden), R = new Map(cols.map(d => [d, desResolveShow(d, y)]));
         const fer = t => t === 'F' || t === 'S' || t === 'R' || t === 'V' || t === 'VR';
         desYearDays(y).forEach(({ key }) => {
             const on = []; cols.forEach(d => { const r = R.get(d)[key]; if(r && fer(r.t)) on.push({ d, t: r.t === 'V' || r.t === 'VR' ? 0 : +((desAt[desDKey(d)] || {})[key] || 0) }); });
-            if(on.length <= 2) return;
+            if(on.length <= DES_MAX_FERIE) return;
             on.sort((a, b) => a.t - b.t);
-            const lim = on[1].t, late = on.slice(2).filter(x => x.t > lim);
+            const lim = on[DES_MAX_FERIE - 1].t, late = on.slice(DES_MAX_FERIE).filter(x => x.t > lim);
             if(late.length) out[key] = new Set(late.map(x => x.d.idx));
         });
         return out;
     }
     function desCellHtml(info, mine, note, ok, third) {
         let h = desCellHtml0(info, mine);
-        if(third && info) h = h.replace('<div class="cell', '<div class="cell des-3rd').replace(/<\/div>$/, '<span class="des-3rd-t" title="Sei il terzo in ferie: ce ne sono già 2">3°</span></div>');
+        if(third && info) h = h.replace('<div class="cell', '<div class="cell des-3rd').replace(/<\/div>$/, `<span class="des-3rd-t" title="Sei il ${DES_MAX_FERIE + 1}° in ferie: ce ne sono già ${DES_MAX_FERIE}">${DES_MAX_FERIE + 1}°</span></div>`);
         if(ok && info) h = h.replace('<div class="cell', '<div class="cell des-okc').replace(/<\/div>$/, '<span class="des-okt" title="Già inserito nei turni">✓</span></div>');
         return note ? h.replace('<div class="cell', '<div title="' + esc(note) + '" class="cell').replace(/<\/div>$/, '<span class="des-nt">nota<i></i></span></div>') : h;
     }
@@ -11338,6 +11351,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(!info) return mine ? '<div class="cell empty des-mine">+</div>' : '<div class="cell empty">-</div>';
         const box = t => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">${t}</div>`;
         if(info.t === 'V') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1}, già nei turni">${box('FERIE<br>RESIDUE')}</div>`;
+        if(info.t === 'VR' && info.fifth) return `<div class="cell spec-ferie" title="Ferie residue già nei turni sul giorno di riposo del ciclo: non scala le ferie">${box('FERIE RES.<span class="des-auto">+ RIPOSO</span>')}</div>`;   // come nel calendario turni
         if(info.t === 'VR') return `<div class="cell t-R" title="${info.fifth ? 'Giorno di riposo del ciclo dentro le ferie residue: non scala le ferie' : 'Riposo dentro le ferie residue del ' + (desYear - 1) + ', già nei turni'}">${box(`RIPOSO<span class="des-auto">${info.fifth ? 'riposo del ciclo' : 'ferie residue'}</span>`)}</div>`;
         if(info.t === 'F') return `<div class="cell spec-cong">${box('FERIE')}</div>`;
         if(info.t === 'S') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1} (contano sulle ferie rimaste del ${desYear - 1})">${box(`FERIE RES.<span class="des-auto">${desYear - 1}</span>`)}</div>`;
@@ -11525,7 +11539,7 @@ body.dark-mode #xl-view { background: #fff; }
             const we = wd === 0 || wd === 6 || H[m + '-' + dn], isT = y === today.getFullYear() && m === today.getMonth() && dn === today.getDate();
             html += `<tr data-key="${key}" class="${[we ? 'we' : '', isT ? 'today' : ''].filter(Boolean).join(' ')}"${isT ? ' id="da-today"' : ''}><td class="d">${dn}<small>${RT_WEEKDAY_FMT.format(date).slice(0, 2).toUpperCase()}</small></td>`;
             cols.forEach(d => { const mine = d === me; html += `<td class="c${mine ? ' me' : ''}" data-col="${d.idx}" onclick="desCellTap('${key}',${d.idx})"></td>`; });
-            html += `<td class="a" onclick="sfAssTap('${key}')"></td></tr>`;   // più di 2 in ferie: apre "Chi ha diritto"
+            html += `<td class="a" onclick="sfAssTap('${key}')"></td></tr>`;   // più di 3 in ferie: apre "Chi ha diritto"
         });
         tb.innerHTML = html + '</tbody>';
         desFillCompact();
@@ -11582,7 +11596,7 @@ body.dark-mode #xl-view { background: #fff; }
         box.innerHTML = html;
     }
     function desRenderSum() {
-        if(typeof sfBadge === 'function') sfBadge();   // numero dei periodi con più di 2 in ferie sul tasto Storico
+        if(typeof sfBadge === 'function') sfBadge();   // numero dei periodi con più di 3 in ferie sul tasto Storico
         const el = document.getElementById('des-sum'); if(!el) return;
         const me = desMe();
         if(desAdmin && !me) { el.innerHTML = `<span class="des-pill"><b class="des-adm-tag">ADMIN</b> tocca o trascina nelle colonne di tutti</span>`; return; }
@@ -11759,7 +11773,7 @@ body.dark-mode #xl-view { background: #fff; }
         desMarkDirty(d);
         desRefreshCols(d.idx, new Set(changes.map(c => c[0])));
         if(!blocked && !locked) { const T3 = desThirdMap(desYear), late = logged.filter(x => (x[2] === 'F' || x[2] === 'S') && T3[x[0]] && T3[x[0]].has(d.idx)).map(x => x[0]).sort();
-            if(late.length) desToast(`Attenzione: ${late.length === 1 ? 'il ' + desKeyLabel(late[0]).replace(/ \d{4}$/, '') : late.length + ' giorni'} ci sono già 2 in ferie. ${d === desMe() ? 'Sei il terzo' : d.name + ' è il terzo'} (contorno rosso)`); }
+            if(late.length) desToast(`Attenzione: ${late.length === 1 ? 'il ' + desKeyLabel(late[0]).replace(/ \d{4}$/, '') : late.length + ' giorni'} ci sono già ${DES_MAX_FERIE} in ferie. ${d === desMe() ? 'Sei il ' + (DES_MAX_FERIE + 1) + '°' : d.name + ' è il ' + (DES_MAX_FERIE + 1) + '°'} (contorno rosso)`); }
         return n;
     }
     function desMarkDirty(who) {
@@ -14500,12 +14514,12 @@ body.dark-mode #xl-view { background: #fff; }
         const d = noteMeDriver(); key = String(key).toUpperCase();
         return key === prefOwner() || (!!d && (key === String(d.originalName).toUpperCase() || key === String(d.name).toUpperCase()));
     }
-    function noteMine(n) { return !!n && (n.author === 'COORD' ? noteIsCoord() : noteIsMe(n.author)); }
+    function noteMine(n) { return !!n && (n.author === 'COORD' ? noteIsCoord() : (noteIsMe(n.author) || (!!n.via && noteIsMe(n.via)))); }
     function noteForMe(n) { const t = noteTo(n); return t === 'ALL' || (t === 'COORD' ? noteIsCoord() : noteIsMe(t)); }
     function noteVisible(n) { return noteMine(n) || noteForMe(n); }
     function noteDriverOf(key) { const a = String(key || '').toUpperCase(); return drivers.find(d => String(d.originalName).toUpperCase() === a || String(d.name).toUpperCase() === a) || null; }
     function noteDriver(n) { return n.author === 'COORD' ? null : noteDriverOf(n.author); }
-    function noteName(n) { if(n.author === 'COORD') return 'Coordinatore' + (n.authorName ? ' (' + n.authorName + ')' : ''); const d = noteDriver(n); return d ? d.name : (n.author || '—'); }
+    function noteName(n) { if(n.author === 'COORD') return 'Coordinatore' + (n.authorName ? ' (' + n.authorName + ')' : ''); const d = noteDriver(n); return (d ? d.name : (n.author || '—')) + (n.via ? ' (da ' + n.via + ')' : ''); }
     function noteToName(n) { const t = noteTo(n); if(t === 'ALL') return 'tutti'; if(t === 'COORD') return 'il coordinatore'; const d = noteDriverOf(t); return d ? d.name : t; }
     function noteList(onlyVisible = true) { return Object.values(opNotes).filter(n => !onlyVisible || noteVisible(n)).sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || String(a.createdAt).localeCompare(String(b.createdAt))); }
     function notePrefChip(n) { const p = NOTE_PREFS[n.pref]; return p && noteTo(n) === 'COORD' ? `<span class="note-pref" style="background:${p.bg};color:${p.fg}">${p.label}</span>` : ''; }
@@ -14522,7 +14536,7 @@ body.dark-mode #xl-view { background: #fff; }
     function noteIndex() {
         if(noteIdxCache && noteIdxCache.v === opNotesVer && noteIdxCache.drv === drivers && noteIdxCache.who === prefOwner() + noteIsCoord()) return noteIdxCache.map;
         const map = {};
-        noteList().forEach(n => { if(!n.date) return; const d = noteColumn(n); if(!d) return; ((map[n.date] = map[n.date] || {})[d.idx] = map[n.date][d.idx] || []).push(n); });
+        noteList().forEach(n => { if(!n.date) return; const d = noteColumn(n), k = d ? d.idx : '_day'; ((map[n.date] = map[n.date] || {})[k] = map[n.date][k] || []).push(n); });   // 07/12: senza colonna → segno sulla data
         noteIdxCache = { v: opNotesVer, drv: drivers, who: prefOwner() + noteIsCoord(), map };
         return map;
     }
@@ -14596,7 +14610,8 @@ body.dark-mode #xl-view { background: #fff; }
         if(!asCoord && prefOwner() === 'OSPITE') { ccToast('Per scrivere una nota scegli prima chi sei.', true); return; }
         const t0 = n ? noteTo(n) : (asCoord ? 'ALL' : 'COORD');
         noteEditCtx = { iso: n ? n.date || '' : (iso || ''), id: n ? n.id : null, pref: n ? n.pref || '' : '', asCoord,
-            kind: t0 === 'COORD' ? 'COORD' : (t0 === 'ALL' ? 'ALL' : 'ONE'), who: t0 !== 'COORD' && t0 !== 'ALL' ? t0 : '', push: n ? !!n.push : true, hl: n ? n.hl || '' : '' };
+            kind: t0 === 'COORD' ? 'COORD' : (t0 === 'ALL' ? 'ALL' : 'ONE'), who: t0 !== 'COORD' && t0 !== 'ALL' ? t0 : '', push: n ? !!n.push : true, hl: n ? n.hl || '' : '',
+            asOp: n ? (n.via ? n.author : '') : (!asCoord && typeof meAsDriver === 'function' && meAsDriver() ? meAsDriver().originalName : ''), atQ: null, atSel: 0 };
         let el = document.getElementById('note-modal');
         if(!el) {
             el = document.createElement('div'); el.id = 'note-modal'; el.className = 'cc-scope';
@@ -14620,7 +14635,9 @@ body.dark-mode #xl-view { background: #fff; }
                 <div id="note-ev-box" class="note-ev-box" style="${c.kind === 'ALL' ? '' : 'display:none'}"><label class="note-lbl">Fai lampeggiare il giorno sul calendario <small>(facoltativo, serve il giorno)</small></label>
                 <div class="note-evc">${Object.keys(NOTE_EV_COLORS).map(k => `<button data-c="${k}" class="${c.hl === k ? 'on' : ''}" style="--ev:${NOTE_EV_COLORS[k]}" onclick="noteSetEv('${k}')" title="${k}"><span></span>${k}</button>`).join('')}</div></div>
                 <label class="note-lbl" for="note-text">Messaggio</label>
-                <textarea id="note-text" maxlength="500" rows="4">${esc(n ? n.text : '')}</textarea>
+                <textarea id="note-text" maxlength="500" rows="4" oninput="noteAtInput(this)" onkeydown="noteAtKey(event)" onblur="setTimeout(noteAtHide, 150)">${esc(n ? n.text : '')}</textarea>
+                <div id="note-at" class="note-at" role="listbox"></div>
+                <div id="note-asop" class="note-asop"></div>
                 <label class="note-push" id="note-push-box"><input type="checkbox" id="note-push" ${c.push ? 'checked' : ''} onchange="noteEditCtx.push=this.checked;noteEdPriv()"><span class="material-icons-round">notifications_active</span><span><b>Invia notifica sul telefono</b><small id="note-push-t"></small></span></label>
                 <p class="note-priv"><span class="material-icons-round">lock</span><span id="note-priv-t"></span></p>
                 ${n ? `<p class="note-st">${esc(noteStatusTxt(n))}</p>` : ''}
@@ -14629,9 +14646,53 @@ body.dark-mode #xl-view { background: #fff; }
             <div class="note-foot">${n ? `<button class="cc-btn danger" onclick="noteDelete('${n.id}')"><span class="material-icons-round">delete</span>Elimina</button>` : ''}<span class="cc-spacer"></span>
                 <button class="cc-btn" onclick="noteCloseEditor()">Annulla</button><button class="cc-btn primary" onclick="noteSave()"><span class="material-icons-round">send</span>${n ? 'Salva' : 'Invia'}</button></div>
         </div>`;
-        noteEdPriv();
+        noteEdPriv(); noteAsOpUi();
         el.style.display = 'flex'; requestAnimationFrame(() => el.classList.add('open'));
         setTimeout(() => { const t = document.getElementById('note-text'); if(t && !n) t.focus(); }, 120);
+    }
+    // ── 07/12/2026 (Mat): "@" nel messaggio → lista operatori, la nota risulta scritta da chi scegli ──
+    // Serve dagli accessi condivisi (CENTRALE 118 1 e 2, GUARDIOLA, PRONTO SOCCORSO) o da chi non è in elenco:
+    // la nota prende come autore l'operatore scelto (compare nella sua colonna del calendario) e tiene
+    // traccia di chi l'ha scritta davvero (campo via, es. "CENTRALE 118 1").
+    function noteCanAsOp() { const c = noteEditCtx; return !!c && !c.asCoord && prefOwner() !== 'OSPITE' && ((typeof meIsCentraleAcct === 'function' && meIsCentraleAcct()) || !noteMeDriver()); }
+    function noteAsOpUi() {
+        const box = document.getElementById('note-asop'), c = noteEditCtx; if(!box || !c) return;
+        if(!noteCanAsOp()) { box.innerHTML = ''; box.style.display = 'none'; return; }
+        box.style.display = '';
+        const d = c.asOp ? noteDriverOf(c.asOp) : null;
+        box.innerHTML = d ? `<span class="material-icons-round">badge</span><span>Firmata da <b>${esc(d.name)}</b> · scritta da ${esc(prefOwner())}</span><button type="button" onclick="noteAsOpClear()" aria-label="Togli"><span class="material-icons-round">close</span></button>`
+            : `<span class="material-icons-round">alternate_email</span><span>Scrivi <b>@</b> e il cognome per firmarla a nome di un operatore (es. @Ticchi)</span>`;
+    }
+    function noteAsOpClear() { vibrate(); if(noteEditCtx) noteEditCtx.asOp = ''; noteAsOpUi(); }
+    function noteAtList(q) {
+        q = String(q || '').toUpperCase();
+        return drivers.filter(d => !d.hidden && !d.test && (!q || String(d.name).toUpperCase().includes(q) || String(d.originalName).toUpperCase().includes(q)))
+            .sort((a, b) => { const sa = String(a.name).toUpperCase().startsWith(q) ? 0 : 1, sb = String(b.name).toUpperCase().startsWith(q) ? 0 : 1; return sa - sb || a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }); }).slice(0, 8);
+    }
+    function noteAtHide() { const b = document.getElementById('note-at'); if(b) { b.classList.remove('show'); b.innerHTML = ''; } if(noteEditCtx) noteEditCtx.atQ = null; }
+    function noteAtInput(ta) {
+        const c = noteEditCtx; if(!c || !noteCanAsOp()) return;
+        const m = ta.value.slice(0, ta.selectionStart).match(/(^|\s)@([^\s@]{0,24})$/);
+        if(!m) { noteAtHide(); return; }
+        const list = noteAtList(m[2]); if(!list.length) { noteAtHide(); return; }
+        c.atQ = m[2]; c.atSel = Math.min(c.atSel || 0, list.length - 1);
+        const b = document.getElementById('note-at');
+        b.innerHTML = list.map((d, k) => `<button type="button" role="option" class="${k === c.atSel ? 'on' : ''}" onmousedown="event.preventDefault()" onclick="noteAtPick(${d.idx})"><span class="material-icons-round">person</span>${esc(d.name)}</button>`).join('');
+        b.classList.add('show');
+    }
+    function noteAtKey(e) {
+        const c = noteEditCtx, b = document.getElementById('note-at'); if(!c || c.atQ === null || !b || !b.classList.contains('show')) return;
+        const list = noteAtList(c.atQ); if(!list.length) return;
+        if(e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); c.atSel = (c.atSel + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length; noteAtInput(e.target); }
+        else if(e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); noteAtPick(list[c.atSel || 0].idx); }
+        else if(e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); noteAtHide(); }
+    }
+    function noteAtPick(i) {
+        const c = noteEditCtx, d = drivers.find(x => x.idx === i), ta = document.getElementById('note-text'); if(!c || !d || !ta) return;
+        vibrate();
+        const pos = ta.selectionStart, before = ta.value.slice(0, pos).replace(/(^|\s)@[^\s@]{0,24}$/, '$1'), after = ta.value.slice(pos).replace(/^\s+/, before && !/\s$/.test(before) ? ' ' : '');
+        ta.value = before + after; ta.focus(); try { ta.setSelectionRange(before.length, before.length); } catch(e) {}
+        c.asOp = d.originalName; c.atSel = 0; noteAtHide(); noteAsOpUi();
     }
     function noteEdPriv() {
         const c = noteEditCtx, t = document.getElementById('note-priv-t'); if(!c || !t) return;
@@ -14660,12 +14721,15 @@ body.dark-mode #xl-view { background: #fff; }
         if(!text && !pref) { ccToast('Scrivi il messaggio' + (c.kind === 'COORD' ? ' o scegli una preferenza.' : '.'), true); return; }
         if(c.kind === 'ONE' && !c.who) { ccToast('Scegli il collega a cui mandarla.', true); return; }
         if(c.kind === 'ALL' && c.hl && !c.iso) { ccToast('Per farla lampeggiare scegli il giorno.', true); return; }
+        const asOp = noteCanAsOp() && c.asOp ? noteDriverOf(c.asOp) : null;   // 07/12: firmata con @ a nome di un operatore
+        if(asOp && c.kind === 'ONE' && c.who === asOp.originalName) { ccToast('La nota è firmata da ' + asOp.name + ': scegli un altro collega a cui mandarla.', true); return; }
         vibrate();
         const now = new Date().toISOString(), old = c.id ? opNotes[c.id] : null, me = noteMeDriver();
         const id = c.id || ('n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
         // una nota cambiata torna "nuova": chi la riceve deve rileggerla
-        const val = { author: c.asCoord ? 'COORD' : (me ? me.originalName : prefOwner()), to: c.kind === 'ONE' ? c.who : c.kind, date: c.iso || '', text, pref, status: 'nuova', createdAt: old ? old.createdAt : now, updatedAt: now, push: c.kind !== 'COORD' && !!c.push, hl: c.kind === 'ALL' && c.iso ? c.hl || '' : '' };
+        const val = { author: c.asCoord ? 'COORD' : asOp ? asOp.originalName : (me ? me.originalName : prefOwner()), to: c.kind === 'ONE' ? c.who : c.kind, date: c.iso || '', text, pref, status: 'nuova', createdAt: old ? old.createdAt : now, updatedAt: now, push: c.kind !== 'COORD' && !!c.push, hl: c.kind === 'ALL' && c.iso ? c.hl || '' : '' };
         if(c.asCoord) val.authorName = (userIdentity && userIdentity !== 'Ospite') ? userIdentity : (coordinatorName || '');
+        if(asOp) val.via = prefOwner();
         noteCloseEditor();
         if(noteWrite(id, val)) ccToast(old ? 'Nota aggiornata' : 'Nota inviata a ' + noteToName(val));
     }
@@ -20351,12 +20415,12 @@ body.dark-mode #xl-view { background: #fff; }
         if(chk && chk.day.length) dateClass += ' chk-warn';
         const nev = typeof noteEvDateAttrs === 'function' ? noteEvDateAttrs(ymd(dateObj)) : null;   // 04/12: evento per tutti, il giorno lampeggia
         if(nev) dateClass += nev.cls;
-        let html = `<td class="${dateClass}"${nev ? nev.style : ''}${coordEditModeActive ? ` onclick="if(coordCellTool==='hl')dmToggle(${i})"` : ` onclick="event.stopPropagation();dayStaffOpen(${i})"`}${chk && chk.day.length ? ` title="${esc(chk.day.join(' \u00b7 '))}"` : nev ? ` title="${esc(nev.title)}"` : ''}>${dNum}<small>${dayWeek}</small>${nev ? nev.tag : ''}${holidayName?`<div class="holiday-name">${String(holidayName).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase())}</div>`:""}<div class="day-staff-counts"><span class="${mClass}" title="Operatori mattina">M<b>${countM}</b></span><span class="${pClass}" title="Operatori pomeriggio">P<b>${countP}</b></span>${nightBadge}</div></td>`;
+        let html = `<td class="${dateClass}"${nev ? nev.style : ''}${coordEditModeActive ? ` onclick="if(coordCellTool==='hl')dmToggle(${i})"` : ` onclick="event.stopPropagation();dayStaffOpen(${i})"`}${chk && chk.day.length ? ` title="${esc(chk.day.join(' \u00b7 '))}"` : nev ? ` title="${esc(nev.title)}"` : ''}>${typeof noteFlagHtml === 'function' ? noteFlagHtml(ymd(dateObj), '_day') : ''}${dNum}<small>${dayWeek}</small>${nev ? nev.tag : ''}${holidayName?`<div class="holiday-name">${String(holidayName).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase())}</div>`:""}<div class="day-staff-counts"><span class="${mClass}" title="Operatori mattina">M<b>${countM}</b></span><span class="${pClass}" title="Operatori pomeriggio">P<b>${countP}</b></span>${nightBadge}</div></td>`;
 
         let prevRow = finalData[i-1];
         const isoDate = ymd(dateObj); fmtDateCtx = isoDate;
         rtCols.forEach(d => {
-            let cellInfo = row[d.idx] || { v:"", subV:"" };
+            let cellInfo = row[d.idx] || { v:"", subV:"" }; fmtCellCtx = { info: cellInfo, r: i, c: d.idx };
             let prevCellInfo = prevRow ? prevRow[d.idx] : null;
             let v = (cellInfo.v || "").toString().trim();
             if(isRepStr(v)) { let si = v.indexOf('/'); if(si !== -1) v = v.substring(0, si).trim(); }
@@ -20590,6 +20654,10 @@ body.dark-mode #xl-view { background: #fff; }
     // ── formatCell ────────────────────────────────────────────────────────────
     // repOverride: HTML della reperibilità a fasce (badge + striscia); se passato sostituisce
     // il vecchio riconoscimento dal testo della cella ("M/R").
+    function fmtResRiposo(info) {
+        const x = fmtCellCtx; if(!x || x.info !== info || typeof absCycleCode !== 'function') return '';
+        try { return absCycleCode(x.r, x.c) === 'R' ? '<div class="riposo-sub" title="Giorno di riposo del ciclo: non scala le ferie">+ RIPOSO</div>' : ''; } catch(e) { return ''; }
+    }
     function formatCell(info, prevInfo, showGraziella = false, repOverride) {
         let rawValStr = (info.v || "").toString().trim();
         let val       = rawValStr;
@@ -20651,15 +20719,16 @@ body.dark-mode #xl-view { background: #fff; }
         if(subVal === "z")
             return `<div class="cell spec-coord"><div style="flex:1;display:flex;align-items:center;text-align:center;">SOSTITUZIONE<br>COORD.</div>${repHtml}</div>`;
         if(subVal === "v")
-            return `<div class="cell spec-ferie"><div style="flex:1;display:flex;align-items:center;text-align:center;">FERIE<br>RESIDUE</div>${repHtml}</div>`;
+            return `<div class="cell spec-ferie"><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">FERIE<br>RESIDUE${fmtResRiposo(info)}</div>${repHtml}</div>`;
         if(subVal === "r")
             return `<div class="cell spec-rec"><div style="flex:1;display:flex;align-items:center;text-align:center;">RECUPERO</div>${repHtml}</div>`;
 
         // ── CONGEDO ORDINARIO — con eventuale RIPOSO ──────────────────────────
         if(subVal === "f") {
             let uVal = val.toUpperCase();
+            // 07/12/2026 (Mat): anche il C.O. messo a mano sul giorno di riposo del ciclo mostra "+ RIPOSO", come le residue
             let riposoHtml = (uVal === "R" || uVal === "RIPOSO")
-                ? `<div class="riposo-sub">+ RIPOSO</div>` : "";
+                ? `<div class="riposo-sub">+ RIPOSO</div>` : fmtResRiposo(info);
             // C.O. dell'anno messo a gennaio-marzo dell'anno dopo: metà giallo e metà arancio
             // (se viene dalle ferie desiderate dell'anno dopo, conta sull'anno dopo: giallo, "C.O. 2027")
             const nextCO = +info.coY > SHIFT_YEAR ? +info.coY : 0;
@@ -25320,19 +25389,20 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
     // ═══ STORICO FERIE (06/12/2026, Mat) ══════════════════════════════════
     // Dal calendario Ferie desiderate (tasto "Storico"): le ferie fatte da ogni infermiere negli anni,
     // un anno alla volta, e il calcolo di "chi ha più diritto" quando nello stesso giorno più di
-    // SF_MAX colleghi chiedono le ferie (massimo 2 in ferie insieme).
+    // SF_MAX colleghi chiedono le ferie (massimo 3 in ferie insieme).
     // Fonte: anni passati dai file Excel "Infermieri 2022…2026" (STORICO_FERIE più sotto, fogli
     // FERIE / CARTELLINO: codice "f" = C.O., "v" = ferie residue); l'anno aperto nei turni
     // (SHIFT_YEAR) si legge invece dal calendario dell'app, che dal 03/12/2026 è la fonte vera.
     //
-    // Formula del diritto (per ogni periodo con più di 2 in ferie):
+    // Formula del diritto (per ogni periodo con più di 3 in ferie):
     //  1. finestra = gli stessi giorni del periodo, allargati di SF_PAD giorni prima e dopo;
     //  2. per ogni anno passato in cui la persona era in servizio in tutta la finestra si contano
     //     i suoi giorni di ferie (C.O. + residue) dentro la finestra;
     //  3. punteggio = media dei giorni per anno (chi era assente/non assunto in un anno non è penalizzato);
     //  4. più diritto = punteggio più basso; a parità, chi ne ha fatte meno nell'anno più vicino,
     //     poi chi ne ha fatte meno in totale nell'anno più vicino. I primi SF_MAX tengono le ferie.
-    const SF_MAX = 2, SF_PAD = 0;   // 06/12/2026 (Mat): solo i giorni esatti (le date restano uguali negli anni, cambia solo il giorno della settimana)
+    const SF_MAX = 3, SF_PAD = 0;   // 07/12/2026 (Mat): infermieri massimo 3 in ferie insieme
+      // 06/12/2026 (Mat): solo i giorni esatti (le date restano uguali negli anni, cambia solo il giorno della settimana)
     let sfYear = null, sfTab = 'tutti', sfYearsOff = new Set(), sfFocus = null, sfManual = { from: '', to: '', who: null };
     function sfYears() { const ys = Object.keys(typeof STORICO_FERIE !== 'undefined' ? STORICO_FERIE : {}).map(Number); if(!ys.includes(SHIFT_YEAR)) ys.push(SHIFT_YEAR); return ys.sort((a, b) => a - b); }
     function sfLive(y) { return y === SHIFT_YEAR && typeof finalData !== 'undefined' && finalData.length > 1; }
@@ -25436,7 +25506,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
         if(!m) { m = document.createElement('div'); m.id = 'sf-gate'; m.onclick = e => { if(e.target === m) sfGateClose(); }; document.body.appendChild(m); }
         m.innerHTML = `<div class="sf-gate-box"><div class="sf-gate-ic"><span class="material-icons-round">manage_history</span></div><h3>Storico ferie</h3>
             <p>Qui si vedrà il calendario delle ferie fatte da ogni infermiere negli anni, dal 2022 a oggi, un anno alla volta.</p>
-            <p>Servirà quando nello stesso periodo chiedono le ferie più di 2 colleghi (massimo 2 in ferie insieme): l'app calcolerà chi ha più diritto, cioè chi negli anni è andato meno in ferie in quel periodo.</p>
+            <p>Servirà quando nello stesso periodo chiedono le ferie più di 3 colleghi (massimo 3 in ferie insieme): l'app calcolerà chi ha più diritto, cioè chi negli anni è andato meno in ferie in quel periodo.</p>
             <p class="sf-gate-soon"><span class="material-icons-round">schedule</span>Sarà presto disponibile.</p>
             <input type="password" inputmode="numeric" id="sf-gate-pw" placeholder="Password" autocomplete="off" onkeydown="if(event.key==='Enter')sfGateTry()">
             <div class="sf-gate-err" id="sf-gate-err"></div>
@@ -25523,7 +25593,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
             }).join('');
             const avg = ys.length ? n / ys.length : 0, isT = m === today.getMonth() && dn === today.getDate();
             const wy = (typeof desYear !== 'undefined' && desYear) || SHIFT_YEAR, wd = new Date(wy, m, dn).getDay();   // settimane dell'anno delle desiderate
-            h += `<tr data-k="${k}" class="${[isT ? 'today' : '', wd === 1 && dn !== 1 ? 'wk' : '', sfWeekIdx(wy, m, dn) % 2 ? 'w2' : '', wd === 0 || wd === 6 ? 'we' : ''].filter(Boolean).join(' ')}"${isT ? ' id="sf-today"' : ''}><td class="d">${dn}<small>${['do', 'lu', 'ma', 'me', 'gi', 've', 'sa'][wd]}</small></td>${tds}<td class="a${avg > SF_MAX ? ' a3' : avg >= 1.5 ? ' a2' : avg ? ' a1' : ''}">${avg ? (Math.round(avg * 10) / 10).toString().replace('.', ',') : ''}</td></tr>`;
+            h += `<tr data-k="${k}" class="${[isT ? 'today' : '', wd === 1 && dn !== 1 ? 'wk' : '', sfWeekIdx(wy, m, dn) % 2 ? 'w2' : '', wd === 0 || wd === 6 ? 'we' : ''].filter(Boolean).join(' ')}"${isT ? ' id="sf-today"' : ''}><td class="d">${dn}<small>${['do', 'lu', 'ma', 'me', 'gi', 've', 'sa'][wd]}</small></td>${tds}<td class="a${avg > SF_MAX ? ' a3' : avg >= SF_MAX - 0.5 ? ' a2' : avg ? ' a1' : ''}">${avg ? (Math.round(avg * 10) / 10).toString().replace('.', ',') : ''}</td></tr>`;
         }
         h += '</tbody></table></div>';
         // 29 febbraio: solo negli anni bisestili, non c'è una riga a sé
