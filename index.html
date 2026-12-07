@@ -24063,7 +24063,7 @@ function moChatThanks(holder, k, kind) {
     .richieste-panel-header .rp-win-btn + .rp-close-btn, #esempio-panel .ep-head .rp-win-btn + button { margin-left: 4px; }
     body.esempio-open #side-drag-handle, body.des-open #esempio-handle { display: none; }
     #side-drag-handle.is-open ~ #esempio-handle { display: none; }
-    body:not(.is-tester) #esempio-handle { display: none !important; }   /* app ufficiale: l'esempio delle richieste lo vede solo TESTER */
+    #esempio-handle { display: none !important; }   /* app ufficiale: l'esempio delle richieste non si vede mai, solo nelle app di prova (Mat 07/12/2026) */
 </style>
 <button type="button" id="esempio-handle" title="Esempio richieste (prove, non arrivano a nessuno)" onclick="toggleEsempioPanel()">
     <span class="material-icons-round">science</span><span class="eh-txt">Esempio richieste</span>
