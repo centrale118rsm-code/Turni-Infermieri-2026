@@ -11393,7 +11393,8 @@ body.dark-mode #xl-view { background: #fff; }
         });
         // 07/12/2026 (Mat): ferie residue o ferie già inserite nei turni = barretta sottile (ins) in ogni casella
         // 07/12/2026 (Mat): la barretta si vede solo entrando come Admin
-        if(desAdmin) yd.forEach(({ key }) => { const o = out[key]; if(o && desInShifts(d, key, y)) out[key] = Object.assign({}, o, { ins: true }); });
+        // 07/12/2026 16:31 (Mat): la barretta la vedono tutti (prima solo l'Admin)
+        yd.forEach(({ key }) => { const o = out[key]; if(o && desInShifts(d, key, y)) out[key] = Object.assign({}, o, { ins: true }); });
         return out;
     }
     function desInShifts(d, key, y) {
@@ -11673,6 +11674,7 @@ body.dark-mode #xl-view { background: #fff; }
             + `<span class="des-pill${fEff > al.co ? ' over' : ''}" title="Ferie nuove del ${desYear}${fIn ? ' (' + fIn + ' giorni chiesti come ' + desYear + ' sono residue nei turni)' : ''}"><i style="background:var(--bg-cong)"></i>Ferie ${desYear} <b>${fEff}</b>/${al.co}</span>`
             + `<span class="des-pill${c.p > al.sp ? ' over' : ''}"><i style="background:var(--bg-perm)"></i>Permessi <b>${c.p}</b>/${al.sp}</span>`
             + (c.auto ? `<span class="des-pill"><i style="background:var(--c-R)"></i>Riposi al 5° giorno <b>${c.auto}</b></span>` : '')
+            + `<span class="des-pill des-leg" title="Le caselle con il trattino verde a sinistra sono ferie già inserite nei turni"><i style="width:16px;height:14px;border-radius:3px;background:var(--bg-ferie);box-shadow:inset 4px 0 0 #14532d"></i>Ferie già nei turni</span>`
             + `<span class="des-save${desSaveState === 'err' || desSaveState === 'offline' ? ' err' : ''}" title="${save[1]}"><span class="material-icons-round">${save[0]}</span><span class="des-save-t">${save[1]}</span></span>`;
     }
 
