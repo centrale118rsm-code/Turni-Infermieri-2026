@@ -24252,7 +24252,9 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
     const avAskWaits = r => !!r && r.type === 'cambio_turno' && !!r.swapWith && !r.shiftMove && r.needsAccept === true && !r.accepted && !r.refused && !r.obscured;
     const avShiftName = c => ({ M: 'mattina', P: 'pomeriggio', N: 'notte', R: 'riposo', S: 'smonto' })[String(c || '').toUpperCase().charAt(0)] || String(c || '');
     const avAskDay = iso => { const p = String(iso || '').split('-').map(Number); return p.length === 3 ? new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) : ''; };
-    const avAskDetail = r => `${r.name} ti chiede il cambio turno di ${avAskDay(r.dateFrom)}` + (r.myShift && r.otherShift ? `: tu faresti ${avShiftName(r.myShift)}, ${r.name} farebbe ${avShiftName(r.otherShift)}.` : '.');
+    const avAskDetail = r => (r.nightSwap && r.otherDate)   // cambio notte (07/12/2026): due notti in giorni diversi
+        ? `${r.name} ti chiede il cambio notte: ${r.name} farebbe la tua notte di ${avAskDay(r.otherDate)}, tu faresti la sua notte di ${avAskDay(r.dateFrom)}.` + (r.nightSwapKind && r.nightSwapKind !== 'swap' ? ' Con mattina + notte: lo inserisce il coordinatore.' : '')
+        : `${r.name} ti chiede il cambio turno di ${avAskDay(r.dateFrom)}` + (r.myShift && r.otherShift ? `: tu faresti ${avShiftName(r.myShift)}, ${r.name} farebbe ${avShiftName(r.otherShift)}.` : '.');
     function avAskScan(docs, me, seen, first) {
         const out = [];
         Object.keys(AV_ASKS).forEach(k => delete AV_ASKS[k]);
@@ -24325,9 +24327,12 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
             if (ok) {
                 await db.collection(coll).doc(id).update({ accepted: true, acceptedBy: me, acceptedAt: now });
                 // come il portale: lo scambio entra nei turni (turno_overrides, id = id della richiesta)
-                if (r.dateFrom) await db.collection('turno_overrides').doc(id).set({ date: r.dateFrom, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
+                // cambio notte (07/12/2026): notti lontane = due scambi (la mia notte e la sua); con mattina + notte lo fa il coordinatore
+                const nightHand = r.nightSwap === true && (r.nightSwapKind !== 'swap' || !r.otherDate);
+                const second = r.nightSwap ? r.otherDate : r.restDateOther;
+                if (r.dateFrom && !nightHand) await db.collection('turno_overrides').doc(id).set({ date: r.dateFrom, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
                 // riposo restituito in un altro giorno (stessa richiesta): quel giorno lo scambio si fa al contrario, come nel portale
-                if (r.restDateOther) await db.collection('turno_overrides').doc(id + '_riposo').set({ date: r.restDateOther, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
+                if (second && !nightHand) await db.collection('turno_overrides').doc(id + '_riposo').set({ date: second, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
             } else {
                 await db.collection(coll).doc(id).update({ refused: true, refusedBy: me, refusedAt: now, obscured: true });
                 await db.collection('turno_overrides').doc(id).delete().catch(() => {});
@@ -24649,7 +24654,10 @@ function ccNavMore(force) {
         const T = r && AU_BY[r.type]; if(!T || !auCellKind(T.k) || !auEligible(r) || !auOn(r.type)) return false;
         const s = auSince(r.type); return !s || String(r.timestamp || '') >= s;
     }
-    function auWhat(r) { const T = AU_BY[r.type]; return (T && T.l) || (RICHIESTE_TYPE_LABELS && RICHIESTE_TYPE_LABELS[r.type]) || String(r.type || 'Richiesta').replace(/_/g, ' '); }
+    function auWhat(r) { const T = AU_BY[r.type];
+        if(r.type === 'cambio_turno' && r.shiftMove) return r.myShift === 'P' ? 'Passaggio dal pomeriggio alla mattina' : 'Passaggio dalla mattina al pomeriggio';
+        if(r.type === 'cambio_turno' && r.nightSwap) return 'Cambio notte';
+        return (T && T.l) || (RICHIESTE_TYPE_LABELS && RICHIESTE_TYPE_LABELS[r.type]) || String(r.type || 'Richiesta').replace(/_/g, ' '); }
     function auFmt(iso) { if(!iso) return ''; const p = String(iso).split('-').map(Number); return p.length === 3 ? new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) : iso; }
     // "il 12 dic", "l'11 dic", "dall'8", "all'11"
     const auEl = iso => { const d = +String(iso || '').split('-')[2]; return d === 8 || d === 11; };
@@ -24737,7 +24745,9 @@ function ccNavMore(force) {
             && !(typeof saveInFlight !== 'undefined' && saveInFlight);
     }
     function auTodo(reqs) {
-        return reqs.filter(r => { const T = AU_BY[r.type]; if(!T || !auCellKind(T.k) || !auOn(r.type) || !auEligible(r) || (auDone && auDone[r.id])) return false;
+        return reqs.filter(r => { const T = AU_BY[r.type]; if(!T || !auCellKind(T.k) || !auEligible(r) || (auDone && auDone[r.id])) return false;
+            if(r.type === 'cambio_turno' && r.shiftMove) return true;   // passaggio mattina ⇄ pomeriggio: sempre automatico (come gli autisti)
+            if(!auOn(r.type)) return false;
             const s = auSince(r.type); return !s || String(r.timestamp || '') >= s; }).reverse();
     }
     async function auRun(reqs) {
@@ -24770,15 +24780,47 @@ function ccNavMore(force) {
         const T = AU_BY[r.type]; if(!T || !auCellKind(T.k)) return { reason: 'Questo tipo di richiesta si inserisce a mano.' };
         const d = auDriverOf(r.name); if(!d) return { reason: `Non trovo ${r.name || 'la persona'} fra gli operatori.` };
         const at = (row, x) => { const mName = finalData[row][0].v, dNum = finalData[row][1].v; return { doc: monthDocName(shiftRowYear(row), MONTH_MAP[mName]), cell: `${x.originalName || x.name}__${mName}-${dNum}` }; };
+        if(T.k === 'xcell' && r.shiftMove) {   // passaggio mattina ⇄ pomeriggio senza collega (07/12/2026, come gli autisti)
+            const iso = r.dateFrom, row = iso && repRowOfDate(iso); if(!row) return { reason: iso ? `${auIl(iso, true)} non è ancora nel calendario.` : 'La richiesta non ha la data.' };
+            const ca = finalData[row][d.idx] || {}, to = String(r.otherShift || '').toUpperCase(), from = String(r.myShift || '').toUpperCase();
+            if(!/^[MP]$/.test(to) || !/^[MP]$/.test(from) || to === from) return { reason: 'Il passaggio si fa solo fra mattina e pomeriggio.' };
+            if(auHasAbs(ca)) return { reason: `${auIl(iso, true)} ${d.name} è assente.` };
+            const v = String(ca.v || '').trim();
+            if(v.charAt(0).toUpperCase() !== from) return { reason: `${auIl(iso, true)} ${d.name} non fa ${from === 'M' ? 'la mattina' : 'il pomeriggio'}.` };
+            const nv = (v.charAt(0) === v.charAt(0).toLowerCase() ? to.toLowerCase() : to) + v.slice(1);   // m/p minuscole restano minuscole, "/R" resta
+            return { plan: [Object.assign({ iso, row, col: d.idx, cur: ca, setV: nv, next: { v: nv, subV: '' } }, at(row, d))], d };
+        }
         if(T.k === 'xcell') {   // cambio turno: le due caselle del giorno si scambiano
             const o = auDriverOf(r.swapWith); if(!o) return { reason: `Non trovo ${r.swapWith || 'il collega'} fra gli operatori.` };
             if(o === d) return { reason: 'Il cambio è con sé stessi.' };
-            const iso = r.dateFrom, row = iso && repRowOfDate(iso); if(!row) return { reason: iso ? `${auIl(iso, true)} non è ancora nel calendario.` : 'La richiesta non ha la data.' };
-            const ca = finalData[row][d.idx] || {}, cb = finalData[row][o.idx] || {};
-            if(auHasAbs(ca) || auHasAbs(cb)) return { reason: `${auIl(iso, true)} ${auHasAbs(ca) ? d.name : o.name} è assente.` };
-            if(auBase(ca) === auBase(cb)) return { reason: `${auIl(iso, true)} hanno già lo stesso turno.`, empty: true };
-            const pa = Object.assign({ iso, row, col: d.idx, cur: ca, pair: 1, next: { v: cb.v || '', subV: '' } }, at(row, d)), pb = Object.assign({ iso, row, col: o.idx, cur: cb, pair: 0, next: { v: ca.v || '', subV: '' } }, at(row, o));
-            return { plan: [pa, pb], d };
+            // cambio notte con mattina + notte (notti vicine): non è uno scambio di caselle, lo fa il coordinatore
+            const nKind = r.nightSwap ? (r.nightSwapKind || '') : '';
+            if(r.nightSwap && (nKind !== 'swap' || !r.otherDate)) return { reason: 'Cambio notte con mattina + notte: va inserito a mano.' };
+            // giorni da scambiare: il giorno del cambio e, se c'è, la restituzione del riposo o la notte del collega
+            const days = [r.dateFrom].concat(r.nightSwap ? [r.otherDate] : r.restDateOther ? [r.restDateOther] : []);
+            const plan = [];
+            for(const iso of days) {
+                const row = iso && repRowOfDate(iso); if(!row) return { reason: iso ? `${auIl(iso, true)} non è ancora nel calendario.` : 'La richiesta non ha la data.' };
+                const ca = finalData[row][d.idx] || {}, cb = finalData[row][o.idx] || {};
+                if(auHasAbs(ca) || auHasAbs(cb)) return { reason: `${auIl(iso, true)} ${auHasAbs(ca) ? d.name : o.name} è assente.` };
+                if(auBase(ca) === auBase(cb)) { if(days.length === 1) return { reason: `${auIl(iso, true)} hanno già lo stesso turno.`, empty: true }; continue; }
+                const k = plan.length;
+                plan.push(Object.assign({ iso, row, col: d.idx, cur: ca, pair: k + 1, next: { v: cb.v || '', subV: '' } }, at(row, d)), Object.assign({ iso, row, col: o.idx, cur: cb, pair: k, next: { v: ca.v || '', subV: '' } }, at(row, o)));
+            }
+            if(!plan.length) return { reason: 'Hanno già gli stessi turni.', empty: true };
+            if(force || plan.length === 2) return { plan, d };
+            // più giorni: prima del via, stessi controlli di riposo dopo la notte
+            const saved = plan.map(p => finalData[p.row][p.col]);
+            let rest = '';
+            try {
+                plan.forEach(p => { finalData[p.row][p.col] = Object.assign({}, p.cur, p.next); });
+                plan.forEach(p => { if(rest) return;
+                    const who = (getDriverByIdx(p.col) || {}).name || '', c = workCode(p.row, p.col), prev = p.row > 1 ? workCode(p.row - 1, p.col) : '', nx = finalData[p.row + 1] ? workCode(p.row + 1, p.col) : '';
+                    if(prev === 'N' && /^(M|P|m|p|M\+N)$/.test(c)) rest = `${who} viene dalla notte del giorno prima.`;
+                    else if((c === 'N' || c === 'M+N') && /^(M|m|P|p|M\+N)$/.test(nx)) rest = `${who} il giorno dopo la notte lavorerebbe ancora.`; });
+            } finally { plan.forEach((p, i) => { finalData[p.row][p.col] = saved[i]; }); }
+            if(rest) return { reason: rest };
+            return { plan, d };
         }
         const from = r.dateFrom, to = r.dateTo && r.dateTo >= r.dateFrom ? r.dateTo : r.dateFrom;
         if(!from) return { reason: 'La richiesta non ha la data.' };
@@ -24846,6 +24888,10 @@ function ccNavMore(force) {
                     if(old && auHasAbs(old)) { if(p.sub && String(old.subV).trim().toLowerCase() === p.sub) continue; return { ok: false, reason: `${auIl(p.iso, true)} c’è già un’assenza.` }; }
                     let next;
                     if(p.sub) next = { v: (old && old.v !== undefined ? old.v : p.cur.v) || '', subV: p.sub };
+                    else if(p.setV !== undefined) {   // passaggio senza collega: la casella deve essere ancora quella letta
+                        if(old && String(old.v || '').trim() !== String(p.cur.v || '').trim()) return { ok: false, reason: `${auIl(p.iso, true)} il turno è cambiato nel frattempo.` };
+                        next = { v: p.setV, subV: '' };
+                    }
                     else { const q = P.plan[p.pair], oq = docs[q.doc][q.cell]; next = { v: (oq && oq.v !== undefined ? oq.v : q.cur.v) || '', subV: '' }; }
                     (byDoc[p.doc] = byDoc[p.doc] || {})[p.cell] = cellWriteValue(next);
                     cells.push({ doc: p.doc, cell: p.cell, prev: auClean(old), next });
