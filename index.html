@@ -1132,6 +1132,9 @@
         .ab-mine-g b { font-size:17px; color:var(--text-main); }
         .ab-mine-g em { font-style:normal; font-size:13px; font-weight:700; color:#15803d; }
         .ab-mine-g em.over { color:#dc2626; }
+        .ab-res { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 4px; } @media (max-width:560px) { .ab-res { grid-template-columns:1fr; } }
+        .ab-res > div { border-left:4px solid var(--pc); background:var(--bg-card); border-radius:10px; padding:8px 10px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+        .ab-res small { display:block; font-weight:800; color:var(--text-sec); font-size:.72rem; } .ab-res b { display:block; font-size:1rem; } .ab-res em { display:block; font-style:normal; font-size:.72rem; color:var(--text-sec); }
         #ab-mine-box { padding:0 16px 12px; } @media (max-width:560px) { #ab-mine-box { padding:0 10px 12px; } }
         #abs-modal #ab-grid + #ab-kpis.ab-kpis { padding-top:14px; }
         .ab-team-lbl { grid-column:1 / -1; font-size:12.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--text-sec); margin:6px 2px -2px; }
@@ -14276,10 +14279,10 @@ body.dark-mode #xl-view { background: #fff; }
                 <em>restano ${absFmtQ(left, unit)} su ${absFmtQ(max, unit)} · ${absFmtQ(Math.round(done * 100) / 100, unit)} già fatti</em></div>`; };
         const kc = (k, label, n, sub) => `<div class="ab-kpi2" style="--pc:${typeColor(k)}"><small>${label}</small><b>${n}<span> ${sub}</span></b><em>${year ? 'nell’anno' : 'in ' + MONTH_NAMES_IT[absMonth]}</em></div>`;
         // revisione 2/12: chi non è coordinatore vede in cima le SUE cifre; i totali sotto sono della squadra
-        const meRow = !isCoordLoggedIn() && rows.find(r => r.isMe), meQ = meRow ? absQuota(year ? meRow : absCountFor(meRow.d, buildDaysIndex())) : null;
+        const meRow = !isCoordLoggedIn() && rows.find(r => r.isMe), meR = meRow ? (year ? meRow : absCountFor(meRow.d, buildDaysIndex())) : null, meQ = meR ? absQuota(meR) : null;
         const mineHtml = meQ ? `<div class="ab-mine" onclick="absOpenDetail(${meRow.d.idx})" role="button"><div class="ab-mine-h"><b>Le tue assenze ${SHIFT_YEAR}</b><span class="material-icons-round">chevron_right</span></div>
             <div class="ab-mine-g">${['co', 'sp', 'pn', 'pl'].map(k => { const q = meQ[k], left = Math.round((q.max - q.used) * 100) / 100;
-                return `<div style="--pc:${typeColor(q.k)}"><small>${q.label}</small><b>${absFmtQ(q.used, q.unit)} / ${q.max}${q.unit}</b><em class="${left < 0 ? 'over' : ''}">${left < 0 ? 'oltre di ' + absFmtQ(-left, q.unit) : 'restano ' + absFmtQ(left, q.unit)}</em></div>`; }).join('')}</div></div>
+                return `<div style="--pc:${typeColor(q.k)}"><small>${q.label}</small><b>${absFmtQ(q.used, q.unit)} / ${q.max}${q.unit}</b><em class="${left < 0 ? 'over' : ''}">${left < 0 ? 'oltre di ' + absFmtQ(-left, q.unit) : 'restano ' + absFmtQ(left, q.unit)}</em></div>`; }).join('')}</div>${absResHtml(meR, meQ)}</div>
             ` : '';
         // 04/12/2026 (Mat): in cima solo le TUE cifre, "Tutta la squadra" va in fondo, sotto la tabella
         const kpEl = document.getElementById('ab-kpis'), gridEl = document.getElementById('ab-grid');
@@ -14292,7 +14295,7 @@ body.dark-mode #xl-view { background: #fff; }
             + `<div class="ab-kpi2 today"><small>Assenti oggi</small><b>${absentToday.length}<span> ${absentToday.length === 1 ? 'persona' : 'persone'}</span></b><em>${esc(absentToday.slice(0, 4).join(', ') || 'nessuno')}${absentToday.length > 4 ? '…' : ''}</em></div>`;
         const otherKeys = ABS_OTHER, otherShown = rows.some(r => otherKeys.some(k => r.counts[k])), psShown = rows.some(r => r.hours.ps > 0);
         const headL = `<th class="ab-op">${year ? 'Anno ' + SHIFT_YEAR : mName}</th>`;
-        const head = `<th>Ferie (C.O.)</th><th>Perm. straord.</th><th>Perm. notte</th><th>Perm. legge</th>${psShown ? '<th>Sindacale</th>' : ''}<th>Malattia</th><th>Recuperi</th><th>Ferie res.</th>${otherShown ? '<th>Altre</th>' : ''}<th>Totale</th>`;
+        const head = `<th>Ferie (C.O.)</th><th>Perm. straord.</th><th>Perm. notte</th><th>Perm. legge</th>${psShown ? '<th>Sindacale</th>' : ''}<th>Malattia</th><th>Recuperi</th><th title="Ferie residue del ${SHIFT_YEAR - 1} fatte nel ${SHIFT_YEAR}">Res. ${SHIFT_YEAR - 1}</th>${year ? `<th title="Ferie del ${SHIFT_YEAR} messe nel ${SHIFT_YEAR + 1} (ferie residue)">Res. ${SHIFT_YEAR} nel ${SHIFT_YEAR + 1}</th>` : ''}${otherShown ? '<th>Altre</th>' : ''}<th>Totale</th>`;
         const body = rows.map((r, i) => {
             const c = k => r.counts[k] || 0, other = otherKeys.reduce((a, k) => a + c(k), 0), q = year ? absQuota(r) : null;
             return { attrs: `class="${r.isMe ? 'me' : ''}" onclick="absOpenDetail(${r.d.idx})"`,
@@ -14302,13 +14305,22 @@ body.dark-mode #xl-view { background: #fff; }
                     <td>${year ? absMeter3(q.pn) : absPillN(c('pn'), 'pn')}</td>
                     <td>${year ? absMeter3(q.pl) : absPillN(r.hours.pl, 'pl', 'h')}</td>
                     ${psShown ? `<td>${absPillN(r.hours.ps, 'ps', 'h')}</td>` : ''}
-                    <td>${absPillN(c('m'), 'm')}</td><td>${absPillN(c('r'), 'r')}</td><td>${absPillN(c('v'), 'v')}</td>
+                    <td>${absPillN(c('m'), 'm')}</td><td>${absPillN(c('r'), 'r')}</td><td>${absPillN(c('v'), 'v')}</td>${year ? `<td>${absPillN(r.nextF || 0, 'v')}</td>` : ''}
                     ${otherShown ? `<td>${other ? `<span class="ab-pill" style="--pc:#94a3b8" title="${esc(otherKeys.filter(k => c(k)).map(k => ABS_TYPES[k].label + ' ' + c(k)).join(', '))}">${other}</span>` : '<span class="ab-dot">·</span>'}</td>` : ''}
                     <td><span class="ab-tot">${r.total || '·'}</span></td>` };
         });
         document.getElementById('ab-grid').innerHTML = xgHtml('ab2', headL, head, body, year ? 860 + (psShown ? 70 : 0) + (otherShown ? 60 : 0) : 640);
         const note = document.querySelector('#ab-view-grid .hg-note');
         if(note) note.innerHTML = `${year ? '<span class="ab-leg"><i class="done"></i>già fatti fino a oggi</span><span class="ab-leg"><i class="plan"></i>in programma</span><span class="ab-leg"><i class="free"></i>restano</span><br>' : ''}Ogni anno: ${ABS_ALLOW.co} giorni di congedo ordinario, ${ABS_ALLOW.sp} permessi straordinari, ${ABS_ALLOW.pn} permessi notte (un permesso notte usa anche un permesso straordinario) e ${PERM_HOURLY.pl.max} ore di permesso legge; chi ne ha meno (es. i nuovi assunti) ha le sue spettanze in Area coordinatore › Operatori. Le assenze che cadono su un riposo non contano. Il C.O. dei turnisti segue il ciclo del turno: il 1° giorno di ferie di fila vale un pomeriggio, poi mattina, notte, smonto e il 5° è riposo (non scala). Tocca un nome per il dettaglio.`;
+    }
+    // 07/12/2026 (Mat): ferie residue divise per anno, per non confondere. Nel conteggio del 2026:
+    // "Ferie residue 2025" = giorni "v" fatti nel 2026 (ferie dell'anno prima, non scalano le ferie 2026);
+    // "Ferie 2026 da fare nel 2027" = ferie 2026 messe nel 2027 (residue e C.O. di gen-mar), contano nelle ferie 2026.
+    function absResHtml(r, Q) {
+        if(!r || !Q || !Q.co) return '';
+        const v = (r.counts && r.counts.v) || 0, nx = r.nextF || 0, left = Math.round((Q.co.max - Q.co.used) * 100) / 100, g = n => n === 1 ? 'giorno' : 'giorni';
+        return `<div class="ab-res"><div style="--pc:${typeColor('v')}"><small>Ferie residue ${SHIFT_YEAR - 1}</small><b>${v} ${g(v)}</b><em>ferie del ${SHIFT_YEAR - 1} fatte nel ${SHIFT_YEAR}: non scalano le ferie ${SHIFT_YEAR}</em></div>`
+            + `<div style="--pc:${typeColor('f')}"><small>Ferie ${SHIFT_YEAR} da fare nel ${SHIFT_YEAR + 1}</small><b>${nx} ${g(nx)} già messi</b><em>${left > 0 ? 'ne restano ' + absFmtQ(left, '') + ' da mettere' : left < 0 ? 'oltre di ' + absFmtQ(-left, '') : 'nessuna rimasta'} · contano nelle ferie ${SHIFT_YEAR}</em></div></div>`;
     }
     // dettaglio della persona: contatori con fatti/in programma/restano e grafico mese per mese
     function renderAbsDetail() {
@@ -14332,7 +14344,7 @@ body.dark-mode #xl-view { background: #fff; }
             if(!(r.dates[sb] || []).some(x => +x === +dd.date)) offDays.push(dd.date.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' (' + ((ABS_TYPES[sb] || {}).short || sb) + ')'); });
         const offHtml = offDays.length ? `<div class="abd-off"><span class="material-icons-round">info</span><div><b>${offDays.length} ${offDays.length === 1 ? 'giorno non conta' : 'giorni non contano'}</b> perché l’assenza cade su un giorno di riposo (nel giro P, M, N, smonto, riposo ogni 5 giorni uno è riposo): ${esc(offDays.slice(0, 12).join(', '))}${offDays.length > 12 ? '…' : ''}.</div></div>` : '';
         const counters = det.querySelector('.abd-counters');
-        if(counters) counters.outerHTML = `<div class="abd-counters2">${card(Q.co, r.nextF ? `di cui ${r.nextF} ${r.nextF === 1 ? 'giorno' : 'giorni'} nel ${SHIFT_YEAR + 1}` : '')}${card(Q.sp, (r.counts.pn || 0) ? `di cui ${r.counts.pn} per permessi notte` : '')}${card(Q.pn)}${card(Q.pl)}</div>${offHtml}${absMonthChart(r)}`;
+        if(counters) counters.outerHTML = `${absResHtml(r, Q)}<div class="abd-counters2">${card(Q.co, r.nextF ? `di cui ${r.nextF} ${r.nextF === 1 ? 'giorno' : 'giorni'} nel ${SHIFT_YEAR + 1} come ferie residue` : '')}${card(Q.sp, (r.counts.pn || 0) ? `di cui ${r.counts.pn} per permessi notte` : '')}${card(Q.pn)}${card(Q.pl)}</div>${offHtml}${absMonthChart(r)}`;
     }
     // grafico mese per mese: colonne impilate per tipo di assenza
     function absMonthChart(r) {
@@ -16256,10 +16268,11 @@ body.dark-mode #xl-view { background: #fff; }
     function absRanges(dates) {
         const out = []; let start = null, prev = null;
         const flush = () => { if(!start) return; const n = Math.round((prev - start) / 86400000) + 1;
-            const f = dt => dt.toLocaleDateString('it-IT', { weekday:'short', day:'numeric', month:'long' });
+            const f = dt => dt.toLocaleDateString('it-IT', { weekday:'short', day:'numeric', month:'long', year:'numeric' });   // 07/12/2026 (Mat): sempre con l'anno
             const wd = dt => dt.toLocaleDateString('it-IT', { weekday:'short' });
             const from = start.getMonth() === prev.getMonth() ? `${wd(start)} ${start.getDate()}` : start.toLocaleDateString('it-IT', { weekday:'short', day:'numeric', month:'long' });
-            out.push([n === 1 ? f(start) : `${from} \u2013 ${f(prev)}`, n === 1 ? '1 giorno' : n + ' giorni']); };
+            const yTag = prev.getFullYear() > SHIFT_YEAR ? ` · nel ${prev.getFullYear()}` : '';
+            out.push([n === 1 ? f(start) : `${from} \u2013 ${f(prev)}`, (n === 1 ? '1 giorno' : n + ' giorni') + yTag]); };
         dates.slice().sort((a, b) => a - b).forEach(dt => { if(prev && Math.round((dt - prev) / 86400000) === 1) prev = dt; else { flush(); start = dt; prev = dt; } });
         flush(); return out;
     }
@@ -16277,7 +16290,9 @@ body.dark-mode #xl-view { background: #fff; }
         };
         const item = k => {
             const T = ABS_TYPES[k], list = r.dates[k] || [], n = list.length;
-            const sub = k === 'p' && (r.counts.pn || 0) ? `+ ${r.counts.pn} usati dai permessi notte` : (n ? absRanges(list).length + (absRanges(list).length === 1 ? ' periodo' : ' periodi') : 'nessuno');
+            // 07/12/2026 (Mat): si dice a quale anno valgono le ferie
+            const yNote = k === 'f' ? `Ferie ${SHIFT_YEAR}${r.nextF ? ` (anche ${r.nextF} ${r.nextF === 1 ? 'giorno' : 'giorni'} messi nel ${SHIFT_YEAR + 1})` : ''} · ` : k === 'v' ? `Ferie del ${SHIFT_YEAR - 1} fatte nel ${SHIFT_YEAR} · ` : '';
+            const sub = yNote + (k === 'p' && (r.counts.pn || 0) ? `+ ${r.counts.pn} usati dai permessi notte` : (n ? absRanges(list).length + (absRanges(list).length === 1 ? ' periodo' : ' periodi') : 'nessuno'));
             return `<div class="abd-item ${absOpenKey === k ? 'open' : ''} ${n ? '' : 'empty'}" id="abd-${k}">
                 <div class="abd-row" ${n ? `onclick="absToggle('${k}')"` : ''} style="--pc:${typeColor(k)}"><span class="sw"></span><span class="t"><b>${T.label}</b><small>${sub}</small></span><span class="n">${n}</span>${n ? '<span class="material-icons-round">expand_more</span>' : ''}</div>
                 <div class="abd-dates">${absRanges(list).map(([a, b]) => `<div><span>${a}</span><span>${b}</span></div>`).join('')}</div>
