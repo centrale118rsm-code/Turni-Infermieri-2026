@@ -6583,7 +6583,10 @@ body.dark-mode #xl-view { background: #fff; }
     // 04/12/2026 (Mat): entrando come TESTER si sceglie se avere autorizzazioni illimitate ('full')
     // o simulare un dipendente ('dip': niente coordinatore né admin, avvisi solo personali, colonna TESTER).
     function testerMode() { try { return localStorage.getItem('tester_mode') || ''; } catch(e) { return ''; } }
-    function isTester() { return typeof userIdentity !== 'undefined' && userIdentity === TEST_OP && testerMode() !== 'dip'; }
+    // 07/12/2026 (Mat): BARBIERI (account autisti) nell'app infermieri è come il TESTER con autorizzazioni illimitate:
+    // coordinatore, Area Coordinatore e desiderate senza password, Pannello admin. Le chat e le note private tra colleghi restano private.
+    function matAdmin() { try { if(typeof userIdentity === 'undefined' || userIdentity !== 'BARBIERI') return false; const a = JSON.parse(localStorage.getItem('acct118_prova') || 'null'); return !!a && a.team === 'aut' && a.name === 'BARBIERI' && a.view !== 'fam'; } catch(e) { return false; } }
+    function isTester() { return matAdmin() || (typeof userIdentity !== 'undefined' && userIdentity === TEST_OP && testerMode() !== 'dip'); }
     let testerAsking = false;
     async function testerChooseMode(force) {
         if(testerAsking || typeof userIdentity === 'undefined' || userIdentity !== TEST_OP || typeof ccDialog !== 'function') return;
@@ -7533,7 +7536,7 @@ body.dark-mode #xl-view { background: #fff; }
     // in arrivo dal portale Richieste vengono inviate SOLO a chi risulta loggato
     // con lo stesso nome qui impostato. ──────────────────────────────────────
     let coordinatorName = null;
-    let isCoordinator = userIdentity === TEST_OP && testerMode() !== 'dip';   // TESTER: coordinatore da subito (04/12/2026), tranne se simula un dipendente
+    let isCoordinator = (userIdentity === TEST_OP && testerMode() !== 'dip') || matAdmin();   // TESTER: coordinatore da subito (04/12/2026), tranne se simula un dipendente
     function normalizeNameForMatch(n) {
         return (n || "").toString().toUpperCase().trim();
     }
@@ -7541,7 +7544,7 @@ body.dark-mode #xl-view { background: #fff; }
     function checkIfIAmCoordinator() {
         if(userIdentity === 'TEST') userIdentity = TEST_OP;
         try { if(userIdentity === TEST_OP) { if(!testerMode()) setTimeout(() => testerChooseMode(), 900); } else if(userIdentity) localStorage.removeItem('tester_mode'); } catch(e) {}   // 04/12: TESTER sceglie la modalità
-        isCoordinator = userIdentity === COORD_ID || (userIdentity === TEST_OP && testerMode() !== 'dip') || !!(userIdentity && coordinatorName && normalizeNameForMatch(userIdentity) === normalizeNameForMatch(coordinatorName));
+        isCoordinator = userIdentity === COORD_ID || (userIdentity === TEST_OP && testerMode() !== 'dip') || matAdmin() || !!(userIdentity && coordinatorName && normalizeNameForMatch(userIdentity) === normalizeNameForMatch(coordinatorName));
         if(isCoordinator && !richiesteListenerStarted && fbReady) { richiesteListenerStarted = true; listenIncomingRequests(); }
         if(opNotesVer) { notesAfterChange(); noteNotify(); }
     }
@@ -9256,7 +9259,7 @@ body.dark-mode #xl-view { background: #fff; }
                 ...(ACCT_ENABLED && famCanUse() ? [{ id:'fam', icon:'family_restroom', label:'Condividi con un familiare', desc:'Il tuo codice fisso da dare al parente: vedrà solo i tuoi turni', color:'#16a34a', run: () => famOpen() }] : []),
                 { id:'riserv', icon:'lock', label:'Area coordinatore', desc:'Con la password del coordinatore', color: MN_COLORS.coord, run: () => openAdminLoginModal() },
                 ...(userIdentity === TEST_OP ? [{ id:'tmode', icon:'science', label: testerMode() === 'dip' ? 'TESTER: stai simulando un dipendente' : 'TESTER: autorizzazioni illimitate', desc:'Tocca per cambiare modalit\u00e0', color: MN_COLORS.coord, run: () => testerChooseMode(true) }] : []),
-                ...(typeof isTester === 'function' && isTester() ? [{ id:'admpanel', icon:'admin_panel_settings', label:'Pannello admin', desc:'Pannello di controllo (solo TESTER)', color: MN_COLORS.coord, run: () => { closeMenu(); openAdminPanel(); } }] : []),
+                ...(typeof isTester === 'function' && isTester() ? [{ id:'admpanel', icon:'admin_panel_settings', label:'Pannello admin', desc:'Pannello di controllo (solo TESTER e BARBIERI)', color: MN_COLORS.coord, run: () => { closeMenu(); openAdminPanel(); } }] : []),
                 { id:'user', icon: ACCT_ENABLED ? 'logout' : 'switch_account', label: ACCT_ENABLED ? 'Esci' : 'Cambia utente', desc: userIdentity ? 'Ora sei ' + userIdentity : 'Scegli chi sei', color:'#94a3b8', run: () => requestChangeIdentity() }
             ] }
         ];
