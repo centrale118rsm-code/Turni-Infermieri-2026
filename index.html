@@ -25546,7 +25546,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
     function sfFmt(key, y, long) { const [m, d] = key.split('-').map(Number); return new Date(y || 2001, m - 1, d).toLocaleDateString('it-IT', long ? { weekday: 'short', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'short' }); }
     function sfBadge() {
         const b = document.getElementById('des-sf-badge'); if(!b) return;
-        let n = 0; try { n = sfConflicts().length; } catch(e) {}
+        const n = 0;   // 07/12/2026: niente numero, "Chi ha diritto" tolto
         b.textContent = n || ''; b.style.display = n ? '' : 'none';
     }
 
@@ -25576,6 +25576,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
         sfGateClose(); if(m._after) m._after(); else openStoricoFerie(...(m._args || []));
     }
     function openStoricoFerie(tab, focus) {
+        if(tab === 'diritto') { tab = 'tutti'; focus = null; }   // 07/12/2026: "Chi ha diritto" tolto
         if(!sfUnlocked()) { sfGate(tab, focus); return; }
         vibrate();
         const ys = sfYears();
@@ -25590,8 +25591,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
     function sfSetTab(t) { vibrate(); sfTab = t; sfFocus = null; sfRender(); }
     function sfRender() {
         const ys = sfYears(), conf = sfConflicts();
-        document.getElementById('sf-chips').innerHTML = `<button class="sf-all${sfTab === 'tutti' ? ' on' : ''}" onclick="sfSetTab('tutti')"><span class="material-icons-round">layers</span>Tutti gli anni</button>` + ys.map(y => `<button class="${sfTab === 'anno' && y === sfYear ? 'on' : ''}" onclick="sfSetYear(${y})">${y}${sfLive(y) ? '<small>app</small>' : ''}</button>`).join('')
-            + `<button class="sf-dir${sfTab === 'diritto' ? ' on' : ''}" onclick="sfSetTab('diritto')"><span class="material-icons-round">balance</span>Chi ha diritto${conf.length ? `<b>${conf.length}</b>` : ''}</button>`;
+        document.getElementById('sf-chips').innerHTML = `<button class="sf-all${sfTab === 'tutti' ? ' on' : ''}" onclick="sfSetTab('tutti')"><span class="material-icons-round">layers</span>Tutti gli anni</button>` + ys.map(y => `<button class="${sfTab === 'anno' && y === sfYear ? 'on' : ''}" onclick="sfSetYear(${y})">${y}${sfLive(y) ? '<small>app</small>' : ''}</button>`).join('');   // 07/12/2026 (Mat): tolto "Chi ha diritto", basta la classifica trascinando sulle date
         const body = document.getElementById('sf-body');
         // 06/12/2026 (Mat): cambiando anno resta in vista lo stesso giorno, non si torna a gennaio
         let keep = null, keepOff = 0;
@@ -25741,7 +25741,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
     // nella vista "Tutti" delle desiderate: toccando il numero degli assenti di un giorno con più di 2 in ferie
     function sfAssTap(key) {
         const c = sfConflicts().find(x => x.keys.includes(key));
-        if(c) openStoricoFerie('diritto', c.from);
+        if(c) sfRankPop(c.keys[0], c.keys[c.keys.length - 1]);   // 07/12/2026 (Mat): la classifica di quei giorni
     }
 
     // ── Classifica trascinando sulle date (06/12/2026, Mat) ───────────────────────
