@@ -3320,7 +3320,7 @@
         #des-all tr.we td.d, #des-all tr.we td.d small { color:#dc2626; }
         #des-all td.d .des-hol { display:block; margin-top:1px; font-size:6.5px; font-weight:900; letter-spacing:.2px; color:#fff; background:#dc2626; border-radius:3px; padding:1px 2px; max-width:52px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         #des-all tr.hol td.c:not(.F):not(.P):not(.R):not(.V):not(.VR):not(.S):not(.NG) { background:rgba(220,38,38,.12); }
-        #des-all tr.we td.c:not(.F):not(.P):not(.R):not(.V):not(.VR):not(.S) { background:rgba(220,38,38,.05); }
+        #des-all tr.we td.c:not(.F):not(.P):not(.R):not(.V):not(.VR):not(.S):not(.NG) { background:rgba(220,38,38,.05); }
         #des-all tr.today td { box-shadow:inset 0 1px 0 #f97316, inset 0 -1px 0 #f97316; }
         #des-all tr.today td.d { background:#f97316; color:#fff; } #des-all tr.today td.d small { color:#fff; }
         #des-all td.c { cursor:default; }
@@ -3331,6 +3331,26 @@
         #des-all td.c.P { background:var(--bg-perm); color:var(--t-perm); }
         #des-all td.c.R, #des-all td.c.VR { background:var(--c-R); color:var(--t-R); }
         #des-all .des-fr { display:block; font-size:7px; line-height:1.05; font-weight:900; letter-spacing:-.2px; }
+        #des-all .des-fr b { font-weight:900; } #des-all .des-fr .fs { display:none; }
+        /* 07/12/2026 (Mat): da telefono la vista Tutti più leggibile: scritte centrate e più grandi */
+        @media (max-width:700px) {
+            #des-all td { height:30px; font-size:12px; vertical-align:middle; }
+            #des-all td.c { line-height:1; overflow:hidden; }
+            #des-all .des-fr { font-size:8.5px; letter-spacing:.3px; line-height:1; writing-mode:vertical-rl; transform:rotate(180deg); margin:0 auto; display:inline-block; }
+            #des-all .des-fr .fl { display:none; } #des-all .des-fr .fs { display:inline; }
+            #des-all td.d { font-size:12.5px; line-height:1.1; }
+            #des-all td.d small { font-size:9.5px; }
+            #des-all td.a { font-size:12px; }
+            #des-all thead th .vn { font-size:11.5px; }
+            #des-all thead th.h-date, #des-all thead th.h-ass { font-size:10px; }
+            #des-all tr.da-m td { font-size:.9rem; text-align:center; }
+            #des-all td.c.ins { box-shadow:inset 2px 0 0 #14532d !important; }
+            body.dark-mode #des-all td.c.ins { box-shadow:inset 2px 0 0 #86efac !important; }
+            #des-all td.c.NG { font-size:8px; letter-spacing:-.3px; }
+            .des-sum { justify-content:center; font-size:.78rem !important; gap:6px !important; }
+            .des-sum .des-pill { padding:4px 10px !important; }
+            .des-sum .des-who { margin-left:0; }
+        }
         #des-all td.c.nt::after { content:none; }
         #des-all td.a { font-size:10px; color:var(--text-sec); background:var(--bg-card); border-left:2px solid var(--border); }
         #des-all td.a.a1 { color:#166534; } #des-all td.a.a2 { background:#fef3c7; color:#92400e; } #des-all td.a.a3 { background:#fee2e2; color:#b91c1c; }
@@ -11643,7 +11663,7 @@ body.dark-mode #xl-view { background: #fff; }
                     const idx = +td.dataset.col, r = R.get(idx)[key], nt = N.get(idx)[key], okd = r && O.get(idx)[key];
                     if(r) ass++;
                     const cls = 'c' + (td.classList.contains('me') ? ' me' : '') + (r ? ' ' + r.t : '') + (nt ? ' nt' : '') + (okd ? ' ok' : '') + (r && r.ins ? ' ins' : '') + (r && T3[key] && T3[key].has(idx) ? ' x3' : '');
-                    if(td.className !== cls) { td.className = cls; td.innerHTML = (r && (r.t === 'V' || r.t === 'S') ? '<span class="des-fr">FERIE<br>RES.</span>' : r ? (r.t === 'VR' ? 'R' : r.t) : '') + (nt ? '<span class="des-nt">nota<i></i></span>' : ''); td.title = nt || (r && r.t === 'V' ? 'Ferie residue (già nei turni)' : r && r.t === 'S' ? 'Ferie residue del ' + (y - 1) : r && r.t === 'VR' ? 'Riposo (ferie residue)' : r && r.t === 'NG' ? 'Festivo non goduto (già nei turni)' : ''); }
+                    if(td.className !== cls) { td.className = cls; td.innerHTML = (r && (r.t === 'V' || r.t === 'S') ? '<span class="des-fr"><b class="fl">FERIE<br>RES.</b><b class="fs">RES</b></span>' : r ? (r.t === 'VR' ? 'R' : r.t) : '') + (nt ? '<span class="des-nt">nota<i></i></span>' : ''); td.title = nt || (r && r.t === 'V' ? 'Ferie residue (già nei turni)' : r && r.t === 'S' ? 'Ferie residue del ' + (y - 1) : r && r.t === 'VR' ? 'Riposo (ferie residue)' : r && r.t === 'NG' ? 'Festivo non goduto (già nei turni)' : ''); }
                 } else if(td.classList.contains('a')) {
                     const cls = 'a' + (ass >= 4 ? ' a3' : ass >= 3 ? ' a2' : ass ? ' a1' : '');
                     if(td.className !== cls) td.className = cls;
