@@ -5,7 +5,7 @@
 // Il nome della cache è solo di questa app: le altre app dello stesso sito (autisti, infermieri
 // ufficiale) hanno le loro cache e non si toccano. Per buttare la copia vecchia basta cambiare v1.
 const CACHE_PREFIX = 'ufficiale-infermieri-';
-const CACHE_NAME = CACHE_PREFIX + 'v54';
+const CACHE_NAME = CACHE_PREFIX + 'v55';
 const OLD_CACHES = [];
 
 const urlsToCache = [
