@@ -6310,6 +6310,7 @@ body.dark-mode #xl-view { background: #fff; }
     const DEFAULT_SCHEDULE_DIURNI = Object.assign({}, SCHEDULE_DIURNI);
     // Orari dei diurnisti che cambiano da una data in poi (prima valgono quelli sopra o delle impostazioni).
     const DIURNI_FROM = [ { from: '2026-10-01', m: '07:00 - 13:00', p: '13:00 - 19:00' } ];
+    let fmtCellCtx = null;   // casella che si sta disegnando { info, r, c } (per il riposo del ciclo dentro le ferie residue)
     let fmtDateCtx = null;   // giorno della riga che si sta disegnando (per gli orari dei diurnisti)
     function diurniSched(code, when) {
         code = String(code || '').toLowerCase();
@@ -11282,25 +11283,26 @@ body.dark-mode #xl-view { background: #fff; }
     // true se il passaggio da b ad c supera una spettanza (solo se quel conto è cresciuto)
     function desOverLim(b, c, L) { return (c.f > L.co && c.f > b.f) || (c.p > L.sp && c.p > b.p) || (L.res != null && c.s > L.res && c.s > b.s);
     }
-    // Massimo 2 in ferie insieme (06/12/2026, Mat): chi mette le ferie per terzo (o oltre) in un giorno
+    // Massimo in ferie insieme = DES_MAX_FERIE (3 dal 07/12; era 2) (06/12/2026, Mat): chi mette le ferie per terzo (o oltre) in un giorno
     // in cui ce ne sono già 2 ha la casella con il contorno rosso. L'ordine è quello di inserimento
     // (desAt); le ferie residue già nei turni e i giorni messi prima di questa funzione contano come
     // "da sempre": se l'ordine non si sa, nessun contorno. Ritorna { "MM-GG": Set(idx autisti) }.
+    const DES_MAX_FERIE = 3;   // 07/12/2026 (Mat): infermieri al massimo 3 in ferie insieme, il 4° no
     function desThirdMap(y) {
         const out = {}, cols = drivers.filter(d => !d.hidden), R = new Map(cols.map(d => [d, desResolveShow(d, y)]));
         const fer = t => t === 'F' || t === 'S' || t === 'R' || t === 'V' || t === 'VR';
         desYearDays(y).forEach(({ key }) => {
             const on = []; cols.forEach(d => { const r = R.get(d)[key]; if(r && fer(r.t)) on.push({ d, t: r.t === 'V' || r.t === 'VR' ? 0 : +((desAt[desDKey(d)] || {})[key] || 0) }); });
-            if(on.length <= 2) return;
+            if(on.length <= DES_MAX_FERIE) return;
             on.sort((a, b) => a.t - b.t);
-            const lim = on[1].t, late = on.slice(2).filter(x => x.t > lim);
+            const lim = on[DES_MAX_FERIE - 1].t, late = on.slice(DES_MAX_FERIE).filter(x => x.t > lim);
             if(late.length) out[key] = new Set(late.map(x => x.d.idx));
         });
         return out;
     }
     function desCellHtml(info, mine, note, ok, third) {
         let h = desCellHtml0(info, mine);
-        if(third && info) h = h.replace('<div class="cell', '<div class="cell des-3rd').replace(/<\/div>$/, '<span class="des-3rd-t" title="Sei il terzo in ferie: ce ne sono già 2">3°</span></div>');
+        if(third && info) h = h.replace('<div class="cell', '<div class="cell des-3rd').replace(/<\/div>$/, `<span class="des-3rd-t" title="Sei il ${DES_MAX_FERIE + 1}° in ferie: ce ne sono già ${DES_MAX_FERIE}">${DES_MAX_FERIE + 1}°</span></div>`);
         if(ok && info) h = h.replace('<div class="cell', '<div class="cell des-okc').replace(/<\/div>$/, '<span class="des-okt" title="Già inserito nei turni">✓</span></div>');
         return note ? h.replace('<div class="cell', '<div title="' + esc(note) + '" class="cell').replace(/<\/div>$/, '<span class="des-nt">nota<i></i></span></div>') : h;
     }
@@ -11349,6 +11351,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(!info) return mine ? '<div class="cell empty des-mine">+</div>' : '<div class="cell empty">-</div>';
         const box = t => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">${t}</div>`;
         if(info.t === 'V') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1}, già nei turni">${box('FERIE<br>RESIDUE')}</div>`;
+        if(info.t === 'VR' && info.fifth) return `<div class="cell spec-ferie" title="Ferie residue già nei turni sul giorno di riposo del ciclo: non scala le ferie">${box('FERIE RES.<span class="des-auto">+ RIPOSO</span>')}</div>`;   // come nel calendario turni
         if(info.t === 'VR') return `<div class="cell t-R" title="${info.fifth ? 'Giorno di riposo del ciclo dentro le ferie residue: non scala le ferie' : 'Riposo dentro le ferie residue del ' + (desYear - 1) + ', già nei turni'}">${box(`RIPOSO<span class="des-auto">${info.fifth ? 'riposo del ciclo' : 'ferie residue'}</span>`)}</div>`;
         if(info.t === 'F') return `<div class="cell spec-cong">${box('FERIE')}</div>`;
         if(info.t === 'S') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1} (contano sulle ferie rimaste del ${desYear - 1})">${box(`FERIE RES.<span class="des-auto">${desYear - 1}</span>`)}</div>`;
@@ -11536,7 +11539,7 @@ body.dark-mode #xl-view { background: #fff; }
             const we = wd === 0 || wd === 6 || H[m + '-' + dn], isT = y === today.getFullYear() && m === today.getMonth() && dn === today.getDate();
             html += `<tr data-key="${key}" class="${[we ? 'we' : '', isT ? 'today' : ''].filter(Boolean).join(' ')}"${isT ? ' id="da-today"' : ''}><td class="d">${dn}<small>${RT_WEEKDAY_FMT.format(date).slice(0, 2).toUpperCase()}</small></td>`;
             cols.forEach(d => { const mine = d === me; html += `<td class="c${mine ? ' me' : ''}" data-col="${d.idx}" onclick="desCellTap('${key}',${d.idx})"></td>`; });
-            html += `<td class="a" onclick="sfAssTap('${key}')"></td></tr>`;   // più di 2 in ferie: apre "Chi ha diritto"
+            html += `<td class="a" onclick="sfAssTap('${key}')"></td></tr>`;   // più di 3 in ferie: apre "Chi ha diritto"
         });
         tb.innerHTML = html + '</tbody>';
         desFillCompact();
@@ -11593,7 +11596,7 @@ body.dark-mode #xl-view { background: #fff; }
         box.innerHTML = html;
     }
     function desRenderSum() {
-        if(typeof sfBadge === 'function') sfBadge();   // numero dei periodi con più di 2 in ferie sul tasto Storico
+        if(typeof sfBadge === 'function') sfBadge();   // numero dei periodi con più di 3 in ferie sul tasto Storico
         const el = document.getElementById('des-sum'); if(!el) return;
         const me = desMe();
         if(desAdmin && !me) { el.innerHTML = `<span class="des-pill"><b class="des-adm-tag">ADMIN</b> tocca o trascina nelle colonne di tutti</span>`; return; }
@@ -11770,7 +11773,7 @@ body.dark-mode #xl-view { background: #fff; }
         desMarkDirty(d);
         desRefreshCols(d.idx, new Set(changes.map(c => c[0])));
         if(!blocked && !locked) { const T3 = desThirdMap(desYear), late = logged.filter(x => (x[2] === 'F' || x[2] === 'S') && T3[x[0]] && T3[x[0]].has(d.idx)).map(x => x[0]).sort();
-            if(late.length) desToast(`Attenzione: ${late.length === 1 ? 'il ' + desKeyLabel(late[0]).replace(/ \d{4}$/, '') : late.length + ' giorni'} ci sono già 2 in ferie. ${d === desMe() ? 'Sei il terzo' : d.name + ' è il terzo'} (contorno rosso)`); }
+            if(late.length) desToast(`Attenzione: ${late.length === 1 ? 'il ' + desKeyLabel(late[0]).replace(/ \d{4}$/, '') : late.length + ' giorni'} ci sono già ${DES_MAX_FERIE} in ferie. ${d === desMe() ? 'Sei il ' + (DES_MAX_FERIE + 1) + '°' : d.name + ' è il ' + (DES_MAX_FERIE + 1) + '°'} (contorno rosso)`); }
         return n;
     }
     function desMarkDirty(who) {
@@ -20417,7 +20420,7 @@ body.dark-mode #xl-view { background: #fff; }
         let prevRow = finalData[i-1];
         const isoDate = ymd(dateObj); fmtDateCtx = isoDate;
         rtCols.forEach(d => {
-            let cellInfo = row[d.idx] || { v:"", subV:"" };
+            let cellInfo = row[d.idx] || { v:"", subV:"" }; fmtCellCtx = { info: cellInfo, r: i, c: d.idx };
             let prevCellInfo = prevRow ? prevRow[d.idx] : null;
             let v = (cellInfo.v || "").toString().trim();
             if(isRepStr(v)) { let si = v.indexOf('/'); if(si !== -1) v = v.substring(0, si).trim(); }
@@ -20651,6 +20654,10 @@ body.dark-mode #xl-view { background: #fff; }
     // ── formatCell ────────────────────────────────────────────────────────────
     // repOverride: HTML della reperibilità a fasce (badge + striscia); se passato sostituisce
     // il vecchio riconoscimento dal testo della cella ("M/R").
+    function fmtResRiposo(info) {
+        const x = fmtCellCtx; if(!x || x.info !== info || typeof absCycleCode !== 'function') return '';
+        try { return absCycleCode(x.r, x.c) === 'R' ? '<div class="riposo-sub" title="Giorno di riposo del ciclo: non scala le ferie">+ RIPOSO</div>' : ''; } catch(e) { return ''; }
+    }
     function formatCell(info, prevInfo, showGraziella = false, repOverride) {
         let rawValStr = (info.v || "").toString().trim();
         let val       = rawValStr;
@@ -20712,15 +20719,16 @@ body.dark-mode #xl-view { background: #fff; }
         if(subVal === "z")
             return `<div class="cell spec-coord"><div style="flex:1;display:flex;align-items:center;text-align:center;">SOSTITUZIONE<br>COORD.</div>${repHtml}</div>`;
         if(subVal === "v")
-            return `<div class="cell spec-ferie"><div style="flex:1;display:flex;align-items:center;text-align:center;">FERIE<br>RESIDUE</div>${repHtml}</div>`;
+            return `<div class="cell spec-ferie"><div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">FERIE<br>RESIDUE${fmtResRiposo(info)}</div>${repHtml}</div>`;
         if(subVal === "r")
             return `<div class="cell spec-rec"><div style="flex:1;display:flex;align-items:center;text-align:center;">RECUPERO</div>${repHtml}</div>`;
 
         // ── CONGEDO ORDINARIO — con eventuale RIPOSO ──────────────────────────
         if(subVal === "f") {
             let uVal = val.toUpperCase();
+            // 07/12/2026 (Mat): anche il C.O. messo a mano sul giorno di riposo del ciclo mostra "+ RIPOSO", come le residue
             let riposoHtml = (uVal === "R" || uVal === "RIPOSO")
-                ? `<div class="riposo-sub">+ RIPOSO</div>` : "";
+                ? `<div class="riposo-sub">+ RIPOSO</div>` : fmtResRiposo(info);
             // C.O. dell'anno messo a gennaio-marzo dell'anno dopo: metà giallo e metà arancio
             // (se viene dalle ferie desiderate dell'anno dopo, conta sull'anno dopo: giallo, "C.O. 2027")
             const nextCO = +info.coY > SHIFT_YEAR ? +info.coY : 0;
@@ -25381,19 +25389,20 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
     // ═══ STORICO FERIE (06/12/2026, Mat) ══════════════════════════════════
     // Dal calendario Ferie desiderate (tasto "Storico"): le ferie fatte da ogni infermiere negli anni,
     // un anno alla volta, e il calcolo di "chi ha più diritto" quando nello stesso giorno più di
-    // SF_MAX colleghi chiedono le ferie (massimo 2 in ferie insieme).
+    // SF_MAX colleghi chiedono le ferie (massimo 3 in ferie insieme).
     // Fonte: anni passati dai file Excel "Infermieri 2022…2026" (STORICO_FERIE più sotto, fogli
     // FERIE / CARTELLINO: codice "f" = C.O., "v" = ferie residue); l'anno aperto nei turni
     // (SHIFT_YEAR) si legge invece dal calendario dell'app, che dal 03/12/2026 è la fonte vera.
     //
-    // Formula del diritto (per ogni periodo con più di 2 in ferie):
+    // Formula del diritto (per ogni periodo con più di 3 in ferie):
     //  1. finestra = gli stessi giorni del periodo, allargati di SF_PAD giorni prima e dopo;
     //  2. per ogni anno passato in cui la persona era in servizio in tutta la finestra si contano
     //     i suoi giorni di ferie (C.O. + residue) dentro la finestra;
     //  3. punteggio = media dei giorni per anno (chi era assente/non assunto in un anno non è penalizzato);
     //  4. più diritto = punteggio più basso; a parità, chi ne ha fatte meno nell'anno più vicino,
     //     poi chi ne ha fatte meno in totale nell'anno più vicino. I primi SF_MAX tengono le ferie.
-    const SF_MAX = 2, SF_PAD = 0;   // 06/12/2026 (Mat): solo i giorni esatti (le date restano uguali negli anni, cambia solo il giorno della settimana)
+    const SF_MAX = 3, SF_PAD = 0;   // 07/12/2026 (Mat): infermieri massimo 3 in ferie insieme
+      // 06/12/2026 (Mat): solo i giorni esatti (le date restano uguali negli anni, cambia solo il giorno della settimana)
     let sfYear = null, sfTab = 'tutti', sfYearsOff = new Set(), sfFocus = null, sfManual = { from: '', to: '', who: null };
     function sfYears() { const ys = Object.keys(typeof STORICO_FERIE !== 'undefined' ? STORICO_FERIE : {}).map(Number); if(!ys.includes(SHIFT_YEAR)) ys.push(SHIFT_YEAR); return ys.sort((a, b) => a - b); }
     function sfLive(y) { return y === SHIFT_YEAR && typeof finalData !== 'undefined' && finalData.length > 1; }
@@ -25497,7 +25506,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
         if(!m) { m = document.createElement('div'); m.id = 'sf-gate'; m.onclick = e => { if(e.target === m) sfGateClose(); }; document.body.appendChild(m); }
         m.innerHTML = `<div class="sf-gate-box"><div class="sf-gate-ic"><span class="material-icons-round">manage_history</span></div><h3>Storico ferie</h3>
             <p>Qui si vedrà il calendario delle ferie fatte da ogni infermiere negli anni, dal 2022 a oggi, un anno alla volta.</p>
-            <p>Servirà quando nello stesso periodo chiedono le ferie più di 2 colleghi (massimo 2 in ferie insieme): l'app calcolerà chi ha più diritto, cioè chi negli anni è andato meno in ferie in quel periodo.</p>
+            <p>Servirà quando nello stesso periodo chiedono le ferie più di 3 colleghi (massimo 3 in ferie insieme): l'app calcolerà chi ha più diritto, cioè chi negli anni è andato meno in ferie in quel periodo.</p>
             <p class="sf-gate-soon"><span class="material-icons-round">schedule</span>Sarà presto disponibile.</p>
             <input type="password" inputmode="numeric" id="sf-gate-pw" placeholder="Password" autocomplete="off" onkeydown="if(event.key==='Enter')sfGateTry()">
             <div class="sf-gate-err" id="sf-gate-err"></div>
@@ -25584,7 +25593,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
             }).join('');
             const avg = ys.length ? n / ys.length : 0, isT = m === today.getMonth() && dn === today.getDate();
             const wy = (typeof desYear !== 'undefined' && desYear) || SHIFT_YEAR, wd = new Date(wy, m, dn).getDay();   // settimane dell'anno delle desiderate
-            h += `<tr data-k="${k}" class="${[isT ? 'today' : '', wd === 1 && dn !== 1 ? 'wk' : '', sfWeekIdx(wy, m, dn) % 2 ? 'w2' : '', wd === 0 || wd === 6 ? 'we' : ''].filter(Boolean).join(' ')}"${isT ? ' id="sf-today"' : ''}><td class="d">${dn}<small>${['do', 'lu', 'ma', 'me', 'gi', 've', 'sa'][wd]}</small></td>${tds}<td class="a${avg > SF_MAX ? ' a3' : avg >= 1.5 ? ' a2' : avg ? ' a1' : ''}">${avg ? (Math.round(avg * 10) / 10).toString().replace('.', ',') : ''}</td></tr>`;
+            h += `<tr data-k="${k}" class="${[isT ? 'today' : '', wd === 1 && dn !== 1 ? 'wk' : '', sfWeekIdx(wy, m, dn) % 2 ? 'w2' : '', wd === 0 || wd === 6 ? 'we' : ''].filter(Boolean).join(' ')}"${isT ? ' id="sf-today"' : ''}><td class="d">${dn}<small>${['do', 'lu', 'ma', 'me', 'gi', 've', 'sa'][wd]}</small></td>${tds}<td class="a${avg > SF_MAX ? ' a3' : avg >= SF_MAX - 0.5 ? ' a2' : avg ? ' a1' : ''}">${avg ? (Math.round(avg * 10) / 10).toString().replace('.', ',') : ''}</td></tr>`;
         }
         h += '</tbody></table></div>';
         // 29 febbraio: solo negli anni bisestili, non c'è una riga a sé
