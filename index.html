@@ -11369,6 +11369,15 @@ body.dark-mode #xl-view { background: #fff; }
         return String(c.v || '').trim().toUpperCase() === 'R' ? 'R' : true;
     }
     // riposo nei turni (R/r senza assenza) di quella persona in quel giorno
+    // true se nei turni, entro 3 giorni, ci sono ferie/residue/festivo non goduto già inseriti (periodo già messo)
+    function desNearIns(d, key, y) {
+        if(!d || !finalData.length) return false;
+        const r = repRowOfDate(y + '-' + key); if(!r) return false;
+        for(let i = r - 3; i <= r + 3; i++) { if(i === r || !finalData[i]) continue;
+            const sb = String(((finalData[i] || [])[d.idx] || {}).subV || '').trim().toLowerCase(); if(sb === 'f' || sb === 'v' || sb === 'ng') return true; }
+        return false;
+    }
+    function desRestInShifts(d, key, y) { return desShiftRest(d, key, y) && desNearIns(d, key, y); }
     function desShiftRest(d, key, y) {
         if(!d || !finalData.length) return false;
         const r = repRowOfDate(y + '-' + key); if(!r || shiftRowYear(r) !== y) return false;
@@ -11403,6 +11412,9 @@ body.dark-mode #xl-view { background: #fff; }
         // 07/12/2026 (Mat): la barretta si vede solo entrando come Admin
         // 07/12/2026 16:33 (Mat, Bedetti 25/03 Arengo): festivo non goduto messo nei turni = si vede anche
         // nelle desiderate (non è un giorno di ferie usato)
+        // 07/12/2026 16:49 (Mat, Bedetti 21 e 26/03): riposo dei turni dentro un periodo di ferie già inserito
+        // = RIPOSO anche nelle desiderate (non ferie)
+        yd.forEach(({ key }) => { const o = out[key]; if(o && (o.t === 'F' || o.t === 'S') && desRestInShifts(d, key, y)) out[key] = { t: 'VR', rest: true, asked: o.t }; });
         yd.forEach(({ key }) => { if(desNgOn(d, key, y)) out[key] = { t: 'NG', asked: out[key] ? out[key].t : '' }; });
         // 07/12/2026 16:31 (Mat): la barretta la vedono tutti (prima solo l'Admin)
         yd.forEach(({ key }) => { const o = out[key]; if(o && desInShifts(d, key, y)) out[key] = Object.assign({}, o, { ins: true }); });
@@ -11423,7 +11435,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(!info) return mine ? '<div class="cell empty des-mine">+</div>' : '<div class="cell empty">-</div>';
         const box = t => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">${t}</div>`;
         if(info.t === 'V') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1}, già nei turni${info.asked ? ' (chieste come ferie ' + desYear + ')' : ''}">${box('FERIE<br>RESIDUE')}</div>`;
-        if(info.t === 'VR') return `<div class="cell t-R" title="${info.fifth ? '5° giorno di ferie di fila: riposo, non scala le ferie' : 'Riposo dentro le ferie residue del ' + (desYear - 1) + ', già nei turni'}">${box(`RIPOSO<span class="des-auto">${info.fifth ? '5° giorno' : 'ferie residue'}</span>`)}</div>`;
+        if(info.t === 'VR') return `<div class="cell t-R" title="${info.rest ? 'Riposo nei turni (era chiesto come ferie): non scala le ferie' : info.fifth ? '5° giorno di ferie di fila: riposo, non scala le ferie' : 'Riposo dentro le ferie residue del ' + (desYear - 1) + ', già nei turni'}">${box(`RIPOSO<span class="des-auto">${info.fifth ? '5° giorno' : 'ferie residue'}</span>`)}</div>`;
         if(info.t === 'NG') return `<div class="cell" style="background:var(--bg-ng);color:var(--t-ng)" title="Festivo non goduto, già nei turni: non è un giorno di ferie${info.asked === 'F' ? ' (era chiesto come ferie)' : ''}">${box('FEST.<br>NON GOD.')}</div>`;
         if(info.t === 'F') return `<div class="cell spec-cong">${box('FERIE')}</div>`;
         if(info.t === 'S') return `<div class="cell spec-ferie" title="Ferie residue del ${desYear - 1} (contano sulle ferie rimaste del ${desYear - 1})">${box(`FERIE RES.<span class="des-auto">${desYear - 1}</span>`)}</div>`;
@@ -11684,9 +11696,10 @@ body.dark-mode #xl-view { background: #fff; }
         const c = desCount(desDaysOf(me), desYear), al = desAllow(me), rmax = desResidueMax(me);
         // residue: quelle desiderate + quelle già nei turni; le desiderate F che nei turni sono residue contano come residue
         let rIn = new Set(); try { rIn = desResInShifts(me, desYear); } catch(e) {}
-        const rRes = desResolve(desDaysOf(me), desYear), dupS = Object.keys(rRes).filter(k => rRes[k].t === 'S' && rIn.has(k)).length, fIn = Object.keys(rRes).filter(k => rRes[k].t === 'F' && !desIsHol(k, desYear) && (rIn.has(k) || desNgOn(me, k, desYear))).length;
+        const rRes = desResolve(desDaysOf(me), desYear), dupS = Object.keys(rRes).filter(k => rRes[k].t === 'S' && rIn.has(k)).length, fIn = Object.keys(rRes).filter(k => rRes[k].t === 'F' && !desIsHol(k, desYear) && (rIn.has(k) || desNgOn(me, k, desYear) || desRestInShifts(me, k, desYear))).length;
+        const sRest = Object.keys(rRes).filter(k => rRes[k].t === 'S' && !desIsHol(k, desYear) && !rIn.has(k) && (desNgOn(me, k, desYear) || desRestInShifts(me, k, desYear))).length;
         const dupS2 = dupS - Object.keys(rRes).filter(k => rRes[k].t === 'S' && rIn.has(k) && desIsHol(k, desYear)).length;
-        const sAll = c.s - dupS2 + rIn.size, fEff = c.f - fIn, rAll = rmax != null ? rmax - (rIn.size ? dupS : 0) + rIn.size : null;
+        const sAll = c.s - dupS2 - sRest + rIn.size, fEff = c.f - fIn, rAll = rmax != null ? rmax - (rIn.size ? dupS : 0) + rIn.size : null;
         const save = { ok:['cloud_done', 'Salvato'], saving:['sync', 'Salvo…'], err:['cloud_off', 'Non salvato'], offline:['cloud_off', 'Solo su questo telefono'] }[desSaveState] || ['cloud_done', 'Salvato'];
         el.innerHTML = (desIsPS() ? `<span class="des-pill"><b class="des-ps-tag">${desPSTag()}</b> a nome di <b>${esc(me.name)}</b></span><span class="des-who"><button onclick="desPSPick()">cambia</button> · <button onclick="desLogOpen()">Storico</button></span>` : '')
             + `<span class="des-pill${rAll != null && sAll > rAll ? ' over' : ''}" title="Ferie residue del ${desYear - 1} programmate nel ${desYear}${rIn.size ? ': ' + rIn.size + ' già nei turni' : ''}"><i style="background:var(--bg-ferie)"></i>Residue ${desYear - 1} <b>${sAll}</b>${rAll != null ? '/' + rAll : ''}${rIn.size ? ` <small>(${rIn.size} nei turni)</small>` : ''}</span>`
