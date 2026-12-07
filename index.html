@@ -3347,9 +3347,20 @@
             #des-all td.c.ins { box-shadow:inset 2px 0 0 #14532d !important; }
             body.dark-mode #des-all td.c.ins { box-shadow:inset 2px 0 0 #86efac !important; }
             #des-all td.c.NG { font-size:8px; letter-spacing:-.3px; }
-            .des-sum { justify-content:center; font-size:.78rem !important; gap:6px !important; }
-            .des-sum .des-pill { padding:4px 10px !important; }
+            /* 07/12/2026 16:32 (Mat): più spazio al calendario: contatori su una riga sola che scorre */
+            .des-sum { flex-wrap:nowrap !important; overflow-x:auto; scrollbar-width:none; font-size:.72rem !important; gap:5px !important; padding:4px 8px !important; }
+            .des-sum::-webkit-scrollbar { display:none; }
+            .des-sum > * { flex-shrink:0; }
+            .des-sum .des-pill { padding:2px 8px !important; }
             .des-sum .des-who { margin-left:0; }
+            .des-bar { padding:4px 8px; gap:6px; }
+            .des-bar .ov-btn { height:34px; min-height:34px; }
+            .des-bar2 { padding:4px 8px !important; }
+            .des-seg button { height:30px; }
+            .des-b2 { height:34px; }
+            #des-all thead th { height:72px; padding:2px 0; }
+            #des-all thead th .vn { max-height:68px; font-size:10.5px; }
+            #des-all tr.da-m td { top:72px; padding:3px 10px; }
         }
         #des-all td.c.nt::after { content:none; }
         #des-all td.a { font-size:10px; color:var(--text-sec); background:var(--bg-card); border-left:2px solid var(--border); }
