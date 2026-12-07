@@ -11162,9 +11162,11 @@ body.dark-mode #xl-view { background: #fff; }
     // PC Pronto Soccorso: all'apertura chiede "Opero a nome di?" e scrive nella colonna di quella persona
     // Anche la CENTRALE (e il coordinatore senza colonna sua) opera così: sceglie il collega e scrive
     // nella sua colonna, anche se quel collega ha già il suo nome "in uso" su un altro telefono (come gli autisti).
-    function desIsCentrale() { return userIdentity === 'CENTRALE' || (typeof isCoordinator !== 'undefined' && isCoordinator && userIdentity !== PS_NAME && !prefMe()); }
+    // 07/12/2026 (Mat): anche gli accessi condivisi (CENTRALE 118 1 e 2, GUARDIOLA) scelgono il collega e scrivono nella sua colonna
+    function desIsShared() { return userIdentity !== PS_NAME && typeof meIsCentraleAcct === 'function' && meIsCentraleAcct(); }
+    function desIsCentrale() { return userIdentity === 'CENTRALE' || desIsShared() || (typeof isCoordinator !== 'undefined' && isCoordinator && userIdentity !== PS_NAME && !prefMe()); }
     function desIsPS() { return userIdentity === PS_NAME || desIsCentrale(); }
-    function desPSTag(long) { return desIsCentrale() ? (userIdentity === 'CENTRALE' ? 'CENTRALE' : 'COORDINATORE') : long ? 'PC PRONTO SOCCORSO' : 'PC PS'; }
+    function desPSTag(long) { return desIsCentrale() ? (userIdentity === 'CENTRALE' || desIsShared() ? String(userIdentity).toUpperCase() : 'COORDINATORE') : long ? 'PC PRONTO SOCCORSO' : 'PC PS'; }
     function desAll() { return desAdmin; }
     function desDKey(d) { return desKeyName(d.originalName || d.name); }
     function desDaysOf(d) { return (d && desData[desDKey(d)]) || {}; }
@@ -11280,7 +11282,12 @@ body.dark-mode #xl-view { background: #fff; }
         desListen();
         setTimeout(() => { if(desMode === 'tutti') { const t = document.getElementById('da-today'), sc = document.getElementById('des-scroll'); if(t && sc) sc.scrollTop = Math.max(0, t.offsetTop - 122); } desGuideFirst(); }, 60);
         setCurrentView('Ferie desiderate');
-        if(desIsPS()) { desPSOp = null; desRenderAll(true); setTimeout(() => desPSPick(), 250); }
+        if(desIsPS()) {
+            // 07/12/2026 (Mat): se in La mia pagina è già stato scelto l'operatore, si scrive subito a nome suo
+            const pre = desIsShared() && typeof meAsDriver === 'function' ? meAsDriver() : null;
+            desPSOp = pre ? pre.name : null; desPSOpAt = Date.now(); desRenderAll(true);
+            if(!pre) setTimeout(() => desPSPick(), 250); else desToast('Operi a nome di ' + pre.name + ': per un’altra persona tocca “cambia”');
+        }
         else if(!desMe()) {
             // non si sa ancora chi è: si chiede, poi si scrive solo nella sua colonna
             desPendingOpen = true;
@@ -11914,7 +11921,7 @@ body.dark-mode #xl-view { background: #fff; }
         const cur = desPSOperator(), sel = cur || (d ? d.name : '');
         const names = drivers.filter(x => !x.hidden).map(x => x.name);
         const sub = document.getElementById('dop-sub');
-        if(sub) sub.textContent = (desIsCentrale() ? (userIdentity === 'CENTRALE' ? 'Centrale' : 'Coordinatore') + ': scrivi le ferie di questo collega, anche se ha già il suo nome in uso sul telefono.' : 'PC Pronto Soccorso: scrivi nella colonna di questa persona.') + ' Il nome resta nello storico con data e ora';
+        if(sub) sub.textContent = (desIsCentrale() ? (desIsShared() ? userIdentity : userIdentity === 'CENTRALE' ? 'Centrale' : 'Coordinatore') + ': scrivi le ferie di questo collega, anche se ha già il suo nome in uso sul telefono.' : 'PC Pronto Soccorso: scrivi nella colonna di questa persona.') + ' Il nome resta nello storico con data e ora';
         document.getElementById('dop-list').innerHTML = names.map(n => `<button class="${n === sel ? 'on' : ''}" onclick="desPSChoose(this.dataset.n)" data-n="${esc(n)}">${esc(n)}</button>`).join('');
         m.style.display = 'flex'; setTimeout(() => m.classList.add('open'), 10);
     }
