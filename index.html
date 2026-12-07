@@ -9238,7 +9238,7 @@ body.dark-mode #xl-view { background: #fff; }
         return [
             // 28/11/2026 notte (critica): "La mia pagina" sta già nella barra in basso, qui non si ripete
             { id:'mine', icon:'event_available', label:'Ferie e conteggi', desc:'Ore, assenze, ferie desiderate e consigli', color:'#1d4ed8', children: [
-                { id:'conti', icon:'query_stats', label:'Conteggi', desc:'Ore, assenze ed equità dell’anno', color: MN_COLORS.ore, run: () => openHoursModal() },
+                { id:'conti', icon:'query_stats', label:'Conteggi', desc:'Assenze, ore ed equità dell’anno', color: MN_COLORS.ore, run: () => openAbsModal() },
                 { id:'desid', icon:'beach_access', label:'Ferie desiderate', desc:'Scrivi le ferie e i permessi che vorresti, nella tua colonna', color:'#16a34a', run: () => openDesiderate() },
                 { id:'ferie', icon:'tips_and_updates', label:'Quando fare ferie', desc:'Giorni e periodi consigliati per ferie e permessi', color:'#16a34a', run: () => openFerieAdvice() }
             ] },
@@ -9281,8 +9281,8 @@ body.dark-mode #xl-view { background: #fff; }
     // In cima a ognuna delle tre finestre c'è la stessa fila di schede: si passa dall'una
     // all'altra senza chiudere. Il tasto indietro del telefono chiude quella aperta.
     const CONTI = [
-        { k:'ore', id:'hours-modal', ic:'query_stats', l:'Ore', open: () => openHoursModal(), close: () => closeHoursModal() },
         { k:'assenze', id:'abs-modal', ic:'event_busy', l:'Assenze', open: () => openAbsModal(), close: () => closeAbsModal() },
+        { k:'ore', id:'hours-modal', ic:'query_stats', l:'Ore', open: () => openHoursModal(), close: () => closeHoursModal() },
         { k:'equita', id:'eq-modal', ic:'balance', l:'Equità', open: () => openEquity(), close: () => closeEquity() }
     ];
     function contiTabsInstall() {
@@ -14403,7 +14403,7 @@ body.dark-mode #xl-view { background: #fff; }
             if(!(r.dates[sb] || []).some(x => +x === +dd.date)) offDays.push(dd.date.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' (' + ((ABS_TYPES[sb] || {}).short || sb) + ')'); });
         const offHtml = offDays.length ? `<div class="abd-off"><span class="material-icons-round">info</span><div><b>${offDays.length} ${offDays.length === 1 ? 'giorno non conta' : 'giorni non contano'}</b> perché l’assenza cade su un giorno di riposo (nel giro P, M, N, smonto, riposo ogni 5 giorni uno è riposo): ${esc(offDays.slice(0, 12).join(', '))}${offDays.length > 12 ? '…' : ''}.</div></div>` : '';
         const counters = det.querySelector('.abd-counters');
-        if(counters) counters.outerHTML = `${absResHtml(r, Q)}<div class="abd-counters2">${card(Q.co, r.nextF ? `di cui ${r.nextF} ${r.nextF === 1 ? 'giorno' : 'giorni'} nel ${SHIFT_YEAR + 1} come ferie residue` : '')}${card(Q.sp, (r.counts.pn || 0) ? `di cui ${r.counts.pn} per permessi notte` : '')}${card(Q.pn)}${card(Q.pl)}</div>${offHtml}${absMonthChart(r)}`;
+        if(counters) counters.outerHTML = `${absResHtml(r, Q)}<div class="abd-counters2">${card(Q.co, r.nextF ? `di cui ${r.nextF} ${r.nextF === 1 ? 'giorno' : 'giorni'} nel ${SHIFT_YEAR + 1} come ferie residue` : '')}${card(Q.sp, (r.counts.pn || 0) ? `di cui ${r.counts.pn} per permessi notte` : '')}${card(Q.pn)}${card(Q.pl)}</div>${absMonthChart(r)}`;
     }
     // grafico mese per mese: colonne impilate per tipo di assenza
     function absMonthChart(r) {
