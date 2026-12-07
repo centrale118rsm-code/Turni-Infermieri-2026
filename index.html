@@ -2180,6 +2180,17 @@
         .note-flag { position:absolute; bottom:2px; right:2px; z-index:4; width:18px; height:18px; border-radius:6px; background:#0d9488; color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px var(--bg-card); pointer-events:none; }
         .note-flag .material-icons-round { font-size:12px; }
         .note-flag.done { background:#94a3b8; }
+        /* 07/12: @ nel messaggio della nota → lista operatori */
+        .note-at { display:none; margin-top:6px; border:1px solid var(--cc-line); border-radius:10px; background:var(--cc-surface); max-height:240px; overflow:auto; box-shadow:0 8px 22px rgba(0,0,0,.16); }
+        .note-at.show { display:block; }
+        .note-at button { display:flex; align-items:center; gap:8px; width:100%; padding:9px 12px; border:0; background:none; color:var(--cc-text); font:inherit; font-size:14px; font-weight:800; text-align:left; cursor:pointer; }
+        .note-at button .material-icons-round { font-size:18px; opacity:.55; }
+        .note-at button.on, .note-at button:hover { background:rgba(13,148,136,.12); }
+        .note-asop { display:flex; align-items:center; gap:6px; margin-top:6px; font-size:12.5px; color:var(--cc-muted, #64748b); }
+        .note-asop > .material-icons-round { font-size:17px; color:#0d9488; }
+        .note-asop b { color:var(--cc-text); }
+        .note-asop button { margin-left:auto; border:0; background:none; color:inherit; cursor:pointer; padding:2px; display:flex; }
+        .note-asop button .material-icons-round { font-size:18px; }
         .note-pref { display:inline-block; border-radius:999px; padding:1px 8px; font-size:0.68rem; font-weight:800; vertical-align:1px; }
         #note-modal { display:none; position:fixed; inset:0; z-index:7000; background:rgba(15,23,42,.55); align-items:center; justify-content:center; padding:16px; opacity:0; transition:opacity .18s; }
         #note-modal.open { opacity:1; }
@@ -14500,12 +14511,12 @@ body.dark-mode #xl-view { background: #fff; }
         const d = noteMeDriver(); key = String(key).toUpperCase();
         return key === prefOwner() || (!!d && (key === String(d.originalName).toUpperCase() || key === String(d.name).toUpperCase()));
     }
-    function noteMine(n) { return !!n && (n.author === 'COORD' ? noteIsCoord() : noteIsMe(n.author)); }
+    function noteMine(n) { return !!n && (n.author === 'COORD' ? noteIsCoord() : (noteIsMe(n.author) || (!!n.via && noteIsMe(n.via)))); }
     function noteForMe(n) { const t = noteTo(n); return t === 'ALL' || (t === 'COORD' ? noteIsCoord() : noteIsMe(t)); }
     function noteVisible(n) { return noteMine(n) || noteForMe(n); }
     function noteDriverOf(key) { const a = String(key || '').toUpperCase(); return drivers.find(d => String(d.originalName).toUpperCase() === a || String(d.name).toUpperCase() === a) || null; }
     function noteDriver(n) { return n.author === 'COORD' ? null : noteDriverOf(n.author); }
-    function noteName(n) { if(n.author === 'COORD') return 'Coordinatore' + (n.authorName ? ' (' + n.authorName + ')' : ''); const d = noteDriver(n); return d ? d.name : (n.author || '—'); }
+    function noteName(n) { if(n.author === 'COORD') return 'Coordinatore' + (n.authorName ? ' (' + n.authorName + ')' : ''); const d = noteDriver(n); return (d ? d.name : (n.author || '—')) + (n.via ? ' (da ' + n.via + ')' : ''); }
     function noteToName(n) { const t = noteTo(n); if(t === 'ALL') return 'tutti'; if(t === 'COORD') return 'il coordinatore'; const d = noteDriverOf(t); return d ? d.name : t; }
     function noteList(onlyVisible = true) { return Object.values(opNotes).filter(n => !onlyVisible || noteVisible(n)).sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || String(a.createdAt).localeCompare(String(b.createdAt))); }
     function notePrefChip(n) { const p = NOTE_PREFS[n.pref]; return p && noteTo(n) === 'COORD' ? `<span class="note-pref" style="background:${p.bg};color:${p.fg}">${p.label}</span>` : ''; }
@@ -14522,7 +14533,7 @@ body.dark-mode #xl-view { background: #fff; }
     function noteIndex() {
         if(noteIdxCache && noteIdxCache.v === opNotesVer && noteIdxCache.drv === drivers && noteIdxCache.who === prefOwner() + noteIsCoord()) return noteIdxCache.map;
         const map = {};
-        noteList().forEach(n => { if(!n.date) return; const d = noteColumn(n); if(!d) return; ((map[n.date] = map[n.date] || {})[d.idx] = map[n.date][d.idx] || []).push(n); });
+        noteList().forEach(n => { if(!n.date) return; const d = noteColumn(n), k = d ? d.idx : '_day'; ((map[n.date] = map[n.date] || {})[k] = map[n.date][k] || []).push(n); });   // 07/12: senza colonna → segno sulla data
         noteIdxCache = { v: opNotesVer, drv: drivers, who: prefOwner() + noteIsCoord(), map };
         return map;
     }
@@ -14596,7 +14607,8 @@ body.dark-mode #xl-view { background: #fff; }
         if(!asCoord && prefOwner() === 'OSPITE') { ccToast('Per scrivere una nota scegli prima chi sei.', true); return; }
         const t0 = n ? noteTo(n) : (asCoord ? 'ALL' : 'COORD');
         noteEditCtx = { iso: n ? n.date || '' : (iso || ''), id: n ? n.id : null, pref: n ? n.pref || '' : '', asCoord,
-            kind: t0 === 'COORD' ? 'COORD' : (t0 === 'ALL' ? 'ALL' : 'ONE'), who: t0 !== 'COORD' && t0 !== 'ALL' ? t0 : '', push: n ? !!n.push : true, hl: n ? n.hl || '' : '' };
+            kind: t0 === 'COORD' ? 'COORD' : (t0 === 'ALL' ? 'ALL' : 'ONE'), who: t0 !== 'COORD' && t0 !== 'ALL' ? t0 : '', push: n ? !!n.push : true, hl: n ? n.hl || '' : '',
+            asOp: n ? (n.via ? n.author : '') : (!asCoord && typeof meAsDriver === 'function' && meAsDriver() ? meAsDriver().originalName : ''), atQ: null, atSel: 0 };
         let el = document.getElementById('note-modal');
         if(!el) {
             el = document.createElement('div'); el.id = 'note-modal'; el.className = 'cc-scope';
@@ -14620,7 +14632,9 @@ body.dark-mode #xl-view { background: #fff; }
                 <div id="note-ev-box" class="note-ev-box" style="${c.kind === 'ALL' ? '' : 'display:none'}"><label class="note-lbl">Fai lampeggiare il giorno sul calendario <small>(facoltativo, serve il giorno)</small></label>
                 <div class="note-evc">${Object.keys(NOTE_EV_COLORS).map(k => `<button data-c="${k}" class="${c.hl === k ? 'on' : ''}" style="--ev:${NOTE_EV_COLORS[k]}" onclick="noteSetEv('${k}')" title="${k}"><span></span>${k}</button>`).join('')}</div></div>
                 <label class="note-lbl" for="note-text">Messaggio</label>
-                <textarea id="note-text" maxlength="500" rows="4">${esc(n ? n.text : '')}</textarea>
+                <textarea id="note-text" maxlength="500" rows="4" oninput="noteAtInput(this)" onkeydown="noteAtKey(event)" onblur="setTimeout(noteAtHide, 150)">${esc(n ? n.text : '')}</textarea>
+                <div id="note-at" class="note-at" role="listbox"></div>
+                <div id="note-asop" class="note-asop"></div>
                 <label class="note-push" id="note-push-box"><input type="checkbox" id="note-push" ${c.push ? 'checked' : ''} onchange="noteEditCtx.push=this.checked;noteEdPriv()"><span class="material-icons-round">notifications_active</span><span><b>Invia notifica sul telefono</b><small id="note-push-t"></small></span></label>
                 <p class="note-priv"><span class="material-icons-round">lock</span><span id="note-priv-t"></span></p>
                 ${n ? `<p class="note-st">${esc(noteStatusTxt(n))}</p>` : ''}
@@ -14629,9 +14643,53 @@ body.dark-mode #xl-view { background: #fff; }
             <div class="note-foot">${n ? `<button class="cc-btn danger" onclick="noteDelete('${n.id}')"><span class="material-icons-round">delete</span>Elimina</button>` : ''}<span class="cc-spacer"></span>
                 <button class="cc-btn" onclick="noteCloseEditor()">Annulla</button><button class="cc-btn primary" onclick="noteSave()"><span class="material-icons-round">send</span>${n ? 'Salva' : 'Invia'}</button></div>
         </div>`;
-        noteEdPriv();
+        noteEdPriv(); noteAsOpUi();
         el.style.display = 'flex'; requestAnimationFrame(() => el.classList.add('open'));
         setTimeout(() => { const t = document.getElementById('note-text'); if(t && !n) t.focus(); }, 120);
+    }
+    // ── 07/12/2026 (Mat): "@" nel messaggio → lista operatori, la nota risulta scritta da chi scegli ──
+    // Serve dagli accessi condivisi (CENTRALE 118 1 e 2, GUARDIOLA, PRONTO SOCCORSO) o da chi non è in elenco:
+    // la nota prende come autore l'operatore scelto (compare nella sua colonna del calendario) e tiene
+    // traccia di chi l'ha scritta davvero (campo via, es. "CENTRALE 118 1").
+    function noteCanAsOp() { const c = noteEditCtx; return !!c && !c.asCoord && prefOwner() !== 'OSPITE' && ((typeof meIsCentraleAcct === 'function' && meIsCentraleAcct()) || !noteMeDriver()); }
+    function noteAsOpUi() {
+        const box = document.getElementById('note-asop'), c = noteEditCtx; if(!box || !c) return;
+        if(!noteCanAsOp()) { box.innerHTML = ''; box.style.display = 'none'; return; }
+        box.style.display = '';
+        const d = c.asOp ? noteDriverOf(c.asOp) : null;
+        box.innerHTML = d ? `<span class="material-icons-round">badge</span><span>Firmata da <b>${esc(d.name)}</b> · scritta da ${esc(prefOwner())}</span><button type="button" onclick="noteAsOpClear()" aria-label="Togli"><span class="material-icons-round">close</span></button>`
+            : `<span class="material-icons-round">alternate_email</span><span>Scrivi <b>@</b> e il cognome per firmarla a nome di un operatore (es. @Ticchi)</span>`;
+    }
+    function noteAsOpClear() { vibrate(); if(noteEditCtx) noteEditCtx.asOp = ''; noteAsOpUi(); }
+    function noteAtList(q) {
+        q = String(q || '').toUpperCase();
+        return drivers.filter(d => !d.hidden && !d.test && (!q || String(d.name).toUpperCase().includes(q) || String(d.originalName).toUpperCase().includes(q)))
+            .sort((a, b) => { const sa = String(a.name).toUpperCase().startsWith(q) ? 0 : 1, sb = String(b.name).toUpperCase().startsWith(q) ? 0 : 1; return sa - sb || a.name.localeCompare(b.name, 'it', { sensitivity: 'base' }); }).slice(0, 8);
+    }
+    function noteAtHide() { const b = document.getElementById('note-at'); if(b) { b.classList.remove('show'); b.innerHTML = ''; } if(noteEditCtx) noteEditCtx.atQ = null; }
+    function noteAtInput(ta) {
+        const c = noteEditCtx; if(!c || !noteCanAsOp()) return;
+        const m = ta.value.slice(0, ta.selectionStart).match(/(^|\s)@([^\s@]{0,24})$/);
+        if(!m) { noteAtHide(); return; }
+        const list = noteAtList(m[2]); if(!list.length) { noteAtHide(); return; }
+        c.atQ = m[2]; c.atSel = Math.min(c.atSel || 0, list.length - 1);
+        const b = document.getElementById('note-at');
+        b.innerHTML = list.map((d, k) => `<button type="button" role="option" class="${k === c.atSel ? 'on' : ''}" onmousedown="event.preventDefault()" onclick="noteAtPick(${d.idx})"><span class="material-icons-round">person</span>${esc(d.name)}</button>`).join('');
+        b.classList.add('show');
+    }
+    function noteAtKey(e) {
+        const c = noteEditCtx, b = document.getElementById('note-at'); if(!c || c.atQ === null || !b || !b.classList.contains('show')) return;
+        const list = noteAtList(c.atQ); if(!list.length) return;
+        if(e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); c.atSel = (c.atSel + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length; noteAtInput(e.target); }
+        else if(e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); noteAtPick(list[c.atSel || 0].idx); }
+        else if(e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); noteAtHide(); }
+    }
+    function noteAtPick(i) {
+        const c = noteEditCtx, d = drivers.find(x => x.idx === i), ta = document.getElementById('note-text'); if(!c || !d || !ta) return;
+        vibrate();
+        const pos = ta.selectionStart, before = ta.value.slice(0, pos).replace(/(^|\s)@[^\s@]{0,24}$/, '$1'), after = ta.value.slice(pos).replace(/^\s+/, before && !/\s$/.test(before) ? ' ' : '');
+        ta.value = before + after; ta.focus(); try { ta.setSelectionRange(before.length, before.length); } catch(e) {}
+        c.asOp = d.originalName; c.atSel = 0; noteAtHide(); noteAsOpUi();
     }
     function noteEdPriv() {
         const c = noteEditCtx, t = document.getElementById('note-priv-t'); if(!c || !t) return;
@@ -14660,12 +14718,15 @@ body.dark-mode #xl-view { background: #fff; }
         if(!text && !pref) { ccToast('Scrivi il messaggio' + (c.kind === 'COORD' ? ' o scegli una preferenza.' : '.'), true); return; }
         if(c.kind === 'ONE' && !c.who) { ccToast('Scegli il collega a cui mandarla.', true); return; }
         if(c.kind === 'ALL' && c.hl && !c.iso) { ccToast('Per farla lampeggiare scegli il giorno.', true); return; }
+        const asOp = noteCanAsOp() && c.asOp ? noteDriverOf(c.asOp) : null;   // 07/12: firmata con @ a nome di un operatore
+        if(asOp && c.kind === 'ONE' && c.who === asOp.originalName) { ccToast('La nota è firmata da ' + asOp.name + ': scegli un altro collega a cui mandarla.', true); return; }
         vibrate();
         const now = new Date().toISOString(), old = c.id ? opNotes[c.id] : null, me = noteMeDriver();
         const id = c.id || ('n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
         // una nota cambiata torna "nuova": chi la riceve deve rileggerla
-        const val = { author: c.asCoord ? 'COORD' : (me ? me.originalName : prefOwner()), to: c.kind === 'ONE' ? c.who : c.kind, date: c.iso || '', text, pref, status: 'nuova', createdAt: old ? old.createdAt : now, updatedAt: now, push: c.kind !== 'COORD' && !!c.push, hl: c.kind === 'ALL' && c.iso ? c.hl || '' : '' };
+        const val = { author: c.asCoord ? 'COORD' : asOp ? asOp.originalName : (me ? me.originalName : prefOwner()), to: c.kind === 'ONE' ? c.who : c.kind, date: c.iso || '', text, pref, status: 'nuova', createdAt: old ? old.createdAt : now, updatedAt: now, push: c.kind !== 'COORD' && !!c.push, hl: c.kind === 'ALL' && c.iso ? c.hl || '' : '' };
         if(c.asCoord) val.authorName = (userIdentity && userIdentity !== 'Ospite') ? userIdentity : (coordinatorName || '');
+        if(asOp) val.via = prefOwner();
         noteCloseEditor();
         if(noteWrite(id, val)) ccToast(old ? 'Nota aggiornata' : 'Nota inviata a ' + noteToName(val));
     }
@@ -20351,7 +20412,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(chk && chk.day.length) dateClass += ' chk-warn';
         const nev = typeof noteEvDateAttrs === 'function' ? noteEvDateAttrs(ymd(dateObj)) : null;   // 04/12: evento per tutti, il giorno lampeggia
         if(nev) dateClass += nev.cls;
-        let html = `<td class="${dateClass}"${nev ? nev.style : ''}${coordEditModeActive ? ` onclick="if(coordCellTool==='hl')dmToggle(${i})"` : ` onclick="event.stopPropagation();dayStaffOpen(${i})"`}${chk && chk.day.length ? ` title="${esc(chk.day.join(' \u00b7 '))}"` : nev ? ` title="${esc(nev.title)}"` : ''}>${dNum}<small>${dayWeek}</small>${nev ? nev.tag : ''}${holidayName?`<div class="holiday-name">${String(holidayName).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase())}</div>`:""}<div class="day-staff-counts"><span class="${mClass}" title="Operatori mattina">M<b>${countM}</b></span><span class="${pClass}" title="Operatori pomeriggio">P<b>${countP}</b></span>${nightBadge}</div></td>`;
+        let html = `<td class="${dateClass}"${nev ? nev.style : ''}${coordEditModeActive ? ` onclick="if(coordCellTool==='hl')dmToggle(${i})"` : ` onclick="event.stopPropagation();dayStaffOpen(${i})"`}${chk && chk.day.length ? ` title="${esc(chk.day.join(' \u00b7 '))}"` : nev ? ` title="${esc(nev.title)}"` : ''}>${typeof noteFlagHtml === 'function' ? noteFlagHtml(ymd(dateObj), '_day') : ''}${dNum}<small>${dayWeek}</small>${nev ? nev.tag : ''}${holidayName?`<div class="holiday-name">${String(holidayName).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase())}</div>`:""}<div class="day-staff-counts"><span class="${mClass}" title="Operatori mattina">M<b>${countM}</b></span><span class="${pClass}" title="Operatori pomeriggio">P<b>${countP}</b></span>${nightBadge}</div></td>`;
 
         let prevRow = finalData[i-1];
         const isoDate = ymd(dateObj); fmtDateCtx = isoDate;
