@@ -10363,9 +10363,9 @@ body.dark-mode #xl-view { background: #fff; }
         if(today.getFullYear() === SHIFT_YEAR) return today;
         return today.getFullYear() > SHIFT_YEAR ? new Date(SHIFT_YEAR,11,31) : new Date(SHIFT_YEAR,0,1);
     }
-    function computeDriverBalance(driverIdx) {
+    function computeDriverBalance(driverIdx, refAt) {   // refAt: saldo a quella data (es. 31/12), se no ad oggi
         const days = buildDaysIndex();
-        let refDate = refDateForBalance();
+        let refDate = refAt || refDateForBalance();
         let elapsed = days.filter(dd => dd.date <= refDate);
         const drv = getDriverByIdx(driverIdx);
         if(drv && drv.virtual) { // operatore aggiunto a mano: il saldo parte dal primo giorno con un turno
@@ -10375,7 +10375,46 @@ body.dark-mode #xl-view { background: #fff; }
         if(!elapsed.length) return 0;
         let worked = elapsed.reduce((s,dd)=>s+computeDayInfo(dd.rowIdx,driverIdx).minutes,0);
         let target = contractMinutesFor(getContractHours(driverIdx), elapsed.map(dd => dd.date), driverIdx);
-        return worked - target;
+        return worked - target + (drv && drv.virtual ? 0 : hoursStartOffset(driverIdx));
+    }
+    // saldo di partenza: il saldo di fine anno prima salvato dall'app (dal 2027; il 2026 parte da zero)
+    function hoursStartOffset(driverIdx) { return hoursCarryMinutes(driverIdx); }
+
+    // ═══ SALDO ORE DA UN ANNO ALL'ALTRO (07/12/2026, Mat: "tutto automatico, niente a mano") ═══
+    // Il saldo al 31/12 di ogni persona, con i turni messi, si salva da solo nel documento anno_AAAA
+    // (campo saldoFine, in minuti): lo aggiornano l'app e il motore a ogni cambio dei turni e di nuovo
+    // la chiusura dell'anno a capodanno. Nell'anno dopo il Conteggio orario parte da quel saldo.
+    let hoursCarry = { year: null, by: {} }, hoursCarryLoading = null, saldoFineLast = null;
+    function yearEndSaldi() {
+        const out = {}, end = new Date(SHIFT_YEAR, 11, 31);
+        drivers.forEach(d => { if(!d.test) out[d.originalName] = Math.round(computeDriverBalance(d.idx, end)); });
+        return out;
+    }
+    function hoursCarryMinutes(driverIdx) {
+        const y = SHIFT_YEAR - 1, d = getDriverByIdx(driverIdx);
+        if(hoursCarry.year !== y) { loadHoursCarry(y); return 0; }
+        return d && !d.virtual ? (Number(hoursCarry.by[d.originalName]) || 0) : 0;
+    }
+    function loadHoursCarry(y) {
+        if(hoursCarryLoading === y || typeof db === 'undefined' || !db || !fbReady) return;
+        hoursCarryLoading = y;
+        cfgRef('anno_' + y).get().then(doc => {
+            if(SHIFT_YEAR - 1 !== y) return;
+            hoursCarry = { year: y, by: (doc.exists && (doc.data() || {}).saldoFine) || {} };
+            if(Object.keys(hoursCarry.by).length && typeof refreshAfterRemoteOverrides === 'function') refreshAfterRemoteOverrides();
+        }).catch(e => { hoursCarryLoading = null; console.warn('Saldo ore dell\'anno prima non letto:', e); });
+    }
+    function publishSaldoFine() {
+        if(!fbReady || !appBooted || isViewingArchive() || !finalData.length || !fbMonthsReady()) return;
+        if(dataSourceMode !== 'firebase' || SHIFT_YEAR !== activeYear) return;
+        const y = SHIFT_YEAR, by = yearEndSaldi(), json = stableJson(by);
+        if(json === saldoFineLast) return;
+        cfgRef('anno_' + y).get().then(doc => {
+            const x = doc.exists ? (doc.data() || {}) : {};
+            saldoFineLast = json;
+            if(x.closedAt || stableJson(x.saldoFine || {}) === json) return;   // anno già chiuso: resta il saldo della chiusura
+            return cfgRef('anno_' + y).set({ year: y, saldoFine: by, saldoFineAt: new Date().toISOString() }, { merge: true });
+        }).catch(e => console.warn('Saldo di fine anno non salvato:', e));
     }
 
     // ── Consigli IA (motore di regole locale, nessuna chiamata esterna) ─────
@@ -15104,7 +15143,7 @@ body.dark-mode #xl-view { background: #fff; }
         // per persona, su tutto l'anno: minuti lavorati / di assenza, totale settimana, saldo progressivo, ore del mese
         const data = people.map(d => {
             const ch = getContractHours(d.idx), sp = hsSpan(all, d.idx), perDay = ch * 60 / CONTRACT_WORKDAYS;
-            let cum = 0, weekTot = 0; const byRow = {}, weekEnd = {}, balAfter = {}, month = {};
+            let cum = hoursStartOffset(d.idx), weekTot = 0; const byRow = {}, weekEnd = {}, balAfter = {}, month = {};
             all.forEach((dd, i) => {
                 const info = computeDayInfo(dd.rowIdx, d.idx), inS = dd.date >= sp.first && dd.date <= sp.last;
                 const work = info.justified ? 0 : (info.minutes || 0), abs = info.justified ? (info.minutes || 0) : 0;
@@ -15481,6 +15520,7 @@ body.dark-mode #xl-view { background: #fff; }
     // JSON con le chiavi in ordine: Firestore restituisce le mappe in un ordine diverso
     function stableJson(o) { return JSON.stringify(o, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((a, x) => (a[x] = v[x], a), {}) : v); }
     function publishSaldi() {
+        try { publishSaldoFine(); } catch(e) { console.warn(e); }   // anche il motore: saldo ore al 31/12
         if(SERVER_MODE || !fbReady || !appBooted || isViewingArchive() || !finalData.length || !fbMonthsReady()) return;
         const all = buildDaysIndex(), operatori = {}, plOre = {};
         drivers.forEach(d => {
@@ -16281,7 +16321,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(!elapsed.length) { statusEl.innerHTML = ""; document.getElementById('hc-projection').innerHTML = ""; return; }
         let workedSoFar = elapsed.reduce((s,dd)=>s+computeDayInfo(dd.rowIdx,driverIdx).minutes,0);
         let targetSoFar = contractMinutesFor(getContractHours(driverIdx), elapsed.map(dd => dd.date), driverIdx);
-        let delta = workedSoFar - targetSoFar;
+        let delta = workedSoFar - targetSoFar + hoursStartOffset(driverIdx);
         // 02/12/2026 (revisione): sotto -2 h si consiglia un turno in più, sopra +4 h un riposo in più
         // (stesse soglie dei Consigli); in mezzo è "in pari" e il riquadro non è rosso.
         const low = delta <= -AI_THRESHOLD_LOW, high = delta >= AI_THRESHOLD_HIGH;
@@ -17107,7 +17147,7 @@ body.dark-mode #xl-view { background: #fff; }
             const archived = (s.data().archivedYears || []).map(Number);
             const months = [];
             for(let m = 0; m < CO_CARRY_MONTHS; m++) months.push(await t.get(cfgRef(monthDocName(next, m))));
-            t.set(cfgRef('anno_' + from), { year: from, baseNames: header, contract: operatorConfig.contract || {}, allow: operatorConfig.allow || {}, removed: operatorConfig.removed || {}, nameOverrides, closedAt: now, closedBy: auto ? 'capodanno automatico · ' + whoAmI() : whoAmI() });
+            t.set(cfgRef('anno_' + from), { year: from, baseNames: header, contract: operatorConfig.contract || {}, allow: operatorConfig.allow || {}, removed: operatorConfig.removed || {}, nameOverrides, closedAt: now, closedBy: auto ? 'capodanno automatico · ' + whoAmI() : whoAmI() , saldoFine: yearEndSaldi(), saldoFineAt: now});
             t.update(cfgRef('settings'), { activeYear: next, archivedYears: [...new Set(archived.concat([from]))], operatorConfig: Object.assign({}, operatorConfig, { baseNames: newBase, added: [], removed: {}, allow: {} }) });
             let conv = 0;
             months.forEach((doc, m) => {
