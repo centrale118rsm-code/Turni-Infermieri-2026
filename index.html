@@ -10553,9 +10553,21 @@ body.dark-mode #xl-view { background: #fff; }
     // codice del turno lavorato: vuoto per le assenze (malattia "m" e permesso "p" hanno
     // lo stesso codice della mattina e del pomeriggio dei diurnisti)
     function workCode(rowIdx, idx) { const i = computeDayInfo(rowIdx, idx); return i.justified ? '' : i.code; }
+    // 07/12/2026: i controlli guardano anche i mesi dell'anno dopo già nel calendario (es. gennaio):
+    // prima si fermavano al 31/12 e da dicembre i "prossimi 30 giorni" non vedevano i buchi di gennaio.
+    function checkDaysIndex() {
+        const list = buildDaysIndex();
+        for(let r = 1; r < finalData.length; r++) {
+            if(shiftRowYear(r) !== SHIFT_YEAR + 1) continue;
+            const row = finalData[r], mIdx = MONTH_MAP[row[0].v], dNum = parseInt(row[1].v);
+            if(mIdx === undefined || isNaN(dNum)) continue;
+            list.push({ rowIdx:r, month:row[0].v, monthIdx:mIdx, day:dNum, date:new Date(SHIFT_YEAR + 1, mIdx, dNum) });
+        }
+        return list;
+    }
     function dayChecks() {
         if(dayChecksCache) return dayChecksCache;
-        const days = buildDaysIndex(), rows = {}, R = repData();
+        const days = checkDaysIndex(), rows = {}, R = repData();
         const get = r => rows[r] = rows[r] || { day: [], cells: {} };
         const flag = (r, idx, msg, err) => { const x = get(r); const c = x.cells[idx] = x.cells[idx] || { msgs: [], err: false }; c.msgs.push(msg); if(err) c.err = true; };
         const active = drivers.filter(d => !d.hidden);
