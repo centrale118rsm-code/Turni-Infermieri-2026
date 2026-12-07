@@ -6595,9 +6595,11 @@ body.dark-mode #xl-view { background: #fff; }
     // o simulare un dipendente ('dip': niente coordinatore né admin, avvisi solo personali, colonna TESTER).
     function testerMode() { try { return localStorage.getItem('tester_mode') || ''; } catch(e) { return ''; } }
     // 07/12/2026 (Mat): BARBIERI (account autisti) nell'app infermieri è come il TESTER con autorizzazioni illimitate:
-    // coordinatore, Area Coordinatore e desiderate senza password, Pannello admin. Le chat e le note private tra colleghi restano private.
+    // coordinatore (avvisi e note per il coordinatore) e Pannello admin; per modificare i turni serve l'accesso come coordinatore (07/12 pomeriggio). Le chat e le note private tra colleghi restano private.
     function matAdmin() { try { if(typeof userIdentity === 'undefined' || userIdentity !== 'BARBIERI') return false; const a = JSON.parse(localStorage.getItem('acct118_prova') || 'null'); return !!a && a.team === 'aut' && a.name === 'BARBIERI' && a.view !== 'fam'; } catch(e) { return false; } }
-    function isTester() { return matAdmin() || (typeof userIdentity !== 'undefined' && userIdentity === TEST_OP && testerMode() !== 'dip'); }
+    function isTester() { return matAdmin() || testerFull(); }
+    // 07/12/2026 (Mat): solo il TESTER vero entra nell'Area Coordinatore (modifica turni) e nelle desiderate da admin senza password; BARBIERI deve fare l'accesso come coordinatore
+    function testerFull() { return typeof userIdentity !== 'undefined' && userIdentity === TEST_OP && testerMode() !== 'dip'; }
     let testerAsking = false;
     async function testerChooseMode(force) {
         if(testerAsking || typeof userIdentity === 'undefined' || userIdentity !== TEST_OP || typeof ccDialog !== 'function') return;
@@ -7684,7 +7686,7 @@ body.dark-mode #xl-view { background: #fff; }
     // quella del coordinatore apre l'area coordinatore.
     function openAdminLoginModal() {
         closeMenu();
-        if(typeof isTester === 'function' && isTester()) { setTimeout(() => openCoordConsole(), 200); return; }   // 04/12/2026 (Mat): TESTER entra senza password
+        if(typeof testerFull === 'function' && testerFull()) { setTimeout(() => openCoordConsole(), 200); return; }   // 04/12/2026 (Mat): TESTER entra senza password
         document.getElementById('admin-pw-input').value = "";
         document.getElementById('admin-pw-error').innerText = "";
         const coordIn = typeof isCoordLoggedIn === 'function' && isCoordLoggedIn();
@@ -12452,7 +12454,7 @@ body.dark-mode #xl-view { background: #fff; }
     function desAdminOpen() {
         document.getElementById('des-mode-menu').classList.remove('open');
         if(desAdmin) { desAdminExit(); return; }
-        if(typeof isTester === 'function' && isTester()) { desAdmin = true; vibrate(); desRenderAll(false); desToast('Admin: puoi modificare le desiderate di tutti'); if(desMode === 'anno') desSetMode('tutti'); return; }   // 04/12/2026: TESTER senza password
+        if(typeof testerFull === 'function' && testerFull()) { desAdmin = true; vibrate(); desRenderAll(false); desToast('Admin: puoi modificare le desiderate di tutti'); if(desMode === 'anno') desSetMode('tutti'); return; }   // 04/12/2026: TESTER senza password
         const m = document.getElementById('des-admin'); document.getElementById('da-pw').value = ''; document.getElementById('da-err').textContent = '';
         m.style.display = 'flex'; setTimeout(() => { m.classList.add('open'); document.getElementById('da-pw').focus(); }, 10);
     }
@@ -17509,8 +17511,8 @@ body.dark-mode #xl-view { background: #fff; }
         updateCoordExitBtn();
         if(opNotesVer) notesAfterChange();   // le note degli operatori si vedono solo da coordinatore
     }
-    function isCoordLoggedIn() { if(isTester()) return true; try { return sessionStorage.getItem(COORD_SESSION_KEY) === coordToken('coord-ok-v2'); } catch(e) { return false; } }
-    function updateCoordExitBtn() { document.body.classList.toggle('coord-session', isCoordLoggedIn()); document.body.classList.toggle('is-tester', typeof isTester === 'function' && isTester()); }
+    function isCoordLoggedIn() { if(testerFull()) return true; try { return sessionStorage.getItem(COORD_SESSION_KEY) === coordToken('coord-ok-v2'); } catch(e) { return false; } }
+    function updateCoordExitBtn() { document.body.classList.toggle('coord-session', isCoordLoggedIn()); document.body.classList.toggle('is-tester', typeof testerFull === 'function' && testerFull()); }
     document.addEventListener('DOMContentLoaded', updateCoordExitBtn);
     // Pulsante rosso nella barra: esce subito (chiedendo prima delle modifiche non salvate).
     // Pulsante "Modifica turni" nella barra: apre subito il calendario in modifica
