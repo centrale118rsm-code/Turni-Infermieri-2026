@@ -3920,6 +3920,16 @@ body:not(.cal-compact) #main-table .rep-bar-seg, body:not(.cal-compact) #cell-pr
 .nq-row.fh { grid-template-columns:92px 1fr 40px 66px; }
 .nq-fh { font-size:.8rem; font-weight:800; text-align:center; padding:3px 6px; border-radius:8px; border:1px solid rgba(219,39,119,.4); background:rgba(219,39,119,.1); color:#be185d; font-variant-numeric:tabular-nums; white-space:nowrap; }
 body.dark-mode .nq-fh { color:#f9a8d4; }
+.nq-row.fh { cursor:pointer; }
+.nq-row.fh.open { background:rgba(219,39,119,.08); }
+.nq-fl { margin:2px 4px 8px; padding:6px 10px; border-left:3px solid #db2777; background:var(--bg); border-radius:0 10px 10px 0; }
+.nq-fl-r { display:grid; grid-template-columns:minmax(110px,auto) 1fr auto; gap:8px; align-items:center; padding:5px 0; border-bottom:1px dashed var(--border); font-size:.8rem; }
+.nq-fl-r:last-of-type { border-bottom:none; }
+.nq-fl-d { font-weight:700; text-transform:capitalize; }
+.nq-fl-d small { display:block; font-size:.7rem; color:#db2777; font-weight:800; text-transform:none; }
+.nq-fl-w { color:var(--text-sec); }
+.nq-fl-r b { font-variant-numeric:tabular-nums; }
+.nq-fl-t, .nq-fl-e { font-size:.75rem; color:var(--text-sec); font-weight:700; padding-top:4px; }
 /* classifica: bottoni delle voci e riquadro della media */
 .nq-chips { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:6px; }
 .nq-chips button { display:flex; align-items:center; gap:6px; padding:9px 10px; border-radius:12px; border:1px solid var(--border); background:var(--bg-card); color:var(--text-main); font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; text-align:left; }
@@ -14545,6 +14555,15 @@ body.dark-mode #xl-view { background: #fff; }
     // 09/12/2026 (Mat): ore di festivo = solo le ore lavorate DENTRO il giorno festivo (00:00-24:00).
     // Notte del festivo: 19:45-24 (4:15); notte della vigilia: lo smonto 00-07:20 cade sul festivo (7:20).
     // Diurnisti e ore scritte a mano: le ore della casella. Il giorno conta nel numero dei festivi se ci sono ore (anche solo lo smonto).
+    // 09/12/2026 (Mat): toccando una persona in Equità › Festivi si vede quando li ha fatti
+    function festDayLabel(info, works) {
+        const N = { 'M': 'Mattina', 'P': 'Pomeriggio', 'N': 'Notte (19:45-24)', 'M+N': 'Mattina + notte', 'm': 'Diurno mattina', 'p': 'Diurno pomeriggio', 'SM': 'Smonto (00-07:20)', 'S': 'Smonto (00-07:20)', 'STR': 'Ore a mano' };
+        if(!works && info.justified) return 'Smonto (00-07:20), poi ' + String(info.label || '').toLowerCase();
+        let t = N[info.code] || String(info.label || info.code || '');
+        if(info.nightTail && works) t = 'Smonto + ' + t.toLowerCase();
+        if(info.manual && info.code !== 'STR') t += ' · ore a mano';
+        return t;
+    }
     function festDayMinutes(rowIdx, colIdx, info, works) {
         if(works || info.code === 'SM' || info.code === 'S' || info.code === 'STR') return info.minutes || 0;
         if(info.justified && !info.pnTail && prevPlainNight(rowIdx, colIdx)) return minutesFromRange(SCHEDULE["SM"]);   // assenza sul festivo dopo una notte: lo smonto conta
@@ -14560,7 +14579,7 @@ body.dark-mode #xl-view { background: #fff; }
         const all = buildDaysIndex(), days = eqPeriod === 'oggi' ? all.filter(dd => dd.date <= today) : all;
         const R = repData(), me = prefMe();
         const rows = drivers.filter(d => !d.hidden).map(d => {
-            const r = { d, isMe: !!me && me.idx === d.idx, notti: 0, dom: 0, sab: 0, we: 0, fest: 0, festH: 0, repT: 0, repF: 0, repH: 0, repCop: 0, worked: 0, active: false };
+            const r = { d, isMe: !!me && me.idx === d.idx, notti: 0, dom: 0, sab: 0, we: 0, fest: 0, festH: 0, festList: [], repT: 0, repF: 0, repH: 0, repCop: 0, worked: 0, active: false };
             days.forEach(dd => {
                 const info = computeDayInfo(dd.rowIdx, d.idx); r.worked += info.minutes || 0; if(info.code) r.active = true;
                 const c = info.justified ? '' : info.code;
@@ -14570,7 +14589,7 @@ body.dark-mode #xl-view { background: #fff; }
                     if(g === 0) r.dom++; if(g === 6) r.sab++;
                     if(c === 'N' || c === 'M+N') r.notti++;
                 }
-                if(HOLIDAYS[`${dd.monthIdx}-${dd.day}`]) { const fm = festDayMinutes(dd.rowIdx, d.idx, info, works); r.festH += fm; if(fm > 0) r.fest++; }   // 09/12/2026 (Mat): festivo = ha lavorato dentro il giorno festivo (anche lo smonto)
+                if(HOLIDAYS[`${dd.monthIdx}-${dd.day}`]) { const fm = festDayMinutes(dd.rowIdx, d.idx, info, works); r.festH += fm; if(fm > 0) { r.fest++; r.festList.push({ date: dd.date, name: HOLIDAYS[`${dd.monthIdx}-${dd.day}`], what: festDayLabel(info, works), min: fm }); } }   // 09/12/2026 (Mat): festivo = ha lavorato dentro il giorno festivo (anche lo smonto)
                 const iso = ymd(dd.date);
                 if(R.tit[iso] === d.originalName) { r.repT++; if(repIsFestive(iso)) r.repF++; }
                 (repBaseDays(R)[iso] || []).forEach((who, s) => { if(who === d.originalName) r.repH += REP_SLOTS[s].minutes; });   // ore inserite dal coordinatore
@@ -22074,7 +22093,15 @@ body.coord-edit-mode #as-ticker, body.cal-overview #as-ticker { display:none !im
     const nqAvg = (c, rows) => { const set = c.doers ? rows.filter(r => r[c.k] > 0) : rows; return set.length ? set.reduce((a, r) => a + r[c.k], 0) / set.length : 0; };
     // livello rispetto alla media: 'hi' oltre +20%, 'lo' oltre −20%
     const nqLvl = (c, v, a) => { if(c.signed) return Math.abs(v) < 30 ? '' : (v < 0 ? 'neg' : 'pos'); if(c.doers && !v) return ''; if(!(a > 0)) return ''; const q = v / a; return q >= 1.2 ? 'hi' : (q <= 0.8 ? 'lo' : ''); };
-    function nqSetMetric(k) { vibrate(); nqMetric = k; renderEquity(); }
+    // 09/12/2026 (Mat): toccando una persona nei Festivi si apre l'elenco dei giorni festivi fatti
+    let nqFestOpen = null;
+    function nqFestToggle(idx) { vibrate(); nqFestOpen = nqFestOpen === idx ? null : idx; renderEquity(); }
+    function nqFestListHtml(r) {
+        const L = r.festList || [];
+        if(!L.length) return `<div class="nq-fl"><div class="nq-fl-e">Nessun festivo lavorato nel periodo.</div></div>`;
+        return `<div class="nq-fl">${L.map(x => `<div class="nq-fl-r"><span class="nq-fl-d">${esc(x.date.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}<small>${esc(x.name || '')}</small></span><span class="nq-fl-w">${esc(x.what)}</span><b>${fmtHM(x.min)} h</b></div>`).join('')}<div class="nq-fl-t">${L.length} ${L.length === 1 ? 'festivo' : 'festivi'} · ${fmtHM(r.festH || 0)} h</div></div>`;
+    }
+    function nqSetMetric(k) { vibrate(); nqMetric = k; nqFestOpen = null; renderEquity(); }
 
     EQ_CATS.splice(0, 3, { k: 'tutto', label: 'Equità', icon: 'balance', desc: '' });
     const nqOldRender = window.renderEquity;
@@ -22106,10 +22133,10 @@ body.coord-edit-mode #as-ticker, body.cal-overview #as-ticker { display:none !im
         } else {
             const m = Math.max(1, ...list.map(r => r[c.k])), fh = c.k === 'fest';   // 09/12/2026 (Mat): accanto al numero dei festivi, le ore di festivo
             bars = list.map(r => { const v = r[c.k], lv = nqLvl(c, v, a);
-                return `<div class="nq-row ${r.isMe ? 'me' : ''} ${fh ? 'fh' : ''}"><span class="nq-n">${esc(r.d.name)}</span><div class="nq-track"><i class="${lv}" style="width:${v / m * 100}%;--c:${c.col}"></i><u style="left:${a / m * 100}%"></u></div><b class="nq-v ${lv}">${nqTxt(c, v)}</b>${fh ? `<span class="nq-fh" title="Ore lavorate dentro i giorni festivi">${fmtHM(r.festH || 0)} h</span>` : ''}</div>`; }).join('');
+                return `<div class="nq-row ${r.isMe ? 'me' : ''} ${fh ? 'fh' : ''} ${fh && nqFestOpen === r.d.idx ? 'open' : ''}"${fh ? ` onclick="nqFestToggle(${r.d.idx})" role="button" title="Tocca per vedere quando"` : ''}><span class="nq-n">${esc(r.d.name)}</span><div class="nq-track"><i class="${lv}" style="width:${v / m * 100}%;--c:${c.col}"></i><u style="left:${a / m * 100}%"></u></div><b class="nq-v ${lv}">${nqTxt(c, v)}</b>${fh ? `<span class="nq-fh" title="Ore lavorate dentro i giorni festivi">${fmtHM(r.festH || 0)} h</span>` : ''}</div>${fh && nqFestOpen === r.d.idx ? nqFestListHtml(r) : ''}`; }).join('');
         }
         const fhAvg = c.k === 'fest' && rows.length ? rows.reduce((t, r) => t + (r.festH || 0), 0) / rows.length : 0;
-        const fhLeg = c.k === 'fest' ? `<span><span class="nq-fh">h</span> ore di festivo: solo quelle dentro il giorno festivo (notte del festivo 19:45-24, smonto 00-07:20 se cade sul festivo; diurnisti e ore a mano come nella casella) · media ${fmtHM(fhAvg)} h</span>` : '';
+        const fhLeg = c.k === 'fest' ? `<span>Tocca una persona per vedere quando ha fatto i festivi.</span><span><span class="nq-fh">h</span> ore di festivo: solo quelle dentro il giorno festivo (notte del festivo 19:45-24, smonto 00-07:20 se cade sul festivo; diurnisti e ore a mano come nella casella) · media ${fmtHM(fhAvg)} h</span>` : '';
         return chips + hero + `<div class="nq-bars">${bars}<div class="nq-leg"><u></u> ${c.signed ? 'pari: né ore in più né in meno' : 'linea della media'}${fhLeg}</div></div>`;
     }
 </script>
