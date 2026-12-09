@@ -14544,7 +14544,7 @@ body.dark-mode #xl-view { background: #fff; }
 
     // 09/12/2026 (Mat): ore di festivo = solo le ore lavorate DENTRO il giorno festivo (00:00-24:00).
     // Notte del festivo: 19:45-24 (4:15); notte della vigilia: lo smonto 00-07:20 cade sul festivo (7:20).
-    // Diurnisti e ore scritte a mano: le ore della casella. Il numero dei festivi resta com'era.
+    // Diurnisti e ore scritte a mano: le ore della casella. Il giorno conta nel numero dei festivi se ci sono ore (anche solo lo smonto).
     function festDayMinutes(rowIdx, colIdx, info, works) {
         if(works || info.code === 'SM' || info.code === 'S' || info.code === 'STR') return info.minutes || 0;
         if(info.justified && !info.pnTail && prevPlainNight(rowIdx, colIdx)) return minutesFromRange(SCHEDULE["SM"]);   // assenza sul festivo dopo una notte: lo smonto conta
@@ -14568,10 +14568,9 @@ body.dark-mode #xl-view { background: #fff; }
                 if(works) {
                     const g = dd.date.getDay();
                     if(g === 0) r.dom++; if(g === 6) r.sab++;
-                    if(HOLIDAYS[`${dd.monthIdx}-${dd.day}`]) r.fest++;
                     if(c === 'N' || c === 'M+N') r.notti++;
                 }
-                if(HOLIDAYS[`${dd.monthIdx}-${dd.day}`]) r.festH += festDayMinutes(dd.rowIdx, d.idx, info, works);
+                if(HOLIDAYS[`${dd.monthIdx}-${dd.day}`]) { const fm = festDayMinutes(dd.rowIdx, d.idx, info, works); r.festH += fm; if(fm > 0) r.fest++; }   // 09/12/2026 (Mat): festivo = ha lavorato dentro il giorno festivo (anche lo smonto)
                 const iso = ymd(dd.date);
                 if(R.tit[iso] === d.originalName) { r.repT++; if(repIsFestive(iso)) r.repF++; }
                 (repBaseDays(R)[iso] || []).forEach((who, s) => { if(who === d.originalName) r.repH += REP_SLOTS[s].minutes; });   // ore inserite dal coordinatore
