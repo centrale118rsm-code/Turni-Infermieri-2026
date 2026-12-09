@@ -7688,7 +7688,7 @@ body.dark-mode #xl-view { background: #fff; }
     function reqIsAutoCessione(r) {
         if(!r || r.obscured) return false;
         const pass = t => typeof auPasses === 'function' ? auPasses(r.id, t, r.timestamp) : t === 'copertura_reperibilita';
-        if(r.type === 'copertura_reperibilita') return r.autoApplied !== false && !(r.needsAccept === true && !r.accepted) && pass(r.type);   // la cessione dai portali aspetta l'ok del collega
+        if(r.type === 'copertura_reperibilita') return r.autoApplied !== false && pass(r.type);   // 09/12/2026 (Mat): la cessione dai portali entra subito, senza ok del collega
         if(r.type === 'cambio_turno' || r.type === 'cambio_riposo') return pass(r.type);
         return false;
     }
@@ -25086,7 +25086,7 @@ function ccNavMore(force) {
     function auIsDone(id) { const d = id && auDone && auDone[id]; return !!(d && (d.how === 'auto' || d.how === 'mano')); }
     function auEligible(r) {
         if(!r || r.obscured || r.refused || r.insertedInShifts) return false;
-        if(r.needsAccept === true && !r.accepted) return false;
+        if(r.needsAccept === true && !r.accepted && r.type !== 'copertura_reperibilita') return false;   // 09/12/2026: la cessione non aspetta l'ok
         if(r.headNurseApproval === 'no' || r.headNurseApproval === 'rifiutata' || r.headNurseApproval === 'attesa') return false;   // infermieri: serve il consenso della caposala
         return true;
     }
