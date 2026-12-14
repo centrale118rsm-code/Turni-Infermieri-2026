@@ -257,7 +257,7 @@ button{font-family:inherit;cursor:pointer;border:0}
 @keyframes msg{0%{opacity:0;transform:translate(-50%,-30%)}15%,75%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.face,.frag,.ring{animation-duration:.01s}}
 /* ── CAOS: le colonne ondulano, luci, finti crash, finale «tutti in ferie» ── */
-/* ── RISSA IN GARAGE ── */
+/* ── MORTAL PS ── */
 #rissa{position:fixed;inset:0;z-index:700;background:#000;color:#fff;display:flex;flex-direction:column;font-family:var(--px);user-select:none;-webkit-user-select:none}
 #rissa.hide{display:none}
 .rx-sel{flex:1;overflow:auto;padding:calc(10px + var(--safe-top,0px)) 12px calc(14px + var(--safe-bot,0px));max-width:560px;margin:0 auto;width:100%}
@@ -586,7 +586,7 @@ html,body{background:#000}
           <ul class="menu" id="menu">
             <li data-go="g1">ACCHIAPPA IL COLLEGA<small id="best1">RECORD: —</small></li>
             <li data-go="g2">TURNI IN FRANTUMI<small id="best2">RECORD: —</small></li>
-            <li data-go="g3">RISSA IN GARAGE<small id="best3">RECORD: —</small></li>
+            <li data-go="g3">MORTAL PS<small id="best3">RECORD: —</small></li>
             <li data-go="scores">HIGH SCORES</li>
             <li data-go="info">SFIDA E PREMIO</li>
             <li data-go="who">GIOCATORE<small id="meName">—</small></li>
@@ -597,7 +597,7 @@ html,body{background:#000}
         <!-- classifica -->
         <section class="scr hide" id="scrScores">
           <h2 class="blink-slow">★ HIGH SCORES ★</h2>
-          <div class="tabs" id="tabsK"><button class="on" data-k="s" onclick="setRankK(this)">TOTALE</button><button data-k="b1" onclick="setRankK(this)">ACCHIAPPA</button><button data-k="b3" onclick="setRankK(this)">RISSA</button><button data-k="b2" onclick="setRankK(this)">FRANTUMI</button></div>
+          <div class="tabs" id="tabsK"><button class="on" data-k="s" onclick="setRankK(this)">TOTALE</button><button data-k="b1" onclick="setRankK(this)">ACCHIAPPA</button><button data-k="b3" onclick="setRankK(this)">MORTAL PS</button><button data-k="b2" onclick="setRankK(this)">FRANTUMI</button></div>
           <div class="tabs" id="tabsF"><button class="on" data-f="" onclick="setRankF(this)">TUTTI</button><button data-f="A" onclick="setRankF(this)">AUTISTI</button><button data-f="I" onclick="setRankF(this)">INFERM.</button></div>
           <ol class="rank" id="rank"><li class="muted">ANCORA NESSUNA PARTITA</li></ol>
           <div class="hint">Ⓑ INDIETRO</div>
@@ -1059,7 +1059,14 @@ const TUNES = {
     menu: { bpm: 132, lead: 'A4 C5 E5 A5 G5 E5 C5 D5 E5 . E5 D5 C5 . A4 . F4 A4 C5 F5 E5 C5 A4 B4 C5 . B4 . G4 B4 E5 .',
             bass: 'A2 . A3 . A2 . A3 . A2 . A3 . A2 . A3 . F2 . F3 . F2 . F3 . G2 . G3 . E2 . E3 .' },
     game: { bpm: 176, lead: 'C5 C5 G4 C5 D#5 D5 C5 G4 A#4 A#4 F4 A#4 D5 C5 A#4 G4 G#4 G#4 D#4 G#4 C5 A#4 G#4 G4 G4 B4 D5 G5 F5 D5 B4 G4',
-            bass: 'C3 C3 C2 C3 C3 C2 C3 C2 A#2 A#2 A#1 A#2 A#2 A#1 A#2 A#1 G#2 G#2 G#1 G#2 G#2 G#1 G#2 G#1 G2 G2 G1 G2 G2 G1 G2 G1' }
+            bass: 'C3 C3 C2 C3 C3 C2 C3 C2 A#2 A#2 A#1 A#2 A#2 A#1 A#2 A#1 G#2 G#2 G#1 G#2 G#2 G#1 G#2 G#1 G2 G2 G1 G2 G2 G1 G2 G1' },
+    // MORTAL PS: techno cupa da sala giochi (re minore, cassa dritta), scritte apposta per il Derby
+    mpsSel: { bpm: 112, kick: 1, lw: 'sawtooth', lv: .028,
+            lead: 'D5 . . D5 F5 . E5 . D5 . . . A4 . C5 . D5 . . D5 F5 . G5 . A5 . G5 . F5 . E5 .',
+            bass: 'D2 D2 D3 D2 D2 D2 C3 D2 D2 D2 D3 D2 A#1 A#1 C2 C2 D2 D2 D3 D2 D2 D2 C3 D2 A#1 A#1 A#2 A#1 C2 C2 C3 A1' },
+    mpsFight: { bpm: 142, kick: 1, snare: 1, lw: 'sawtooth', lv: .03,
+            lead: 'D5 D5 A4 D5 . D5 F5 E5 D5 D5 A4 D5 . C5 D5 . A#4 A#4 F4 A#4 . A#4 D5 C5 A4 A4 E4 A4 C5 . E5 . D5 D5 A4 D5 . D5 F5 E5 D5 D5 A4 D5 . F5 G5 . A5 . G5 . F5 . E5 . C#5 . A4 . E5 . C#5 .',
+            bass: 'D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 A#1 A#2 A#1 A#2 A#1 A#2 A#1 A#2 A1 A2 A1 A2 C2 C3 C2 C3 D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 D2 D3 G1 G2 G1 G2 G1 G2 G1 G2 A1 A2 A1 A2 A1 A2 A1 A2' }
 };
 const JINGLES = { start: ['C5','E5','G5','C6'], over: ['G4','F#4','F4','E4','-','-','D#4'], record: ['C5','E5','G5','C6','G5','C6','E6','E6'] };
 const MUS = { tune: null, step: 0, next: 0, timer: 0, gain: null };
@@ -1076,6 +1083,25 @@ function hat(t, dest) {
     const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
     f.type = 'highpass'; f.frequency.value = 6000; g.gain.value = .05; s.buffer = b; s.connect(f); f.connect(g); g.connect(dest); s.start(t);
 }
+function kick(t, dest) {   // cassa: un'onda che scende veloce
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
+    g.gain.setValueAtTime(.32, t); g.gain.exponentialRampToValueAtTime(.001, t + .2);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + .22);
+}
+function snare(t, dest) {
+    const n = Math.floor(AC.sampleRate * .12), b = AC.createBuffer(1, n, AC.sampleRate), c = b.getChannelData(0);
+    for(let i = 0; i < n; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+    f.type = 'bandpass'; f.frequency.value = 1800; g.gain.value = .16; s.buffer = b; s.connect(f); f.connect(g); g.connect(dest); s.start(t);
+}
+function gong() {   // colpo cupo quando si sceglie il lottatore
+    if(!SND || !acOk()) return; const t = AC.currentTime;
+    [55, 82.4, 110, 164.8].forEach((f, i) => tone(f, t, 2.2 - i * .3, i ? 'triangle' : 'sine', .12 / (i + 1)));
+    const n = Math.floor(AC.sampleRate * .4), b = AC.createBuffer(1, n, AC.sampleRate), c = b.getChannelData(0);
+    for(let i = 0; i < n; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = .12; s.buffer = b; s.connect(g); g.connect(AC.destination); s.start(t);
+}
 function musicPlay(name) {
     if(MUS.tune === name && MUS.timer) return;
     musicStop(); if(!SND || !acOk()) { MUS.tune = name; return; }
@@ -1085,9 +1111,11 @@ function musicPlay(name) {
     MUS.timer = setInterval(() => {
         while(MUS.next < AC.currentTime + .15) {
             const i = MUS.step % lead.length, t = MUS.next;
-            if(lead[i] !== '.') tone(nf(lead[i]), t, dt * .9, 'square', .035, MUS.gain);
-            if(bass[i] && bass[i] !== '.') tone(nf(bass[i]), t, dt * .85, 'triangle', .09, MUS.gain);
+            if(lead[i] !== '.') tone(nf(lead[i]), t, dt * .9, T.lw || 'square', T.lv || .035, MUS.gain);
+            if(bass[i] && bass[i] !== '.') tone(nf(bass[i]), t, dt * .85, T.kick ? 'sawtooth' : 'triangle', T.kick ? .045 : .09, MUS.gain);
             if(i % 2 === 1) hat(t, MUS.gain);
+            if(T.kick && i % 2 === 0) kick(t, MUS.gain);
+            if(T.snare && i % 4 === 2) snare(t, MUS.gain);
             MUS.step++; MUS.next += dt;
         }
     }, 30);
