@@ -2188,6 +2188,9 @@
         .note-flag { position:absolute; bottom:2px; right:2px; z-index:4; width:18px; height:18px; border-radius:6px; background:#0d9488; color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px var(--bg-card); pointer-events:none; }
         .note-flag .material-icons-round { font-size:12px; }
         .note-flag.done { background:#94a3b8; }
+        /* 13/12/2026 (Mat): sulla data il segno della nota va in alto a destra, così non copre il contatore P */
+        .td-date .note-flag { top:3px; bottom:auto; right:3px; }
+        body.coord-edit-mode .td-date.chk-warn .note-flag { right:21px; }
         /* 07/12: @ nel messaggio della nota → lista operatori */
         .note-at { display:none; margin-top:6px; border:1px solid var(--cc-line); border-radius:10px; background:var(--cc-surface); max-height:240px; overflow:auto; box-shadow:0 8px 22px rgba(0,0,0,.16); }
         .note-at.show { display:block; }
@@ -5341,7 +5344,7 @@ body.dark-mode #xl-view { background: #fff; }
             <svg class="spl-ecg" viewBox="-562.5 0 1500 380" preserveAspectRatio="none" aria-hidden="true"><path class="g" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="l" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="h" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/></svg>
         </div>
         <div class="spl-team">Infermieri</div>
-        <div class="spl-ver" id="splash-ver">Versione 2026.12.12</div>
+        <div class="spl-ver" id="splash-ver">Versione 2026.12.14</div>
     </div>
     <div id="manual-upload">
         <p style="color:#ef4444;font-weight:bold;font-size:1.1rem;margin-bottom:10px">⚠️ File automatico non trovato</p>
@@ -13692,7 +13695,7 @@ body.dark-mode #xl-view { background: #fff; }
         try { const p = await cfgRef('push').get(); subs = p.exists ? (p.data().subs || {}) : {}; } catch(e) {}
         try {
             const q = await db.collection('richieste_infermieri').orderBy('timestamp', 'desc').limit(80).get();
-            requests = q.docs.map(x => { const r = x.data(); return { id: x.id, name: r.name || '', type: (RICHIESTE_TYPE_LABELS && RICHIESTE_TYPE_LABELS[r.type]) || String(r.type || '').replace(/_/g, ' '), kind: r.type || '', timeSlot: r.timeSlot || '', auto: reqIsAutoCessione(r), autoCell: typeof auSkipArrival === 'function' && auSkipArrival(Object.assign({ id: x.id }, r)), dateFrom: r.dateFrom || '', dateTo: r.dateTo || '', swapWith: r.swapWith || '', inserted: !!r.insertedInShifts }; });
+            requests = q.docs.map(x => { const r = x.data(); return { id: x.id, name: r.name || '', type: (RICHIESTE_TYPE_LABELS && RICHIESTE_TYPE_LABELS[r.type]) || String(r.type || '').replace(/_/g, ' '), kind: r.type || '', timeSlot: r.timeSlot || '', auto: reqIsAutoCessione(r), autoCell: typeof auSkipArrival === 'function' && auSkipArrival(Object.assign({ id: x.id }, r)), dateFrom: r.dateFrom || '', dateTo: r.dateTo || '', swapWith: r.swapWith || '', inserted: !!r.insertedInShifts, needsAccept: r.needsAccept === true, shiftMove: !!r.shiftMove, myShift: r.myShift || '', otherShift: r.otherShift || '', nightSwap: !!r.nightSwap, otherDate: r.otherDate || '', obscured: !!r.obscured }; });
         } catch(e) {}
         // note degli operatori ancora da gestire: al coordinatore arrivano come le richieste (id nuovo se la nota cambia)
         const notes = (prefsDoc && prefsDoc[NOTE_FIELD]) || {};
@@ -22107,8 +22110,11 @@ body.coord-edit-mode #as-ticker, body.cal-overview #as-ticker { display:none !im
         const cap = n => n.toLowerCase().replace(/(^|[\s'])\S/g, c => c.toUpperCase());
         const rows = [['M', 'Mattina'], ['P', 'Pomeriggio'], ['N', 'Notte']].map(([k, l]) => `<div class="mo-row mo-${k}"><b>${l}</b><span>${by[k].length ? by[k].map(n => n === me ? `<em>${esc(cap(n))}</em>` : esc(cap(n))).join(', ') : '<i>nessuno</i>'}</span></div>`).join('');
         const evs = (typeof noteEventsOn === 'function' ? noteEventsOn(ymd(dd.date)) : []).map(n => `<div class="dst-ev" style="--ev:${NOTE_EV_COLORS[n.hl]}"><span class="material-icons-round">celebration</span><span><b>${esc(n.text || '')}</b><small>${esc(noteName(n))}</small></span></div>`).join('');   // 04/12: eventi per tutti
+        // 13/12/2026 (Mat): le note del giorno si leggono qui, in cima (prima si vedeva solo chi è in turno)
+        const evIds = new Set((typeof noteEventsOn === 'function' ? noteEventsOn(ymd(dd.date)) : []).map(n => n.id));
+        const nts = (typeof noteList === 'function' && opNotesVer ? noteList().filter(n => n.date === ymd(dd.date) && !evIds.has(n.id)) : []).map(n => `<button type="button" class="dst-note${noteTo(n) === 'COORD' && n.status === 'fatta' ? ' done' : ''}" onclick="dayStaffClose();setTimeout(() => noteOpenChat('${esc(n.id)}'), 220)"><span class="material-icons-round">sticky_note_2</span><span><b>${esc(n.text || '')}</b><small>${esc(noteName(n))} · a ${esc(noteToName(n))}</small></span><span class="material-icons-round dst-go">chevron_right</span></button>`).join('');
         m.innerHTML = `<div class="dst-box me-card me-oggi" onclick="event.stopPropagation()"><h4><span class="material-icons-round">groups</span>In turno<button type="button" class="dst-x" onclick="dayStaffClose()" aria-label="Chiudi"><span class="material-icons-round">close</span></button></h4>
-            <small class="mo-day">${esc(dd.date.toLocaleDateString('it-IT', { weekday:'long', day:'numeric', month:'long' }))}</small>${evs}${rows}</div>`;
+            <small class="mo-day">${esc(dd.date.toLocaleDateString('it-IT', { weekday:'long', day:'numeric', month:'long' }))}</small>${evs}${nts}${rows}</div>`;
         m.style.display = 'flex'; setTimeout(() => m.classList.add('open'), 10);
     }
     function dayStaffClose() { const m = document.getElementById('dst-modal'); if(!m) return; m.classList.remove('open'); setTimeout(() => { if(!m.classList.contains('open')) m.style.display = 'none'; }, 200); }
@@ -22120,7 +22126,16 @@ body.coord-edit-mode #as-ticker, body.cal-overview #as-ticker { display:none !im
 #dst-modal .dst-box { width:min(420px,100%); margin:0; padding:16px 18px; border-radius:18px; background:var(--bg-card); color:var(--text-main); box-shadow:0 24px 60px -20px rgba(15,23,42,.6); font-family:'Plus Jakarta Sans',sans-serif; }
 #dst-modal h4 { display:flex; align-items:center; gap:8px; margin:0 0 6px; font-size:16px; }
 #dst-modal .dst-x { margin-left:auto; border:none; background:none; color:var(--text-sec); cursor:pointer; display:flex; padding:4px; }
-.td-date { cursor:pointer; }`;
+.td-date { cursor:pointer; }
+#dst-modal .dst-note { display:flex; align-items:center; gap:10px; width:100%; margin:8px 0; padding:10px 12px; border-radius:12px; border:1.5px solid #0d9488; background:color-mix(in srgb, #0d9488 12%, var(--bg-card, #fff)); color:var(--text-main); font:inherit; text-align:left; cursor:pointer; }
+#dst-modal .dst-note.done { border-color:#94a3b8; background:color-mix(in srgb, #94a3b8 12%, var(--bg-card, #fff)); }
+#dst-modal .dst-note > .material-icons-round { flex:none; }
+#dst-modal .dst-note > .material-icons-round:first-child { color:#0d9488; }
+#dst-modal .dst-note.done > .material-icons-round:first-child { color:#94a3b8; }
+#dst-modal .dst-note > span:nth-child(2) { flex:1; min-width:0; }
+#dst-modal .dst-note b { display:block; font-size:15px; white-space:pre-wrap; overflow-wrap:anywhere; }
+#dst-modal .dst-note small { color:var(--text-sec); font-size:12px; }
+#dst-modal .dst-note .dst-go { color:var(--text-sec); font-size:20px; }`;
         document.head.appendChild(st);
     }
     window.dayStaffOpen = dayStaffOpen; window.dayStaffClose = dayStaffClose;
@@ -24784,12 +24799,20 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
     const avAskColl = () => typeof asProdCessioni === 'undefined' ? 'richieste_infermieri' : 'richieste_turni';
     // app autisti di prova (dati suoi, DATA_NS 'prova_'): non tocca le richieste vere
     const avAskReadOnly = () => typeof asProdCessioni !== 'undefined' && typeof DATA_NS !== 'undefined' && DATA_NS !== '';
-    const avAskWaits = r => !!r && r.type === 'cambio_turno' && !!r.swapWith && !r.shiftMove && r.needsAccept === true && !r.accepted && !r.refused && !r.obscured;
+    const avAskWaits = r => !!r && r.type === 'cambio_turno' && !!r.swapWith && !r.shiftMove && r.needsAccept === true && !r.accepted && !r.refused && !r.obscured
+        && !(r.insertedInShifts === true && !r.autoInserted)   // già messo a mano dal coordinatore: non si chiede più (14/12/2026)
+        && !(r.dateFrom && String(r.dateFrom) < avTodayIso());   // giorno già passato: non si chiede più
+    function avTodayIso() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
     const avShiftName = c => ({ M: 'mattina', P: 'pomeriggio', N: 'notte', R: 'riposo', S: 'smonto' })[String(c || '').toUpperCase().charAt(0)] || String(c || '');
     const avAskDay = iso => { const p = String(iso || '').split('-').map(Number); return p.length === 3 ? new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) : ''; };
     const avAskDetail = r => (r.nightSwap && r.otherDate)   // cambio notte (07/12/2026): due notti in giorni diversi
         ? `${r.name} ti chiede il cambio notte: ${r.name} farebbe la tua notte di ${avAskDay(r.otherDate)}, tu faresti la sua notte di ${avAskDay(r.dateFrom)}.` + (r.nightSwapKind && r.nightSwapKind !== 'swap' ? ' Con mattina + notte: lo inserisce il coordinatore.' : '')
         : `${r.name} ti chiede il cambio turno di ${avAskDay(r.dateFrom)}` + (r.myShift && r.otherShift ? `: tu faresti ${avShiftName(r.myShift)}, ${r.name} farebbe ${avShiftName(r.otherShift)}.` : '.');
+    // "Sarti ha cambiato il turno con te: domenica 13 dicembre fai pomeriggio invece di mattina."
+    const avSwapDetail = r => (r.nightSwap && r.otherDate)
+        ? `${r.name} ha cambiato la notte con te: fai la sua notte di ${avAskDay(r.dateFrom)}, ${r.name} fa la tua di ${avAskDay(r.otherDate)}.`
+        : `${r.name} ha cambiato il turno con te: ${avAskDay(r.dateFrom)}` + (r.myShift && r.otherShift ? ` fai ${avShiftName(r.myShift)} invece di ${avShiftName(r.otherShift)}.` : '.');
+    window.avSwapDetail = avSwapDetail;
     function avAskScan(docs, me, seen, first) {
         const out = [];
         Object.keys(AV_ASKS).forEach(k => delete AV_ASKS[k]);
@@ -24800,6 +24823,9 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
         };
         docs.forEach(d => {
             const r = d.data() || {}, id = d.id;
+            // 14/12/2026 (Mat): il cambio turno entra subito, senza ok: al collega arriva solo l'avviso di cosa è cambiato
+            if (r.type === 'cambio_turno' && r.swapWith && !r.shiftMove && r.needsAccept !== true && !r.refused && !r.obscured
+                && avReqNorm(r.swapWith) === avReqNorm(me) && String(r.dateFrom || '') >= avTodayIso()) push('swap_' + id, 'esito_ok', 'Cambio turno', avSwapDetail(r), id, '🔄');
             if (avAskWaits(r) && avReqNorm(r.swapWith) === avReqNorm(me)) { AV_ASKS[id] = r; push('ask_' + id, 'ask', 'Cambio turno da approvare', avAskDetail(r), id, ''); }
             // esito a chi ha chiesto il cambio: il collega ha accettato o rifiutato
             if (r.type === 'cambio_turno' && r.needsAccept === true && r.swapWith && avReqNorm(r.name) === avReqNorm(me)) {
@@ -24865,9 +24891,12 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
                 // cambio notte (07/12/2026): notti lontane = due scambi (la mia notte e la sua); con mattina + notte lo fa il coordinatore
                 const nightHand = r.nightSwap === true && (r.nightSwapKind !== 'swap' || !r.otherDate);
                 const second = r.nightSwap ? r.otherDate : r.restDateOther;
-                if (r.dateFrom && !nightHand) await db.collection('turno_overrides').doc(id).set({ date: r.dateFrom, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
+                // già messo a mano nelle caselle dal coordinatore: niente scambio automatico, sennò si scambiano due volte (14/12/2026, Sarti ⇄ Pazzaglia)
+                const byHand = r.insertedInShifts === true && !r.autoInserted;
+                if (byHand) { /* solo l'ok del collega */ }
+                else if (r.dateFrom && !nightHand) await db.collection('turno_overrides').doc(id).set({ date: r.dateFrom, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
                 // riposo restituito in un altro giorno (stessa richiesta): quel giorno lo scambio si fa al contrario, come nel portale
-                if (second && !nightHand) await db.collection('turno_overrides').doc(id + '_riposo').set({ date: second, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
+                if (!byHand && second && !nightHand) await db.collection('turno_overrides').doc(id + '_riposo').set({ date: second, driverA: r.name, driverB: r.swapWith, requestId: id, kind: 'cambio_turno', updatedAt: now });
             } else {
                 await db.collection(coll).doc(id).update({ refused: true, refusedBy: me, refusedAt: now, obscured: true });
                 await db.collection('turno_overrides').doc(id).delete().catch(() => {});

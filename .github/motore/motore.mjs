@@ -101,6 +101,14 @@ function buildMessages(X, old) {
     const seen = new Set(old.reqIds);
     for (const r of X.requests.filter(r => !seen.has(r.id)).reverse()) {
       const when = r.dateFrom ? ' dal ' + dayLabel(r.dateFrom) + (r.dateTo && r.dateTo !== r.dateFrom ? ' al ' + dayLabel(r.dateTo) : '') : '';
+      // 14/12/2026 (Mat): cambio turno senza ok del collega: al collega arriva subito un avviso breve
+      if (r.kind === 'cambio_turno' && r.swapWith && !r.shiftMove && !r.needsAccept && !r.obscured && (r.dateFrom || '') >= X.today) {
+        const sh = c => ({ M: 'mattina', P: 'pomeriggio', N: 'notte', R: 'riposo', S: 'smonto' })[String(c || '').toUpperCase().charAt(0)] || String(c || '');
+        const body = r.nightSwap && r.otherDate
+          ? `${r.name} ha cambiato la notte con te: fai la sua notte del ${dayLabel(r.dateFrom)}, ${r.name} fa la tua del ${dayLabel(r.otherDate)}.`
+          : `${r.name} ha cambiato il turno con te: ${dayLabel(r.dateFrom)}` + (r.myShift && r.otherShift ? ` fai ${sh(r.myShift)} invece di ${sh(r.otherShift)}.` : '.');
+        out.push({ owner: String(r.swapWith).toUpperCase(), title: 'Cambio turno', body, tag: 'swap-' + r.id });
+      }
       // ferie/permessi automatici: la conferma arriva dopo l'inserimento (messaggi "automatiche" qui sotto)
       if (r.autoCell) continue;
       // cessione di reperibilità: è già nel calendario, al coordinatore arriva solo come informazione
