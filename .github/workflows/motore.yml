@@ -3,6 +3,11 @@
 # GitHub fa partire i giri programmati solo 4-6 volte al giorno (non ogni 15 minuti come chiesto):
 # per questo ogni giro resta acceso quasi 6 ore e rifà il lavoro da solo ogni quarto d'ora.
 # Il giro programmato dopo aspetta in coda che finisca questo, così il motore non si ferma mai.
+# 14/12/2026: GitHub però salta molti giri programmati (anche 10 ore di buco senza motore = notifiche dei cambi
+# arrivate ore dopo). Ora ogni giro, quando finisce, fa partire SUBITO il giro dopo (passo "Giro dopo"):
+# il motore resta sempre acceso; i giri programmati restano solo come riserva se la catena si rompe.
+# Tra un giro completo e l'altro il motore tiene l'app aperta e la guarda ogni minuto: se il coordinatore
+# cambia un turno o arriva una richiesta, rifà il giro e manda le notifiche entro 2-3 minuti.
 name: Motore notifiche e calendari
 
 on:
@@ -12,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # per far partire il giro dopo
 
 concurrency:
   group: motore
@@ -25,13 +31,15 @@ jobs:
       APP_URL: https://centrale118rsm-code.github.io/Turni-Infermieri-2026/
       VAPID_PUBLIC: BC1Dmgpc5zuCuMFLkCEq5c7eoLPyP7tVulYg2Wzo5M-1zpuuT50eqMWgqIcT3JXwz0ceBY9ZC1yGNRC0gOZuc3Q
     steps:
+      - name: Ora di partenza
+        run: echo "INIZIO=$(date +%s)" >> $GITHUB_ENV
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: Librerie
         run: npm install --prefix .github/motore --no-audit --no-fund
-      - name: Calendari e notifiche (ogni 30 minuti, di notte ogni ora e mezza, per quasi 6 ore)
+      - name: Calendari e notifiche (giro completo ogni 30 minuti, di notte ogni ora e mezza; in mezzo guarda i cambi ogni minuto)
         run: |
           git config user.name "motore-turni"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -39,20 +47,30 @@ jobs:
           ok=0
           while :; do
             git pull --rebase -q || echo "pull non riuscito, uso la copia che ho"
-            if node .github/motore/motore.mjs; then ok=1; else ok=0; echo "::warning::giro non riuscito"; fi
+            # giro completo, poi l'app resta aperta e si guarda ogni minuto fino al prossimo giro completo:
+            # se cambia qualcosa il motore esce subito e qui si ricomincia (notifiche entro 2-3 minuti)
+            # 05/12/2026: ogni 30 minuti di giorno, ogni ora e mezza di notte (23-6 ora italiana), come gli autisti:
+            # Firebase infermieri ha il piano gratuito (50K letture al giorno) e ogni giro apre l'app intera
+            now=$(date +%s); ora=$(TZ=Europe/Rome date +%-H)
+            if [ $ora -ge 23 ] || [ $ora -lt 6 ]; then passo=5400; else passo=1800; fi
+            fino=$(( now + passo - now % passo )); [ $fino -gt $end ] && fino=$end
+            if WATCH_UNTIL=$fino node .github/motore/motore.mjs; then ok=1; else ok=0; echo "::warning::giro non riuscito"; fi
             git add cal push
             if ! git diff --cached --quiet; then
               git commit -q -m "Motore: calendari e stato notifiche aggiornati"
               for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
             fi
-            # 05/12/2026: ogni 30 minuti di giorno, ogni ora e mezza di notte (23-6 ora italiana), come gli autisti:
-            # Firebase infermieri ha il piano gratuito (50K letture al giorno) e ogni giro apre l'app intera
-            now=$(date +%s); ora=$(TZ=Europe/Rome date +%-H)
-            if [ $ora -ge 23 ] || [ $ora -lt 6 ]; then passo=5400; else passo=1800; fi
-            pausa=$(( passo - now % passo ))
-            [ $(( now + pausa )) -ge $end ] && break
-            sleep $pausa
+            [ $(( $(date +%s) + 120 )) -ge $end ] && break
+            [ $ok = 1 ] || sleep 120   # giro non riuscito: si riprova fra 2 minuti
           done
           [ $ok = 1 ]
         env:
           VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+      - name: Giro dopo (parte subito, così il motore non si ferma mai)
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # solo se questo giro è durato almeno 20 minuti: un errore che lo ferma subito non deve girare a vuoto
+          if [ $(( $(date +%s) - ${INIZIO:-0} )) -lt 1200 ]; then echo "giro troppo corto: il prossimo lo fa partire GitHub"; exit 0; fi
+          gh workflow run motore.yml --ref "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY"
