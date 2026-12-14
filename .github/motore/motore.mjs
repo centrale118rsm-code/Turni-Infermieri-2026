@@ -3,6 +3,9 @@
 //  1. apre l'app pubblicata in un browser invisibile con ?server=1 e legge serverExport();
 //  2. scrive cal/<nome>.ics (i calendari personali che il telefono controlla da solo);
 //  3. confronta i turni con il giro precedente (push/state.json) e manda le notifiche Web Push.
+//  4. (14/12/2026) con WATCH_UNTIL (secondi) tiene l'app aperta e ogni minuto guarda se turni, richieste o
+//     messaggi sono cambiati: se sì esce subito, così il workflow rifà il giro e le notifiche partono in 2-3 minuti
+//     invece che al giro dopo. L'app aperta riceve da Firebase solo i documenti cambiati: costa pochissime letture.
 // La chiave privata VAPID sta SOLO nei "secrets" del repository (VAPID_PRIVATE), mai nei file.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +36,7 @@ async function readApp() {
     await page.waitForFunction(() => typeof serverReady === 'function' && serverReady(), null, { timeout: 120000, polling: 1000 });
     await page.waitForTimeout(8000);   // reperibilità, caselle personalizzate e impostazioni arrivano da ascoltatori separati
     const X = await page.evaluate(() => serverExport());
-    return { X, removeSubs: ids => page.evaluate(ids => serverRemoveSubs(ids), ids), close: () => browser.close() };
+    return { X, page, removeSubs: ids => page.evaluate(ids => serverRemoveSubs(ids), ids), close: () => browser.close() };
   } catch (e) { await browser.close(); throw e; }
 }
 
@@ -176,6 +179,34 @@ async function sendAll(X, messages, state) {
   return [...dead];
 }
 
+// impronta di ciò che fa partire le notifiche: turni, richieste, messaggi dell'app (non i calendari)
+const FINGERPRINT = () => {
+  const X = serverExport(), keys = a => (a || []).map(m => m && m.key).filter(Boolean).sort();
+  return JSON.stringify([X.today, X.schedule, (X.requests || []).map(r => r.id), keys(X.moMsgs), keys(X.noteMsgs), keys(X.autoMsgs)]);
+};
+
+async function watch(page) {
+  const until = Number(process.env.WATCH_UNTIL || 0) * 1000;
+  if (!until || until - Date.now() < 90000) return;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const base = await page.evaluate(FINGERPRINT);
+  log(`guardo i cambi ogni minuto fino alle ${new Date(until).toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome' })}`);
+  while (Date.now() + 60000 < until) {
+    await sleep(60000);
+    let fp;
+    try { fp = await page.evaluate(FINGERPRINT); } catch (e) { log('app non leggibile, chiudo:', e.message); return; }
+    if (fp === base) continue;
+    // il coordinatore di solito cambia più caselle di fila: si aspetta che abbia finito (al massimo 3 minuti)
+    for (let i = 0, last = fp; i < 4 && Date.now() + 45000 < until; i++) {
+      await sleep(45000);
+      try { fp = await page.evaluate(FINGERPRINT); } catch (e) { break; }
+      if (fp === last) break; last = fp;
+    }
+    log('cambiato qualcosa: rifaccio il giro adesso');
+    return;
+  }
+}
+
 async function main() {
   if (!APP_URL || !VAPID_PUBLIC) throw new Error('APP_URL e VAPID_PUBLIC sono obbligatori');
   const old = fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) : {};
@@ -195,6 +226,7 @@ async function main() {
     fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
     const json = JSON.stringify(state, null, 1);
     if (!fs.existsSync(STATE_FILE) || fs.readFileSync(STATE_FILE, 'utf8') !== json) fs.writeFileSync(STATE_FILE, json);
+    await watch(app.page);
   } finally { await app.close(); }
 }
 
