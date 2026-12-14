@@ -179,16 +179,31 @@ async function sendAll(X, messages, state) {
   return [...dead];
 }
 
-// impronta di ciò che fa partire le notifiche: turni, richieste, messaggi dell'app (non i calendari)
+// impronta di ciò che fa partire le notifiche, presa SOLO dalla memoria dell'app (nessuna lettura Firebase):
+// la griglia dei turni (i mesi arrivano da ascoltatori in diretta), le ultime richieste e il documento prefs
+// (note e risposte). Per le richieste si usa la stessa domanda dell'app (ultime 60): Firebase la legge una volta.
+// (serverExport() non va bene: rilegge richieste e impostazioni a ogni chiamata e lancia le Automatiche)
+const WATCH_INSTALL = () => {
+  if (window.__mw) return;
+  const W = window.__mw = { req: '', prefs: '' };
+  try {
+    const coll = typeof AU_COLL !== 'undefined' ? AU_COLL : 'richieste_turni';
+    db.collection(coll).orderBy('timestamp', 'desc').limit(60).onSnapshot(s => { W.req = s.docs.map(d => d.id).join(','); }, () => {});
+  } catch (e) {}
+  try { cfgRef('prefs').onSnapshot(d => { W.prefs = JSON.stringify(d.exists ? d.data() : {}); }, () => {}); } catch (e) {}
+};
 const FINGERPRINT = () => {
-  const X = serverExport(), keys = a => (a || []).map(m => m && m.key).filter(Boolean).sort();
-  return JSON.stringify([X.today, X.schedule, (X.requests || []).map(r => r.id), keys(X.moMsgs), keys(X.noteMsgs), keys(X.autoMsgs)]);
+  const W = window.__mw || {};
+  return JSON.stringify([new Date().toDateString(), typeof finalData !== 'undefined' ? finalData : null, W.req, W.prefs]);
 };
 
 async function watch(page) {
   const until = Number(process.env.WATCH_UNTIL || 0) * 1000;
-  if (!until || until - Date.now() < 90000) return;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const rest = () => sleep(Math.max(0, until - Date.now() + 2000));   // si arriva fino all'ora del giro completo, non prima
+  if (!until || until - Date.now() < 90000) return rest();
+  await page.evaluate(WATCH_INSTALL);
+  await sleep(10000);   // le prime risposte degli ascoltatori nuovi
   const base = await page.evaluate(FINGERPRINT);
   log(`guardo i cambi ogni minuto fino alle ${new Date(until).toLocaleTimeString('it-IT', { timeZone: 'Europe/Rome' })}`);
   while (Date.now() + 60000 < until) {
@@ -205,6 +220,7 @@ async function watch(page) {
     log('cambiato qualcosa: rifaccio il giro adesso');
     return;
   }
+  return rest();
 }
 
 async function main() {
