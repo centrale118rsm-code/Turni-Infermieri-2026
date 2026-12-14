@@ -295,18 +295,26 @@ button{font-family:inherit;cursor:pointer;border:0}
 .rx-cv{position:relative;line-height:0}
 .rx-cv canvas{display:block;image-rendering:auto;background:#111}
 .rx-x{position:absolute;right:6px;bottom:6px;width:34px;height:34px;background:rgba(0,0,0,.5);color:#fff;border:2px solid rgba(255,255,255,.5);font-size:.8rem}
-.rx-pad{width:100%;max-width:640px;flex:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px calc(12px + var(--safe-bot,0px));touch-action:none}
+.rx-pad{width:100%;max-width:640px;flex:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px calc(12px + var(--safe-bot,0px));touch-action:none}
 .rx-pad button{font-family:var(--px);color:#fff;border:3px solid rgba(255,255,255,.85);touch-action:none;-webkit-tap-highlight-color:transparent}
-.rx-dir{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:64px 64px;gap:6px}
-.rx-dir button{background:#1f2937;font-size:1.1rem;border-radius:12px;box-shadow:0 4px 0 #000}
-.rx-dir [data-in=l]{grid-column:1;grid-row:2}.rx-dir [data-in=up]{grid-column:2;grid-row:1}.rx-dir [data-in=r]{grid-column:3;grid-row:2}
-.rx-btn{display:grid;grid-template-columns:repeat(2,86px);grid-template-rows:repeat(2,66px);gap:10px}
-.rx-btn button{border-radius:50%/40%;font-size:.48rem;box-shadow:0 4px 0 #000}
+.rx-dir{position:relative;width:min(170px,38vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 50%,#334155 0,#1f2937 55%,#0f172a 100%);border:3px solid rgba(255,255,255,.8);box-shadow:0 5px 0 #000,inset 0 0 18px #000;touch-action:none;flex:none}
+.rx-dir i{position:absolute;font-style:normal;font-size:1.3rem;color:#cbd5e1;display:grid;place-items:center;width:34%;height:34%;border-radius:50%;pointer-events:none;transition:.05s}
+.rx-dir i[data-k=up]{left:33%;top:3%}.rx-dir i[data-k=blk]{left:33%;bottom:3%}.rx-dir i[data-k=l]{left:3%;top:33%}.rx-dir i[data-k=r]{right:3%;top:33%}
+.rx-dir i.on{background:#ffd23f;color:#111;box-shadow:0 0 14px #ffd23f}
+.rx-dir b{position:absolute;left:36%;top:36%;width:28%;height:28%;border-radius:50%;background:#0f172a;border:2px solid #475569;pointer-events:none}
+.rx-btn{display:grid;grid-template-columns:repeat(2,minmax(78px,1fr));grid-template-rows:repeat(2,70px);gap:10px;width:min(210px,46vw);flex:none}
+.rx-btn button{border-radius:50%/42%;font-size:.5rem;box-shadow:0 5px 0 #000}
 .rx-pad button.on,.rx-pad button.hitb{transform:translateY(3px);box-shadow:0 1px 0 #000;filter:brightness(1.3)}
+/* telefono in orizzontale: il garage al centro, croce a sinistra e pulsanti a destra */
+.rx-land #rxPlay{flex-direction:row;justify-content:center;align-items:center;padding:0 var(--safe-r,0px) 0 var(--safe-l,0px)}
+.rx-land .rx-pad{display:contents}
+.rx-land .rx-dir{order:0;width:min(var(--rx-side,150px),calc(100vh - 70px));margin:0 4px 0 6px}
+.rx-land .rx-cv{order:1;flex:none}
+.rx-land .rx-btn{order:2;width:var(--rx-side,150px);grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,calc(min(26vh,70px)));margin:0 6px 0 4px}
 .b-p{background:#dc2626}.b-k{background:#d97706}.b-b{background:#2563eb}.b-s{background:#4c1d95;opacity:.7}
 .b-s.full{opacity:1;background:#a21caf;animation:supGlow .4s steps(2) infinite}
 @keyframes supGlow{50%{box-shadow:0 0 0 3px #ffd23f,0 0 18px #f0abfc}}
-@media (max-width:380px){.rx-dir{grid-template-columns:repeat(3,50px);grid-template-rows:50px 50px}.rx-btn{grid-template-columns:repeat(2,68px);grid-template-rows:repeat(2,52px)}}
+@media (max-width:380px){.rx-btn{grid-template-rows:repeat(2,58px)}}
 .pw-gate{position:fixed;inset:0;z-index:3000;background:#000;display:grid;place-items:center;font-family:var(--px);color:#fff;padding:20px}
 .pw-box{width:min(340px,100%);text-align:center;display:flex;flex-direction:column;gap:14px;align-items:stretch}
 .pw-box p{font-size:.6rem;color:var(--gold);margin:0}
@@ -1613,7 +1621,7 @@ function conTabs(id, dir) { const b = [...document.querySelectorAll('#' + id + '
 // il picchiaduro sta in un file a parte (rissa.js): si scarica solo quando serve
 function rissaOpen() {
     if(window.RISSA) { RISSA.open(); return; }
-    const s = document.createElement('script'); s.src = 'rissa.js?v=3';
+    const s = document.createElement('script'); s.src = 'rissa.js?v=5';
     s.onload = () => RISSA.open(); s.onerror = () => { CRED++; credTxt(); toast('Gioco non scaricato: controlla la rete'); };
     document.head.appendChild(s);
 }
