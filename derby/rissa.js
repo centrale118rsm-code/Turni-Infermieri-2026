@@ -9,7 +9,8 @@
 'use strict';
 (function () {
 // SC: lottatori più grandi quando il garage è più alto
-const W = 640; let H = 480, FLOOR = 446, SC = 1; const GRAV = 2000, WALK = 230, JUMP = 760, ROUND_S = 60, WIN_ROUNDS = 2;
+const W = 640; let H = 480, FLOOR = 446, SC = 1, VW = 640, VX = 0;   // W = larghezza dell'arena (uguale per tutti, anche online); VW = larghezza visibile (più larga con il telefono in orizzontale)
+ const GRAV = 2000, WALK = 230, JUMP = 760, ROUND_S = 60, WIN_ROUNDS = 2;
 const MV = {
     p1: { st: 70, ac: 90, rc: 130, dmg: 5, rng: 96, kb: 70, hs: 230, nx: 'p2', snd: 1 },
     p2: { st: 70, ac: 90, rc: 150, dmg: 6, rng: 98, kb: 80, hs: 240, nx: 'p3', snd: 1 },
@@ -35,8 +36,8 @@ function img(src) { if(!IMG[src]) { const i = new Image(); i.src = src; IMG[src]
 const BG = new Image(); BG.src = 'arena.webp';
 
 // ── CORPI DISEGNATI (richiesta di Mat 14/12: "crea un corpo ad ognuno") ──────────────────────
-// Le immagini NON stanno nel repo (è pubblico): derby118/corpi2 = { v, list: { f15: v, … } } e
-// derby118/corpoa_<id> = { img: sheet webp con i PEZZI (busto, braccia, gambe), m: json con posizioni e perni, v }.
+// Le immagini NON stanno nel repo (è pubblico): derby118/corpi3 = { v, list: { f15: v, … } } e
+// derby118/corpob_<id> = { img: sheet webp con i PEZZI (busto, braccia e gambe in due pezzi: gomito/ginocchio), m: json con pezzi e giunti, v }.
 // Copia nel telefono (localStorage) finché v non cambia. Chi non ha ancora un corpo usa quello disegnato dal gioco.
 const BODY = {};
 let corpiList = null, corpiAt = 0;
@@ -44,24 +45,33 @@ function silh(im, col) {   // sagoma piena di un colore (lampo bianco quando si 
     const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
     const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c;
 }
-const PART_ORDER = ['legB', 'legF', 'base', 'armB', 'armF'];
+const LIMBS = ['legB', 'legF', 'armB', 'armF'];   // ordine di disegno: gambe, busto, braccia
+function bodyDraw(ctx, m, sheet, pose) {   // disegna il personaggio con tutti i pezzi, in coordinate dell'immagine; pose = {limb:{r1,r2}}
+    const part = n => { const q = m.parts[n]; if(q) ctx.drawImage(sheet, 0, q.sy, q.w, q.h, q.ox, q.oy, q.w, q.h); };
+    const limb = L => {
+        const lb = m.limbs[L]; if(!lb) return; const p = pose && pose[L] || { r1: 0, r2: 0 };
+        ctx.save(); ctx.translate(lb.sh[0], lb.sh[1]); ctx.rotate(p.r1); ctx.translate(-lb.sh[0], -lb.sh[1]);   // il pezzo alto gira attorno alla spalla / all'anca
+        ctx.save(); ctx.translate(lb.jt[0], lb.jt[1]); ctx.rotate(p.r2); ctx.translate(-lb.jt[0], -lb.jt[1]); part(L + '_l'); ctx.restore();   // quello basso, in più, attorno al gomito / ginocchio
+        part(L + '_u'); ctx.restore();
+    };
+    limb('legB'); limb('legF'); part('base'); limb('armB'); limb('armF');
+}
 function bodyFlat(m, sheet) {   // il disegno intero a riposo (anteprima nella scelta del lottatore)
-    const c = document.createElement('canvas'); c.width = m.W; c.height = m.H; const x = c.getContext('2d');
-    PART_ORDER.forEach(n => { const q = m.parts[n]; if(q) x.drawImage(sheet, 0, q.sy, q.w, q.h, q.ox, q.oy, q.w, q.h); });
+    const c = document.createElement('canvas'); c.width = m.W; c.height = m.H; bodyDraw(c.getContext('2d'), m, sheet, null);
     return c.toDataURL('image/webp', .85);
 }
 async function loadBodies() {
     try {
-        if(!corpiList) { const c = LS.get('derby118_corpi2', null); if(c && c.list) { corpiList = c.list; corpiAt = c.at || 0; } }
+        if(!corpiList) { const c = LS.get('derby118_corpi3', null); if(c && c.list) { corpiList = c.list; corpiAt = c.at || 0; } }
         if(!corpiList || Date.now() - corpiAt > 600000) {
-            await fb(); const s = await REF.parent.doc('corpi2').get();
-            corpiList = (s.exists && s.data().list) || {}; corpiAt = Date.now(); LS.set('derby118_corpi2', { at: corpiAt, list: corpiList });
+            await fb(); const s = await REF.parent.doc('corpi3').get();
+            corpiList = (s.exists && s.data().list) || {}; corpiAt = Date.now(); LS.set('derby118_corpi3', { at: corpiAt, list: corpiList });
         }
     } catch(e) { corpiList = corpiList || {}; }
     const L = corpiList || {};
     await Promise.all(Object.keys(L).filter(id => !(BODY[id] && BODY[id].v === L[id])).map(async id => {
-        let d = LS.get('derby118_corpoa_' + id, null);
-        if(!(d && d.v === L[id])) { d = null; try { await fb(); const s = await REF.parent.doc('corpoa_' + id).get(); if(s.exists) { const q = s.data(); d = { v: L[id], img: q.img, m: q.m }; LS.set('derby118_corpoa_' + id, d); } } catch(e) {} }
+        let d = LS.get('derby118_corpob_' + id, null);
+        if(!(d && d.v === L[id])) { d = null; try { await fb(); const s = await REF.parent.doc('corpob_' + id).get(); if(s.exists) { const q = s.data(); d = { v: L[id], img: q.img, m: q.m }; LS.set('derby118_corpob_' + id, d); } } catch(e) {} }
         if(!d) return;
         let m; try { m = JSON.parse(d.m); } catch(e) { return; }
         const im = new Image(); await new Promise(r => { im.onload = im.onerror = r; im.src = d.img; setTimeout(r, 5000); });
@@ -98,7 +108,7 @@ function ui() {
     const dir = $r('rxDir'), act = {};
     const zone = (e) => { const r = dir.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width * 2 - 1, ny = (e.clientY - r.top) / r.height * 2 - 1;
         return { l: nx < -.28, r: nx > .28, up: ny < -.4, blk: ny > .4 && Math.abs(nx) < .8 }; };
-    const apply = (z) => { if(!R) return; const I = R.me.in; if(z.up && !I.up) { press(R.me, 'j'); vib(6); } I.l = z.l; I.r = z.r; I.up = z.up; I.blk = z.blk;
+    const apply = (z) => { if(!R) return; const I = R.me.in, wasUp = I.up; I.l = z.l; I.r = z.r; I.up = z.up; I.blk = z.blk; if(z.up && !wasUp) { press(R.me, 'j'); vib(6); }
         dir.querySelectorAll('i').forEach(n => n.classList.toggle('on', !!z[n.dataset.k])); };
     const dirOn = e => { e.preventDefault(); try { dir.setPointerCapture(e.pointerId); } catch(_) {} act[e.pointerId] = 1; apply(zone(e)); };
     const dirMove = e => { if(!act[e.pointerId]) return; e.preventDefault(); apply(zone(e)); };
@@ -156,7 +166,7 @@ function startAct(f, a) {
 function press(f, k) {
     if(!R || R.ph !== 'fight' || f.ko || f.stun > 0) return;
     if(R.net && f !== R.me) return;
-    if(k === 'j') { if(onGround(f) && !ATK(f.act) && f.act !== 'block') { f.vy = -JUMP * Math.sqrt(SC); f.act = 'jump'; beep(600, .05, 'square', .03, 900); } return; }
+    if(k === 'j') { if(onGround(f) && !ATK(f.act) && f.act !== 'block') { f.vy = -JUMP * Math.sqrt(SC); f.act = 'jump'; const d = (f.in.r ? 1 : 0) - (f.in.l ? 1 : 0); f.vx = d * WALK * 1.3; dust(f.x, FLOOR, 5); beep(600, .05, 'square', .03, 900); } return; }   // salto in avanti / indietro se si tiene premuta la direzione
     if(ATK(f.act)) { if(k === 'p' && (f.act === 'p1' || f.act === 'p2') && f.at > MV[f.act].st) f.q = 'p'; return; }
     if(!onGround(f)) { if(k === 'p' || k === 'k') startAct(f, 'jk'); return; }
     if(k === 'p') startAct(f, 'p1'); else if(k === 'k') startAct(f, 'k'); else if(k === 's') { if(f.en >= 100) startAct(f, 'sp'); else { txt(R, f.x, FLOOR - 250, 'SUPER NON CARICA', '#94a3b8', 14); beep(150, .1, 'square', .04); } }
@@ -189,10 +199,12 @@ function stepFighter(f, dt) {
     if(!ATK(f.act) && !f.ko && f.stun <= 0) f.face = o.x >= f.x ? 1 : -1;
     // fisica
     f.x += f.vx * dt; f.vy += GRAV * dt; f.y += f.vy * dt;
-    if(f.y >= FLOOR) { if(f.vy > 600 && f.ko) { shake(6, .2); dust(f.x, FLOOR, 10); noise(.15, .3); if(R.arena) popTiles(R.arena, f.x, 3 + Math.round(arenaLevel() * 6), 90); } f.y = FLOOR; f.vy = 0; if(f.stun > 0 || f.ko) f.vx *= Math.pow(.02, dt); }
+    if(f.y >= FLOOR) { if(f.vy > 450 && !f.ko) { dust(f.x, FLOOR, 6); shake(3, .08); }
+    if(f.vy > 600 && f.ko) { shake(6, .2); dust(f.x, FLOOR, 10); noise(.15, .3); if(R.arena) popTiles(R.arena, f.x, 3 + Math.round(arenaLevel() * 6), 90); } f.y = FLOOR; f.vy = 0; if(f.stun > 0 || f.ko) f.vx *= Math.pow(.02, dt); }
     // i corpi non si compenetrano: chi è troppo vicino viene spinto indietro (ognuno sposta solo sé stesso)
     if(!f.ko && !o.ko && onGround(f) && onGround(o)) { const md = 74 * SC, dd = o.x - f.x; if(Math.abs(dd) < md) f.x -= (dd >= 0 ? 1 : -1) * (md - Math.abs(dd)) / 2; }
     f.x = Math.max(40, Math.min(W - 40, f.x));
+    if(f.act === 'walk' && onGround(f) && Math.floor(f.walkPh / Math.PI) !== f.stepN) { f.stepN = Math.floor(f.walkPh / Math.PI); dust(f.x - f.face * 14, FLOOR, 1); }   // passi: un po' di polvere
     if(f.act === 'walk') f.walkPh += dt * 11;
     f.hpShow += (f.hp - f.hpShow) * Math.min(1, dt * (f.hpShow > f.hp ? 2.2 : 10));
 }
@@ -219,7 +231,7 @@ function hit(d, a, mv, proj) {
         if(a.combo >= 3) txt(R, a.x, FLOOR - 270, a.combo + ' COLPI!', '#ffd23f', 24);
         if(R.arena && !(proj || mv.big)) arenaHit(cx, cy, .3);
         if(mv.nm) txt(R, a.x, FLOOR - 300, mv.nm, '#f97316', 22);
-        if(proj || mv.big) { boom(cx, cy, proj ? 1.3 : .8); shake(proj ? 16 : 9, .35); R.flashW = proj ? .25 : .1; }
+        if(proj || mv.big) { boom(cx, cy, proj ? 1.3 : .8); shake(proj ? 16 : 9, .35); R.flashW = proj ? .25 : .1; R.zoom = Math.max(R.zoom || 0, proj ? .06 : .035); }
         else shake(4, .12);
         R.stop = mv.big ? .12 : .06;
         noise(mv.big ? .3 : .12, mv.big ? .5 : .3); beep(mv.big ? 90 : 160, mv.big ? .25 : .1, 'sawtooth', .1, 50); vib(mv.big ? [40, 20, 60] : 25);
@@ -342,94 +354,88 @@ function drawFighter(ctx, f, dt) {
     ctx.restore();
     if(f.act === 'sp' && f.at < MV.sp.st) { ctx.save(); ctx.globalAlpha = .5 + .5 * Math.sin(performance.now() / 40); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x + f.face * 60 * SC, f.y - 160 * SC, 18 + f.at / 12, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
 }
-// Corpo vero (immagine tagliata in pezzi): busto, due braccia, due gambe. Ogni pezzo ruota attorno al suo perno
-// (spalla / anca) e si allunga lungo il suo asse: il pugno parte davvero, il calcio parte davvero, la super spinge tutte e due le braccia.
-// Le immagini guardano a sinistra: si specchiano per guardare a destra. Gli angoli sono nello spazio dell'immagine (davanti = sinistra).
-const TAU = Math.PI * 2;
+// Corpo vero (immagine tagliata in pezzi): busto, e braccia e gambe in DUE pezzi ciascuna (spalla→gomito→mano, anca→ginocchio→piede).
+// Il pezzo alto gira attorno a spalla/anca, quello basso in più attorno a gomito/ginocchio: pugno e calcio si "distendono" davvero
+// e non si staccano mai dal corpo. Le immagini guardano a sinistra: si specchiano per guardare a destra. Gli angoli sono nello spazio
+// dell'immagine (davanti = sinistra = π, giù = π/2, su = −π/2).
+const TAU = Math.PI * 2, FW = Math.PI, DN = Math.PI / 2, UPA = -Math.PI / 2;
 const nrm = a => { a = (a + Math.PI) % TAU; if(a < 0) a += TAU; return a - Math.PI; };
-function pAx(B, n) { const q = B.m.parts[n]; return { a0: Math.atan2(q.ey - q.py, q.ex - q.px), d: Math.hypot(q.ex - q.px, q.ey - q.py) }; }
-const UP = -Math.PI / 2, FWD = Math.PI;
+function limbAng(B, n) { const q = B.m.limbs[n]; return { u0: Math.atan2(q.jt[1] - q.sh[1], q.jt[0] - q.sh[0]), l0: Math.atan2(q.end[1] - q.jt[1], q.end[0] - q.jt[0]) }; }
 function bodyTarget(f, B) {
-    const t = performance.now() / 1000, k = f.act, T = { rot: 0, dx: 0, dy: 0, sx: 1, sy: 1 };
-    const Pt = { armF: { r: 0, L: 1, tx: 0, ty: 0 }, armB: { r: 0, L: 1, tx: 0, ty: 0 }, legF: { r: 0, L: 1, tx: 0, ty: 0 }, legB: { r: 0, L: 1, tx: 0, ty: 0 } };
-    const to = (n, ang) => B.m.parts[n] ? nrm(ang - pAx(B, n).a0) : 0;   // di quanto girare il pezzo per farlo puntare verso ang
-    const arm = (n, ang, L, tx, ty) => { Pt[n] = { r: to(n, ang), L, tx: tx || 0, ty: ty || 0 }; };
-    const punchL = n => B.m.parts[n] ? Math.max(1.3, Math.min(2.2, 190 / pAx(B, n).d)) : 1;
+    const t = performance.now() / 1000, k = f.act, T = { rot: 0, dx: 0, dy: 0, sx: 1, sy: 1 }, G = {};
+    // g(n, u, l, du, dl): angoli ASSOLUTI del pezzo alto (u) e basso (l); null = come nel disegno; du/dl = piccoli scarti
+    const g = (n, u, l, du, dl) => { if(!B.m.limbs[n]) return; const a = limbAng(B, n); let r1 = (u == null ? 0 : nrm(u - a.u0)) + (du || 0), r2 = (l == null ? 0 : nrm(nrm(l - a.l0) - r1)) + (dl || 0); G[n] = { r1, r2 }; };
     if(R.ph === 'over' && !f.ko && f.wins >= WIN_ROUNDS) {
-        T.dy = -Math.abs(Math.sin(t * 6)) * 16; T.sy = 1.02; arm('armF', UP - .25, 1.1); arm('armB', UP + .5, 1.1); return { T, Pt };
-    }
-    if(k === 'idle') { const b = Math.sin(t * 4 + f.side); T.sy = 1 + b * .015; T.sx = 1 - b * .01; T.rot = .02; Pt.armF.r = b * .06; Pt.armB.r = -b * .06; Pt.armF.ty = b * 3; Pt.legF.r = -b * .015; Pt.legB.r = b * .015; }
-    else if(k === 'walk') { const sn = Math.sin(f.walkPh); T.dy = -Math.abs(sn) * 7; T.rot = sn * .035; Pt.legF.r = sn * .42; Pt.legB.r = -sn * .42; Pt.armF.r = -sn * .12; Pt.armB.r = sn * .12; }
-    else if(k === 'block') { T.sy = .93; T.sx = 1.03; T.rot = -.06; T.dx = -6; arm('armF', UP - .2, .85, 14, 6); arm('armB', UP - .55, .95, -4, -4); }
-    else if(k === 'jump') { T.sy = .92; T.sx = .97; T.rot = .1; Pt.legF.r = .55; Pt.legB.r = -.7; Pt.armF.r = -.3; Pt.armB.r = .3; }
-    else if(k === 'hit') { T.rot = -.2; T.dx = -14; T.sy = .97; Pt.armF.r = -.7; Pt.armB.r = .7; Pt.armF.L = .9; Pt.legF.r = .2; Pt.legB.r = -.2; }
-    else if(k === 'ko') { Pt.armF.r = -.9; Pt.armB.r = .9; Pt.legF.r = .5; Pt.legB.r = -.4; }
-    else if(ATK(k)) {
+        T.dy = -Math.abs(Math.sin(t * 6)) * 16; T.sy = 1.02; g('armF', 4.2, 4.55); g('armB', 5.1, 4.85);
+    } else if(k === 'idle') {
+        const b = Math.sin(t * 4 + f.side); T.sy = 1 + b * .015; T.sx = 1 - b * .01; T.rot = .02; g('armF', null, null, b * .05, -b * .05); g('armB', null, null, -b * .05, b * .05); g('legF', null, null, -b * .015); g('legB', null, null, b * .015);
+    } else if(k === 'walk') {
+        const sn = Math.sin(f.walkPh); T.dy = -Math.abs(sn) * 7; T.rot = sn * .035;
+        g('legF', null, null, sn * .5, -Math.max(0, -sn) * .5); g('legB', null, null, -sn * .5, -Math.max(0, sn) * .5); g('armF', null, null, -sn * .15, 0); g('armB', null, null, sn * .15, 0);
+    } else if(k === 'block') {
+        T.sy = .93; T.sx = 1.03; T.rot = -.06; T.dx = -6; g('armF', 1.8, 4.42); g('armB', 1.55, 4.3);
+    } else if(k === 'jump') {
+        T.sy = .95; T.rot = .1; g('legF', FW + .45, DN + .15); g('legB', 2.3, .95); g('armF', null, null, -.35, -.2); g('armB', null, null, .3, .2);
+    } else if(k === 'hit') {
+        T.rot = -.2; T.dx = -14; T.sy = .97; g('armF', .9, .35); g('armB', 2.4, 2.9); g('legF', null, null, .25, .1); g('legB', null, null, -.2, 0);
+    } else if(k === 'ko') {
+        g('armF', 2.7, 2.95); g('armB', .5, .2); g('legF', null, null, .5, -.2); g('legB', null, null, -.4, .3);
+    } else if(ATK(k)) {
         const mv = MV[k], wind = f.at < mv.st, act = f.at >= mv.st && f.at < mv.st + mv.ac + 60;
         if(k === 'p1') {
-            if(wind) { T.rot = -.03; T.dx = -4; Pt.armF.L = .65; Pt.armF.tx = 24; Pt.armF.ty = 4; arm('armB', 1.9, .95); }
-            else if(act) { T.rot = .1; T.dx = 22; T.sx = 1.04; arm('armF', FWD + .06, 1.7, -44); }
-            else { T.rot = .04; T.dx = 8; arm('armF', FWD + .1, 1.25, -18); }
+            if(wind) { T.rot = -.03; T.dx = -4; g('armF', 1.7, 4.4); }
+            else if(act) { T.rot = .1; T.dx = 22; T.sx = 1.04; g('armF', FW + .06, FW + .03); }
+            else { T.rot = .04; T.dx = 8; g('armF', FW + .3, FW + .6); }
         } else if(k === 'p2') {
-            if(wind) { T.rot = -.03; T.dx = -4; Pt.armB.L = .8; Pt.armB.r = -.5; Pt.armB.tx = 28; Pt.armF.L = .9; }
-            else if(act) { T.rot = .12; T.dx = 22; T.sx = 1.04; arm('armB', FWD + .02, punchL('armB'), -36); Pt.armF.r = -.3; }
-            else { T.rot = .04; T.dx = 8; arm('armB', FWD + .05, 1.3, -14); }
+            if(wind) { T.rot = -.05; T.dx = -4; g('armB', 1.5, 4.2); }
+            else if(act) { T.rot = .14; T.dx = 22; T.sx = 1.04; g('armB', FW + .12, FW + .05); g('armF', null, null, -.3, -.2); }
+            else { T.rot = .05; T.dx = 8; g('armB', FW + .4, FW + .7); }
         } else if(k === 'p3') {
-            if(wind) { T.rot = -.1; T.sy = .9; T.dx = -6; arm('armF', 2.0, 1, 10, 36); }
-            else if(act) { T.rot = -.05; T.dy = -26; T.sy = 1.1; T.sx = .95; T.dx = 16; arm('armF', UP - .15, 1.6, -26, -26); Pt.armB.r = -.4; }
-            else { T.dy = -8; arm('armF', UP - .1, 1.25, -10, -10); }
+            if(wind) { T.rot = -.1; T.sy = .9; T.dx = -6; g('armF', 2.1, 2.7); }
+            else if(act) { T.rot = -.05; T.dy = -26; T.sy = 1.1; T.sx = .95; T.dx = 16; g('armF', UPA - .55, UPA - .2); g('armB', null, null, -.4, -.2); }
+            else { T.dy = -8; g('armF', UPA - .4, UPA + .3); }
         } else if(k === 'k') {
-            if(wind) { T.rot = -.08; T.dx = -8; Pt.legF.r = to('legF', 2.35) * 1; Pt.legF.L = .8; Pt.legF.ty = -30; }
-            else if(act) { T.rot = -.22; T.dx = 26; T.sx = 1.04; Pt.legF = { r: to('legF', FWD + .1), L: 1.2, tx: -8, ty: -22 }; Pt.armF.r = .5; Pt.armB.r = -.2; }
-            else { T.rot = -.08; T.dx = 8; Pt.legF = { r: to('legF', FWD + .5), L: 1.05, tx: 0, ty: -8 }; }
+            if(wind) { T.rot = -.08; T.dx = -8; g('legF', FW + .12, DN + .5); }
+            else if(act) { T.rot = -.2; T.dx = 24; T.sx = 1.03; g('legF', FW + .1, FW + .06); g('armF', null, null, .5, .3); }
+            else { T.rot = -.08; T.dx = 8; g('legF', FW + .25, DN + .9); }
         } else if(k === 'jk') {
-            T.rot = wind ? .1 : -.3; T.dx = wind ? 0 : 20; T.sy = .94; Pt.legF = { r: to('legF', wind ? 2.4 : FWD + .1), L: wind ? .85 : 1.2, tx: 0, ty: wind ? -26 : -12 }; Pt.legB.r = -.9;
+            T.rot = wind ? .1 : -.28; T.dx = wind ? 0 : 20; T.sy = .96; if(wind) g('legF', FW + .35, DN + .6); else g('legF', FW + .3, FW + .18); g('legB', 2.5, 1.1);
         } else if(k === 'sp') {
-            if(wind) { T.rot = -.12; T.dx = -10; T.sy = .94 + Math.sin(t * 30) * .02; Pt.armF.L = .7; Pt.armF.tx = 22; Pt.armB.L = .7; Pt.armB.r = -.6; Pt.armB.tx = 18; }
-            else { T.rot = .12; T.dx = 22; T.sx = 1.06; arm('armF', FWD - .02, 1.7, -38); arm('armB', FWD + .05, punchL('armB'), -30); }
+            if(wind) { T.rot = -.12; T.dx = -10; T.sy = .94 + Math.sin(t * 30) * .02; g('armF', 1.7, 4.4); g('armB', 1.5, 4.25); }
+            else { T.rot = .12; T.dx = 22; T.sx = 1.06; g('armF', FW, FW); g('armB', FW + .1, FW + .08); }
         }
     }
-    return { T, Pt };
+    return { T, G };
 }
-function drawPart(ctx, B, name, st, src, al) {
-    const q = B.m.parts[name]; ctx.save();
-    if(q.px !== undefined && st) {
-        const a0 = Math.atan2(q.ey - q.py, q.ex - q.px);
-        ctx.translate(q.px + st.tx, q.py + st.ty); ctx.rotate(st.r); ctx.rotate(a0); ctx.scale(st.L, 1); ctx.rotate(-a0); ctx.translate(-q.px, -q.py);
-    }
-    if(al !== undefined) ctx.globalAlpha = al;
-    ctx.drawImage(src, 0, q.sy, q.w, q.h, q.ox, q.oy, q.w, q.h); ctx.restore();
-}
-function fistWorld(f, B, name, st) {   // dove si trova ora la mano / il piede (per il lampo del colpo)
-    if(!B.m.parts[name]) { const low = name.startsWith('leg'); return { x: f.x + f.face * 92 * SC, y: f.y - (low ? 96 : 168) * SC }; }
-    const q = B.m.parts[name], a0 = Math.atan2(q.ey - q.py, q.ex - q.px), vx = q.ex - q.px, vy = q.ey - q.py;
-    const c = Math.cos(-a0), sn = Math.sin(-a0); let ux = vx * c - vy * sn, uy = vx * sn + vy * c; ux *= st.L;
-    const c2 = Math.cos(a0 + st.r), s2 = Math.sin(a0 + st.r); const ix = q.px + st.tx + ux * c2 - uy * s2, iy = q.py + st.ty + ux * s2 + uy * c2;
+function fistWorld(f, B, name) {   // dove si trova ora la mano / il piede (per il lampo del colpo)
+    const lb = B.m.limbs[name]; if(!lb) { const low = name.startsWith('leg'); return { x: f.x + f.face * 92 * SC, y: f.y - (low ? 96 : 168) * SC }; }
+    const p = f.bp.G[name] || { r1: 0, r2: 0 }, rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+    let [x, y] = rot(lb.end[0] - lb.jt[0], lb.end[1] - lb.jt[1], p.r2); x += lb.jt[0] - lb.sh[0]; y += lb.jt[1] - lb.sh[1];
+    [x, y] = rot(x, y, p.r1); x += lb.sh[0]; y += lb.sh[1];
     const sc = 238 * SC / B.m.H, b = f.bp.T;
-    return { x: f.x + f.face * ((B.m.W / 2 - ix) * sc + b.dx * SC), y: f.y + (iy - B.m.H) * sc + b.dy * SC };
+    return { x: f.x + f.face * ((B.m.W / 2 - x) * sc + b.dx * SC), y: f.y + (y - B.m.H) * sc + b.dy * SC };
 }
 function drawBody(ctx, f, dt, B) {
     const tg = bodyTarget(f, B), q = Math.min(1, dt * (ATK(f.act) ? 34 : 15));
-    const b = f.bp = f.bp || { T: Object.assign({}, tg.T), Pt: JSON.parse(JSON.stringify(tg.Pt)) };
+    const b = f.bp = f.bp || { T: Object.assign({}, tg.T), G: JSON.parse(JSON.stringify(tg.G)) };
     for(const k in tg.T) b.T[k] += (tg.T[k] - b.T[k]) * q;
-    for(const n in tg.Pt) for(const k in tg.Pt[n]) b.Pt[n][k] += (tg.Pt[n][k] - b.Pt[n][k]) * q;
+    for(const n in tg.G) { if(!b.G[n]) b.G[n] = { r1: 0, r2: 0 }; b.G[n].r1 += (tg.G[n].r1 - b.G[n].r1) * q; b.G[n].r2 += (tg.G[n].r2 - b.G[n].r2) * q; }
     const m = B.m, sc = 238 * SC / m.H, fc = f.face, team = f.side ? '#3b82f6' : '#ef4444', T = b.T;
     ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(f.x, FLOOR + 4, 62 * SC - Math.min(40, (FLOOR - f.y) / 6), 11, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = team; ctx.globalAlpha = .7; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, FLOOR + 4, 56 * SC, 9, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
-    const place = (src, al, dx, pts) => {   // disegna tutto il personaggio con tutti i pezzi
+    const place = (src, al, dx) => {   // disegna tutto il personaggio, tutti i pezzi
         ctx.save();
         if(f.ko && onGround(f)) { ctx.translate(f.x, f.y - m.W * sc * .28); ctx.rotate(-fc * 1.5); }
         else if(f.ko) { ctx.translate(f.x, f.y); ctx.rotate(-fc * Math.min(1.5, (FLOOR - f.y) / 60 + .5)); }
         else { ctx.translate(f.x + (T.dx + (dx || 0)) * fc * SC, f.y + T.dy * SC); ctx.rotate(T.rot * fc); }
         ctx.scale(-fc * sc * T.sx, sc * T.sy); ctx.translate(-m.W / 2, -m.H);
         if(al !== undefined) ctx.globalAlpha = al;
-        PART_ORDER.forEach(n => { if(m.parts[n]) drawPart(ctx, B, n, pts && b.Pt[n], src); });
-        ctx.restore();
+        bodyDraw(ctx, m, src, b.G); ctx.restore();
     };
-    if(ATK(f.act) && f.at >= MV[f.act].st * .7) { const sl = f.side ? B.blue : B.red; place(sl, .2, -22, 1); place(sl, .3, -11, 1); }   // scia del colpo
-    if(f.act === 'sp') { ctx.save(); ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 30; place(f.side ? B.blue : B.red, .35 + .25 * Math.sin(performance.now() / 50), 0, 1); ctx.restore(); }
-    place(B.sheet, undefined, 0, 1);
-    if(f.flash > 0) place(B.wh, Math.min(.85, f.flash * 8), 0, 1);
+    if(ATK(f.act) && f.at >= MV[f.act].st * .7) { const sl = f.side ? B.blue : B.red; place(sl, .2, -22); place(sl, .3, -11); }   // scia del colpo
+    if(f.act === 'sp') { ctx.save(); ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 30; place(f.side ? B.blue : B.red, .35 + .25 * Math.sin(performance.now() / 50), 0); ctx.restore(); }
+    place(B.sheet);
+    if(f.flash > 0) place(B.wh, Math.min(.85, f.flash * 8));
     if(f.act === 'block') {   // scudo blu davanti
         ctx.save(); ctx.globalAlpha = .45 + .2 * Math.sin(performance.now() / 70); ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 6; ctx.shadowColor = '#3b82f6'; ctx.shadowBlur = 16;
         ctx.beginPath(); ctx.ellipse(f.x + fc * 52 * SC, f.y - 120 * SC, 22 * SC, 92 * SC, 0, -Math.PI / 2, Math.PI / 2, fc < 0); ctx.stroke(); ctx.restore();
@@ -437,7 +443,7 @@ function drawBody(ctx, f, dt, B) {
     if(ATK(f.act) && f.act !== 'sp' && !f.ko) {   // il colpo che parte: lampo e striscia dalla mano / dal piede
         const mv = MV[f.act], u = (f.at - mv.st) / Math.max(1, mv.ac);
         if(u >= -.2 && u <= 1.2) {
-            const nm = f.act === 'p2' ? 'armB' : f.act === 'k' || f.act === 'jk' ? 'legF' : 'armF', w = fistWorld(f, B, nm, b.Pt[nm]), hx = w.x, hy = w.y;
+            const nm = f.act === 'p2' ? 'armB' : f.act === 'k' || f.act === 'jk' ? 'legF' : 'armF', w = fistWorld(f, B, nm), hx = w.x, hy = w.y;
             ctx.save(); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, u) * .7);
             const g = ctx.createLinearGradient(hx - fc * 70 * SC, hy, hx, hy); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, f.side ? '#bfdbfe' : '#fecaca');
             ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(hx - fc * 80 * SC, hy - 4); ctx.lineTo(hx, hy - 14 * SC); ctx.lineTo(hx + fc * 8, hy); ctx.lineTo(hx, hy + 14 * SC); ctx.lineTo(hx - fc * 80 * SC, hy + 4); ctx.fill();
@@ -445,7 +451,7 @@ function drawBody(ctx, f, dt, B) {
         }
     }
     if(f.act === 'sp' && !f.ko) {   // la super: due mani cariche di energia
-        ['armF', 'armB'].forEach(nm => { const w = fistWorld(f, B, nm, b.Pt[nm]), r = 16 + (f.at < MV.sp.st ? f.at / 14 : 10) + Math.sin(performance.now() / 40) * 4;
+        ['armF', 'armB'].forEach(nm => { const w = fistWorld(f, B, nm), r = 16 + (f.at < MV.sp.st ? f.at / 14 : 10) + Math.sin(performance.now() / 40) * 4;
             const g = ctx.createRadialGradient(w.x, w.y, 2, w.x, w.y, r * 1.8); g.addColorStop(0, '#fff'); g.addColorStop(.4, f.side ? '#67e8f9' : '#fde047'); g.addColorStop(1, 'rgba(255,100,0,0)');
             ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w.x, w.y, r * 1.8, 0, Math.PI * 2); ctx.fill(); });
     }
@@ -531,7 +537,7 @@ const PANES = [[122, 125, 358, 390], [402, 118, 670, 392], [718, 118, 935, 385],
 const BGW = 960, BGH = 720, FLOOR_ROWS = [430, 456, 486, 520, 560, 606, 660, 720];
 function bgMap() { const k = Math.max((W + 20) / BGW, (H + 20) / BGH), bw = BGW * k, bh = BGH * k; return { k, ox: (W - bw) / 2, oy: H + 10 - bh }; }
 function mkArena() {
-    const A = { glass: [], tiles: [], rubble: [], deb: [], fires: [], stage: 0, beam: 0, dark: 0, snd: 0, bits: [] };
+    const A = { glass: [], tiles: [], frags: [], rubble: [], deb: [], fires: [], stage: 0, beam: 0, dark: 0, snd: 0, bits: [] };
     PANES.forEach(([x0, y0, x1, y1]) => {
         const C = 32, nx = Math.max(2, Math.round((x1 - x0) / C)), ny = Math.max(2, Math.round((y1 - y0) / C)), V = [];
         for(let j = 0; j <= ny; j++) { V[j] = []; for(let i = 0; i <= nx; i++) { const edge = i === 0 || j === 0 || i === nx || j === ny; V[j][i] = [x0 + (x1 - x0) * i / nx + (edge ? 0 : (Math.random() - .5) * C * .55), y0 + (y1 - y0) * j / ny + (edge ? 0 : (Math.random() - .5) * C * .55)]; } }
@@ -568,16 +574,32 @@ function breakGlass(A, x, y, rad) {   // x,y sullo schermo: rompe i pezzi vicini
             else if(d < r * 1.9) q.cr = Math.max(q.cr, 1 - d / (r * 1.9) + .25);
         });
     });
-    if(n) glassPing(A);
+    if(n) { glassPing(A); const wx = x, wy = y; for(let i = 0; i < Math.min(18, n * 2); i++) R.parts.push({ x: wx + (Math.random() - .5) * rad * 1.4, y: wy + (Math.random() - .5) * rad, vx: (Math.random() - .5) * 240, vy: -40 - Math.random() * 160, life: .5 + Math.random() * .5, max: 1, ty: 'spark', col: i % 3 ? '#e0f2fe' : '#fff', sz: 1 + Math.random() * 2 }); }
+}
+function jag(pts, amt) { return pts.map(p => [p[0] + (Math.random() - .5) * amt, p[1] + (Math.random() - .5) * amt]); }
+function makeFrags(A, t, bx) {   // la piastrella si spacca in 5-7 pezzi irregolari con la vera texture del pavimento
+    const q = t.q, c = [t.cx + (Math.random() - .5) * 8, t.cy + (Math.random() - .5) * 5], ring = [];
+    for(let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; ring.push(a, [(a[0] + b[0]) / 2 + (Math.random() - .5) * 7, (a[1] + b[1]) / 2 + (Math.random() - .5) * 5]); }
+    const tris = ring.map((p, i) => [c, p, ring[(i + 1) % 8]]), shards = [];
+    for(let i = 0; i < tris.length; i++) { if(Math.random() < .45 && i + 1 < tris.length) { shards.push([c, ring[i], ring[(i + 1) % 8], ring[(i + 2) % 8]]); i++; } else shards.push(tris[i]); }
+    shards.forEach(pts => {
+        const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length, out = Math.atan2(cy - t.cy + (Math.random() - .5) * 8, cx - bx + (cx - t.cx) * .5);
+        A.frags.push({ pts: pts.map(p => [p[0] - cx, p[1] - cy]), cx, cy, dx: 0, dy: 0, z: 0, vz: 220 + Math.random() * 480, vx: (cx - bx) * .6 + Math.cos(out) * 50 + (Math.random() - .5) * 120, vy: (Math.random() - .5) * 60, rot: 0, vr: (Math.random() - .5) * 13, st: 0, bn: 0, sh: Math.random() });
+    });
+    if(A.frags.length > 170) A.frags.splice(0, A.frags.length - 170);
 }
 function popTiles(A, x, count, wide) {   // fa saltare le piastrelle del pavimento vicino a x (schermo)
     const m = bgMap(), bx = (x - m.ox) / m.k; let c = 0;
     const cand = A.tiles.filter(t => !t.st && t.r >= 3 && Math.abs(t.cx - bx) < (wide || 110) * (1 + t.r * .1)).sort(() => Math.random() - .5);
     for(const t of cand) {
         if(c++ >= count) break;
-        t.st = 1; t.t = 0; t.vx = (t.cx - bx) * .9 + (Math.random() - .5) * 90; t.vy = (Math.random() - .5) * 40; t.vz = 260 + Math.random() * 360; t.z = 0; t.vr = (Math.random() - .5) * 10;
+        t.st = 2; makeFrags(A, t, bx);
+        const ring = [t.q[0], t.q[1], t.q[2], t.q[3]], cx = t.cx, cy = t.cy;   // buco con il bordo sbriciolato
+        t.hole = []; for(let i = 0; i < 4; i++) { const a = ring[i], b = ring[(i + 1) % 4]; t.hole.push([a[0] + (Math.random() - .5) * 8, a[1] + (Math.random() - .5) * 6]); for(let k = 1; k < 3; k++) t.hole.push([a[0] + (b[0] - a[0]) * k / 3 + (Math.random() - .5) * 9, a[1] + (b[1] - a[1]) * k / 3 + (Math.random() - .5) * 7]); }
+        t.stones = [0, 1, 2, 3].map(() => [cx + (Math.random() - .5) * (t.q[1][0] - t.q[0][0]) * .7, cy + (Math.random() - .5) * 10, 1.5 + Math.random() * 2.5]);
+        dust(t.cx * m.k + m.ox, Math.min(FLOOR, t.cy * m.k + m.oy), 3);
     }
-    if(c) { noise(.15, .35); beep(110 + Math.random() * 60, .08, 'square', .04, 50); }
+    if(c) { noise(.18, .4); beep(95 + Math.random() * 60, .1, 'square', .05, 40); }
 }
 function debris(A, x, n, big) {   // calcinacci dal soffitto
     for(let i = 0; i < n; i++) A.deb.push({ x: x + (Math.random() - .5) * (big ? 260 : 80), y: -20 - Math.random() * 120, vx: (Math.random() - .5) * 60, vy: Math.random() * 120, r: (big ? 6 : 3) + Math.random() * (big ? 9 : 5), rot: Math.random() * 6, vr: (Math.random() - .5) * 8, c: ['#6b7280', '#78716c', '#57534e', '#a8a29e'][i % 4] });
@@ -611,11 +633,15 @@ function arenaStep(dt) {
         q.age += dt; q.vy += 1500 * dt; q.dx += q.vx * dt; q.dy += q.vy * dt; q.rot += q.vr * dt;
         if(q.cy + q.dy > 430 + Math.random() * 120) { q.st = 2; if(Math.random() < .5) A.bits.push({ x: (q.cx + q.dx) * m.k + m.ox, y: FLOOR + 6 + Math.random() * 14, r: 2 + Math.random() * 4, rot: Math.random() * 6 }); if(A.bits.length > 90) A.bits.shift(); }
     }));
-    // piastrelle in volo
-    A.tiles.forEach(t => {
-        if(t.st !== 1) return;
-        t.t += dt; t.vz -= 1500 * dt; t.z += t.vz * dt; t.q.forEach((pt, i) => { pt[0] += t.vx * dt; pt[1] += t.vy * dt; }); t.cx += t.vx * dt; t.cy += t.vy * dt; t.rot += t.vr * dt;
-        if(t.z <= 0 && t.t > .1) { t.st = 2; t.z = 0; for(let i = 0; i < 3; i++) A.rubble.push({ x: t.cx * m.k + m.ox + (Math.random() - .5) * 30, y: Math.min(H + 5, t.cy * m.k + m.oy) + (Math.random() - .5) * 6, r: 3 + Math.random() * 6, rot: Math.random() * 6, c: ['#a8a29e', '#9ca3af', '#d6d3d1', '#78716c'][i % 4] }); if(A.rubble.length > 70) A.rubble.shift(); dust(t.cx * m.k + m.ox, Math.min(FLOOR, t.cy * m.k + m.oy), 2); }
+    // frammenti di piastrella: volano, rimbalzano, si fermano a terra e restano
+    A.frags.forEach(fr => {
+        if(fr.st) return;
+        fr.vz -= 1700 * dt; fr.z += fr.vz * dt; fr.dx += fr.vx * dt; fr.dy += fr.vy * dt; fr.rot += fr.vr * dt;
+        if(fr.z <= 0) {
+            fr.z = 0;
+            if(fr.vz < -160 && fr.bn < 2) { fr.vz = -fr.vz * .34; fr.vx *= .55; fr.vy *= .55; fr.vr *= .5; fr.bn++; if(Math.random() < .4) { dust(fr.cx * m.k + m.ox + fr.dx * m.k, Math.min(FLOOR + 8, (fr.cy + fr.dy) * m.k + m.oy), 1); beep(260 + Math.random() * 300, .03, 'triangle', .025, 120); } }
+            else { fr.st = 1; fr.vz = 0; }
+        }
     });
     A.deb = A.deb.filter(d => {
         d.vy += GRAV * .7 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt;
@@ -624,16 +650,30 @@ function arenaStep(dt) {
     });
 }
 function tri(ctx, t, jx) { ctx.beginPath(); ctx.moveTo(t[0][0], t[0][1]); ctx.lineTo(t[1][0], t[1][1]); ctx.lineTo(t[2][0], t[2][1]); ctx.closePath(); }
+function drawFrag(ctx, fr) {
+    if(fr.z > 2) { ctx.fillStyle = `rgba(0,0,0,${Math.max(.08, .3 - fr.z / 500)})`; ctx.beginPath(); ctx.ellipse(fr.cx + fr.dx, fr.cy + fr.dy + 2, 9, 4, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.save(); ctx.translate(fr.cx + fr.dx, fr.cy + fr.dy - fr.z * .55); ctx.rotate(fr.rot); ctx.scale(1, .86);
+    ctx.beginPath(); fr.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+    ctx.save(); ctx.clip();
+    if(BG.complete && BG.naturalWidth) ctx.drawImage(BG, -fr.cx, -fr.cy, BGW, BGH); else { ctx.fillStyle = '#9a9791'; ctx.fillRect(-30, -30, 60, 60); }   // la vera texture del pavimento
+    ctx.fillStyle = `rgba(0,0,0,${.05 + fr.sh * .16})`; ctx.fillRect(-40, -40, 80, 80);
+    const g = ctx.createLinearGradient(-12, -12, 12, 12); g.addColorStop(0, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(0,0,0,.25)'); ctx.fillStyle = g; ctx.fillRect(-40, -40, 80, 80);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(40,38,34,.85)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+}
 function drawArenaBack(ctx) {   // dietro ai lottatori: vetri rotti, buchi nel pavimento, macerie, fuoco
     const A = R.arena, L = arenaLevel(), t = performance.now() / 1000, m = bgMap();
     ctx.save(); ctx.translate(m.ox, m.oy); ctx.scale(m.k, m.k); ctx.lineJoin = 'round';
-    // buchi delle piastrelle saltate
+    // buchi delle piastrelle saltate: sottofondo scuro, bordo sbriciolato, sassolini
     A.tiles.forEach(q => {
-        if(q.st !== 2) return;
-        ctx.beginPath(); q.q.forEach((pt, i) => { const x = pt[0] + q.j[i][0], y = pt[1] + q.j[i][1]; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath();
-        ctx.fillStyle = 'rgba(58,56,54,.9)'; ctx.fill(); ctx.strokeStyle = 'rgba(240,238,232,.6)'; ctx.lineWidth = 1.8; ctx.stroke();
-        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(q.q[0][0] + 4, q.q[0][1] + 2, (q.q[1][0] - q.q[0][0]) * .7, 3);
+        if(q.st !== 2 || !q.hole) return;
+        ctx.beginPath(); q.hole.forEach((pt, i) => i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])); ctx.closePath();
+        const g = ctx.createLinearGradient(0, q.cy - 14, 0, q.cy + 14); g.addColorStop(0, '#2b2824'); g.addColorStop(1, '#4d4944'); ctx.fillStyle = g; ctx.fill();
+        ctx.save(); ctx.clip(); ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(q.q[0][0] - 10, q.q[0][1] - 4, q.q[2][0] - q.q[0][0] + 30, 8); ctx.restore();
+        ctx.strokeStyle = 'rgba(225,222,214,.55)'; ctx.lineWidth = 1.4; ctx.stroke();
+        q.stones.forEach(st => { ctx.fillStyle = '#6b665f'; ctx.beginPath(); ctx.arc(st[0], st[1], st[2], 0, Math.PI * 2); ctx.fill(); });
     });
+    A.frags.forEach(fr => { if(fr.st === 1) drawFrag(ctx, fr); });
     // vetri: crepe nei pezzi vicini, buchi scuri dove sono caduti
     A.glass.forEach(g => g.sh.forEach(q => {
         if(q.st === 2 || (q.st === 1 && q.age > 1.3)) { tri(ctx, q.t); ctx.fillStyle = '#070b10'; ctx.fill(); ctx.strokeStyle = '#070b10'; ctx.lineWidth = 1.2; ctx.stroke(); }
@@ -668,12 +708,7 @@ function drawArenaBack(ctx) {   // dietro ai lottatori: vetri rotti, buchi nel p
 function drawArenaFront(ctx) {   // davanti: piastrelle in volo, calcinacci che cadono, trave crollata, fumo, luci che saltano
     const A = R.arena, L = arenaLevel(), m = bgMap();
     ctx.save(); ctx.translate(m.ox, m.oy); ctx.scale(m.k, m.k);
-    A.tiles.forEach(q => {
-        if(q.st !== 1) return;
-        const lift = q.z * .55, sc = 1 + q.z / 900; ctx.save(); ctx.translate(q.cx, q.cy - lift); ctx.rotate(q.rot * .5); ctx.scale(sc, sc * Math.max(.35, Math.abs(Math.cos(q.rot))));
-        ctx.beginPath(); q.q.forEach((pt, i) => { const x = pt[0] - q.cx + q.j[i][0], y = pt[1] - q.cy + q.j[i][1]; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath();
-        ctx.fillStyle = '#bdbab4'; ctx.fill(); ctx.strokeStyle = '#f2f0ea'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
-    });
+    A.frags.forEach(fr => { if(fr.st === 0) drawFrag(ctx, fr); });
     ctx.restore();
     A.deb.forEach(d => { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot); ctx.fillStyle = d.c; ctx.fillRect(-d.r / 2, -d.r / 2, d.r, d.r * .8); ctx.restore(); });
     if(A.beam) {   // trave del soffitto che si stacca da un lato
@@ -685,28 +720,35 @@ function drawArenaFront(ctx) {   // davanti: piastrelle in volo, calcinacci che 
         if(Math.random() < .05) sparks(W * .4 + Math.random() * W * .2, 40 + Math.random() * 60, 6, ['#fde047', '#fff']);   // fili elettrici
     }
     if(L > .15) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(60,55,50,${L * .4})`); g.addColorStop(.6, `rgba(60,55,50,${L * .1})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    if(A.dark > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(.6, A.dark * 4)})`; ctx.fillRect(0, 0, W, H); }
+    if(A.dark > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(.6, A.dark * 4)})`; ctx.fillRect(-VX, 0, VW, H); }
 }
 function draw(dt) {
     const cv = $r('rxCv'), ctx = cv.getContext('2d');
-    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    ctx.setTransform(cv.width / VW, 0, 0, cv.height / H, 0, 0);
     ctx.save();
     if(R.shT > 0) ctx.translate((Math.random() - .5) * R.shA, (Math.random() - .5) * R.shA);
-    if(BG.complete && BG.naturalWidth) { const k = Math.max((W + 20) / BG.naturalWidth, (H + 20) / BG.naturalHeight), bw = BG.naturalWidth * k, bh = BG.naturalHeight * k; ctx.drawImage(BG, (W - bw) / 2, H + 10 - bh, bw, bh); } else { ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, W, H); }
+    if(R.zoom > .001) { ctx.translate(VW / 2, H * .62); ctx.scale(1 + R.zoom, 1 + R.zoom); ctx.translate(-VW / 2, -H * .62); R.zoom = Math.max(0, R.zoom - dt * .22); }   // colpo forte: la scena si avvicina un attimo
+    ctx.translate(VX, 0);
+    if(BG.complete && BG.naturalWidth) {   // la foto del garage al centro; se lo schermo è più largo la scena continua ai lati (copie specchiate, senza stacchi)
+        const m = bgMap(), bw = BGW * m.k, bh = BGH * m.k;
+        for(let i = -Math.ceil((VX + 10) / bw); i <= Math.ceil((VX + 10) / bw); i++) {
+            ctx.save(); if(Math.abs(i) % 2) { const cx = m.ox + bw * i + bw / 2; ctx.translate(cx, 0); ctx.scale(-1, 1); ctx.translate(-cx, 0); } ctx.drawImage(BG, m.ox + bw * i, m.oy, bw, bh); ctx.restore();
+        }
+    } else { ctx.fillStyle = '#334155'; ctx.fillRect(-VX, 0, VW, H); }
     // luci del garage che lampeggiano piano
     const L = .12 + .06 * Math.sin(performance.now() / 700);
-    ctx.fillStyle = `rgba(56,189,248,${L * .6})`; ctx.fillRect(0, 0, W, 90);
-    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = `rgba(56,189,248,${L * .6})`; ctx.fillRect(-VX, 0, VW, 90);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(-VX, 0, VW, H);
     if(R.arena) { arenaStep(dt); drawArenaBack(ctx); }
-    if(R.superT > 0) { ctx.fillStyle = `rgba(10,0,30,${Math.min(.75, R.superT * 2)})`; ctx.fillRect(0, 0, W, H); }
+    if(R.superT > 0) { ctx.fillStyle = `rgba(10,0,30,${Math.min(.75, R.superT * 2)})`; ctx.fillRect(-VX, 0, VW, H); }
     const order = R.f.slice().sort((a, b) => (a.act === 'hit' || a.ko ? -1 : 0) - (b.act === 'hit' || b.ko ? -1 : 0));
     order.forEach(f => drawFighter(ctx, f, dt));
     R.f.forEach(f => drawProj(ctx, f));
     drawParts(ctx, dt);
     if(R.arena) drawArenaFront(ctx);
     ctx.restore();
-    if(R.flashW > 0) { ctx.fillStyle = `rgba(255,255,255,${R.flashW * 3})`; ctx.fillRect(0, 0, W, H); }
-    drawHud(ctx);
+    if(R.flashW > 0) { ctx.fillStyle = `rgba(255,255,255,${R.flashW * 3})`; ctx.fillRect(0, 0, VW, H); }
+    ctx.save(); ctx.translate(VX, 0); drawHud(ctx); ctx.restore();
     const sb = $r('rxSup'); if(sb) sb.classList.toggle('full', R.me.en >= 100);
 }
 
@@ -717,17 +759,15 @@ function fit() {
     const cv = $r('rxCv'); if(!cv || !R) return;
     const land = innerWidth > innerHeight * 1.05, dpr = Math.min(2, devicePixelRatio || 1);
     document.documentElement.classList.toggle('rx-land', land);
-    let w;
-    if(land) {   // telefono in orizzontale: garage 4:3 alto quanto lo schermo, croce a sinistra e pulsanti a destra
-        const side = Math.max(110, Math.min(190, (innerWidth - innerHeight * 4 / 3) / 2 - 6));
-        w = Math.max(240, Math.min(innerHeight * 4 / 3, innerWidth - side * 2 - 8, 900)); H = 480; SC = 1;
-        document.documentElement.style.setProperty('--rx-side', side + 'px');
+    let w, h;
+    if(land) {   // telefono in orizzontale: tutto lo schermo è il garage (arena larga uguale per tutti, ai lati si vede solo lo sfondo); i comandi stanno SOPRA il gioco
+        H = 480; SC = 1; VW = Math.max(640, 480 * innerWidth / innerHeight); VX = (VW - 640) / 2; w = innerWidth; h = w * 480 / VW;
+        if(h > innerHeight) { h = innerHeight; w = h * VW / 480; }
     } else {   // in verticale il garage si allunga verso l'alto (fino a 640 × 640) per usare lo schermo; i comandi restano sotto
         const pad = 220, avail = innerHeight - pad; w = Math.min(innerWidth, avail * 4 / 3, 760);
-        H = Math.round(Math.max(480, Math.min(640, 640 * avail / w))); SC = 1 + (H - 480) / 480 * .9;
+        H = Math.round(Math.max(480, Math.min(640, 640 * avail / w))); SC = 1 + (H - 480) / 480 * .9; VW = 640; VX = 0; h = w * H / VW;
     }
     FLOOR = H - 34;
-    const h = w * H / W;
     cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     if(R) R.f.forEach(f => { if(f.y > FLOOR - 1 || f.y > FLOOR) f.y = FLOOR; });
 }
