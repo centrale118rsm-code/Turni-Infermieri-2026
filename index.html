@@ -14830,7 +14830,7 @@ body.dark-mode #xl-view { background: #fff; }
     function noteVisible(n) { return noteMine(n) || noteForMe(n); }
     function noteDriverOf(key) { const a = String(key || '').toUpperCase(); return drivers.find(d => String(d.originalName).toUpperCase() === a || String(d.name).toUpperCase() === a) || null; }
     function noteDriver(n) { return n.author === 'COORD' ? null : noteDriverOf(n.author); }
-    function noteName(n) { if(n.author === 'COORD') return 'Coordinatore' + (n.authorName ? ' (' + n.authorName + ')' : ''); const d = noteDriver(n); return (d ? d.name : (n.author || '—')) + (n.via ? ' (da ' + n.via + ')' : ''); }
+    function noteName(n) { if(n.author === 'COORD') return 'Coordinatore';   /* 14/12/2026 (Mat): mai il nome di chi fa il coordinatore, solo "Coordinatore" */ const d = noteDriver(n); return (d ? d.name : (n.author || '—')) + (n.via ? ' (da ' + n.via + ')' : ''); }
     function noteToName(n) { const t = noteTo(n); if(t === 'ALL') return 'tutti'; if(t === 'COORD') return 'il coordinatore'; const d = noteDriverOf(t); return d ? d.name : t; }
     function noteList(onlyVisible = true) { return Object.values(opNotes).filter(n => !onlyVisible || noteVisible(n)).sort((a, b) => (a.date || '9').localeCompare(b.date || '9') || String(a.createdAt).localeCompare(String(b.createdAt))); }
     function notePrefChip(n) { const p = NOTE_PREFS[n.pref]; return p && noteTo(n) === 'COORD' ? `<span class="note-pref" style="background:${p.bg};color:${p.fg}">${p.label}</span>` : ''; }
@@ -15119,7 +15119,7 @@ body.dark-mode #xl-view { background: #fff; }
     let noteChatId = null;
     function noteReplies(n) { const r = (n && n.replies) || {}; return Object.keys(r).map(k => Object.assign({}, r[k], { id: k })).filter(x => x && x.by && x.text).sort((a, b) => String(a.at).localeCompare(String(b.at))); }
     function noteReplyMine(r) { return !!r && (r.by === 'COORD' ? noteIsCoord() : noteIsMe(r.by)); }
-    function noteReplyName(r) { if(r.by === 'COORD') return 'Coordinatore' + (r.byName ? ' (' + r.byName + ')' : ''); const d = noteDriverOf(r.by); return d ? d.name : (r.by || '—'); }
+    function noteReplyName(r) { if(r.by === 'COORD') return 'Coordinatore'; const d = noteDriverOf(r.by); return d ? d.name : (r.by || '—'); }
     // chi riceve l'avviso delle risposte: chi ha scritto la nota, chi l'ha ricevuta (se non è "a tutti") e chi ha già risposto
     function noteInvolved(n) { return noteMine(n) || (noteTo(n) !== 'ALL' && noteForMe(n)) || noteReplies(n).some(noteReplyMine); }
     // con che nome rispondo: il coordinatore risponde come coordinatore alle note per lui o sue; gli altri col proprio nome
@@ -15201,7 +15201,7 @@ body.dark-mode #xl-view { background: #fff; }
                 <div class="nchat-head"><span class="material-icons-round">forum</span><div><h4 id="nchat-title">Nota di ${esc(noteName(n))}</h4><small><span>${esc(noteWhen(n.date, true))}</span>${noteTo(n) === 'ALL' ? ' · a tutti' : ' · ' + (noteTo(n) === 'COORD' ? 'per il coordinatore' : 'per ' + esc(noteToName(n)))}</small></div>
                     <button class="cc-icon-btn" onclick="noteCloseChat()" aria-label="Chiudi"><span class="material-icons-round">close</span></button></div>
                 <div class="nchat-list">${noteChatListHtml(n)}</div>
-                ${as ? `<div class="nchat-as">Commenti come <b>${esc(as.by === 'COORD' ? 'Coordinatore' + (as.byName ? ' (' + as.byName + ')' : '') : noteReplyName(as))}</b>${noteTo(n) === 'ALL' ? ' · la vedono tutti' : ' · la vede solo chi vede questa nota'}</div>
+                ${as ? `<div class="nchat-as">Commenti come <b>${esc(as.by === 'COORD' ? 'Coordinatore' : noteReplyName(as))}</b>${noteTo(n) === 'ALL' ? ' · la vedono tutti' : ' · la vede solo chi vede questa nota'}</div>
                 <div class="nchat-foot"><textarea id="nchat-text" rows="1" maxlength="500" placeholder="Scrivi un commento…" oninput="this.style.height='auto';this.style.height=Math.min(120,this.scrollHeight)+'px'"></textarea><button class="nchat-send" onclick="noteReplySend()" aria-label="Invia"><span class="material-icons-round">send</span></button></div>`
                 : `<div class="nchat-foot"><div class="nchat-ro">Per rispondere scegli prima chi sei.</div></div>`}
             </div>`;
