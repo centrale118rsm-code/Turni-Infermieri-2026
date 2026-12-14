@@ -316,6 +316,8 @@ button{font-family:inherit;cursor:pointer;border:0}
 .rx-land .rx-btn{width:min(230px,54vh);grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,min(25vh,72px))}
 .rx-land .rx-x{left:50%;right:auto;bottom:6px;transform:translateX(-50%);z-index:6;opacity:.7}
 .rx-x.rx-rot{right:46px}
+.rx-evo{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);z-index:7;padding:12px 18px;font:inherit;font-size:.8rem;letter-spacing:.06em;color:#fff;background:linear-gradient(#ef4444,#7f1d1d);border:3px solid #fde047;border-radius:10px;box-shadow:0 0 22px #ef4444;animation:rxevo .5s infinite alternate;touch-action:manipulation}
+@keyframes rxevo{from{transform:translateX(-50%) scale(1);box-shadow:0 0 14px #ef4444}to{transform:translateX(-50%) scale(1.1);box-shadow:0 0 34px #fde047}}
 .rx-land .rx-x.rx-rot{left:calc(50% + 24px);right:auto;transform:none}
 .b-p{background:#dc2626}.b-k{background:#d97706}.b-b{background:#2563eb}.b-s{background:#4c1d95;opacity:.7}
 .b-s.full{opacity:1;background:#a21caf;animation:supGlow .4s steps(2) infinite}
@@ -1627,7 +1629,7 @@ function conTabs(id, dir) { const b = [...document.querySelectorAll('#' + id + '
 // il picchiaduro sta in un file a parte (rissa.js): si scarica solo quando serve
 function rissaOpen() {
     if(window.RISSA) { RISSA.open(); return; }
-    const s = document.createElement('script'); s.src = 'rissa.js?v=7';
+    const s = document.createElement('script'); s.src = 'rissa.js?v=8';
     s.onload = () => RISSA.open(); s.onerror = () => { CRED++; credTxt(); toast('Gioco non scaricato: controlla la rete'); };
     document.head.appendChild(s);
 }
