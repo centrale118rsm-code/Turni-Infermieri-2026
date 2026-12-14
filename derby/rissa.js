@@ -91,7 +91,7 @@ function ui() {
     el = document.createElement('div'); el.id = 'rissa'; el.className = 'hide';
     el.innerHTML = `<div class="rx-sel" id="rxSel"></div>
         <div class="rx-play hide" id="rxPlay">
-          <div class="rx-cv"><canvas id="rxCv" width="640" height="480"></canvas><button class="rx-x" id="rxX">✕</button></div>
+          <div class="rx-cv"><canvas id="rxCv" width="640" height="480"></canvas><button class="rx-x" id="rxX">✕</button><button class="rx-x rx-rot" id="rxRot" title="Ruota">⟳</button></div>
           <div class="rx-pad">
             <div class="rx-dir" id="rxDir"><i data-k="up">▲</i><i data-k="l">◀</i><i data-k="r">▶</i><i data-k="blk">▼</i><b></b></div>
             <div class="rx-btn"><button data-at="p" class="b-p">PUGNO</button><button data-at="k" class="b-k">CALCIO</button><button data-in="blk" class="b-b">PARATA</button><button data-at="s" class="b-s" id="rxSup">SUPER</button></div>
@@ -99,6 +99,12 @@ function ui() {
         </div>`;
     document.body.appendChild(el);
     $r('rxX').onclick = () => quit();
+    $r('rxRot').onclick = async () => {
+      const el = document.documentElement, so = screen.orientation;
+      const isL = innerWidth > innerHeight;
+      try { if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen(); } catch (e) {}
+      try { if (so && so.lock) await so.lock(isL ? 'portrait' : 'landscape'); } catch (e) {}
+    };
     // PARATA: tenuta finché si tocca
     el.querySelectorAll('.rx-btn [data-in]').forEach(b => {
         const on = v => e => { e.preventDefault(); if(!R) return; R.me.in.blk = v; b.classList.toggle('on', v); if(v) vib(6); };
