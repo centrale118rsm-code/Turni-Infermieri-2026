@@ -73,8 +73,11 @@ function bodyFlat(m, sheet) {   // il disegno intero a riposo (anteprima nella s
 }
 // la musica dei combattimenti sta su Firebase (derby118/musica = {v, n}, pezzi musica_0…): si scarica una volta sola e resta nella cache del telefono
 const FMP = { p: null, un: 0 };
-function loadFightMusic() {
-    if(FM.el) return Promise.resolve();
+const jg = n => { if(FM.ready) { if(!(R && R.ph === 'ko')) musicStop(); return; } jingle(n); };   // col brano di Mortal niente jingle sintetici
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+function loadFightMusic() {   // chiamata da un tocco: crea e sblocca subito l'audio, poi scarica il brano
+    if(!FM.el) { try { const el = new Audio(SILENT); el.muted = true; const p = el.play(); if(p && p.then) p.then(() => { if(!FM.ready) el.pause(); }).catch(() => {}); FM.el = el; } catch(e) {} }
+    if(FM.ready) return Promise.resolve();
     return FMP.p = FMP.p || (async () => {
         try {
             let v = LS.get('derby118_fm_v', 0), n = 0;
@@ -89,14 +92,11 @@ function loadFightMusic() {
                 try { if(cache) { (await cache.keys()).forEach(k => cache.delete(k)); await cache.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } })); LS.set('derby118_fm_v', v); } } catch(e) {}
             }
             if(!blob) return;
-            const el = new Audio(URL.createObjectURL(blob)); el.loop = true; el.preload = 'auto'; FM.el = el;
-        } catch(e) { FMP.p = null; }
-    })();
+            const el = FM.el || new Audio(); el.pause(); el.muted = false; el.loop = true; el.preload = 'auto'; el.src = URL.createObjectURL(blob); try { el.load(); } catch(e) {} FM.el = el; FM.ready = true;
+        } catch(e) {}
+    })().then(() => { if(!FM.ready) FMP.p = null; });
 }
-function fmUnlock() {   // dentro un tocco: poi il brano può partire anche dopo (i telefoni lo vogliono)
-    if(!FM.el || FMP.un) return; FMP.un = 1; const el = FM.el; el.muted = true;
-    const p = el.play(); if(p && p.then) p.then(() => { el.pause(); el.muted = false; el.currentTime = 0; }).catch(() => { el.muted = false; }); else el.muted = false;
-}
+const fmUnlock = () => loadFightMusic();
 async function loadBodies() {
     try {
         if(!corpiList) { const c = LS.get('derby118_corpi3', null); if(c && c.list) { corpiList = c.list; corpiAt = c.at || 0; } }
@@ -880,14 +880,19 @@ async function lockLand() {
     try { const el = document.documentElement; if(!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen(); } catch(e) {}
     try { if(screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch(e) {}
 }
+async function waitMusic() {   // il combattimento parte solo col brano di Mortal già scaricato (al massimo 20 s)
+    if(FM.ready) return;
+    const w = document.createElement('div'); w.className = 'rx-rotwarn'; w.innerHTML = '<b>CARICO LA MUSICA…</b><span>solo la prima volta</span>'; document.body.appendChild(w);
+    await Promise.race([loadFightMusic(), new Promise(r => setTimeout(r, 20000))]); w.remove();
+}
 async function gateLand(fn) {
     if(!isLand()) await Promise.race([lockLand(), new Promise(r => setTimeout(r, 900))]); else lockLand();
     await new Promise(r => setTimeout(r, 250));
-    if(isLand()) return fn();
+    if(isLand()) { await waitMusic(); return fn(); }
     const w = document.createElement('div'); w.className = 'rx-rotwarn';
     w.innerHTML = '<div class="rx-ph">📱</div><b>RUOTA IL TELEFONO</b><span>MORTAL PS si gioca in orizzontale</span><button class="rx-go" id="rxRotNo">ANNULLA</button>';
     document.body.appendChild(w); let done = 0;
-    const end = go => { if(done) return; done = 1; clearInterval(iv); removeEventListener('resize', chk); w.remove(); if(go) fn(); };
+    const end = go => { if(done) return; done = 1; clearInterval(iv); removeEventListener('resize', chk); w.remove(); if(go) waitMusic().then(fn); };
     const chk = () => { if(isLand()) end(true); }; const iv = setInterval(chk, 200); addEventListener('resize', chk);
     w.querySelector('#rxRotNo').onclick = () => end(false);
 }
@@ -899,7 +904,13 @@ function begin(opt) {
     if(turnoRule() === 'min') { const sh = myShiftNow(); if(sh) { R.sh = sh; R.lim = Math.max(0, turnoMin() * 60000 - turnoUsed(sh.k)); } }
     if(R.counted) ensureStarted();
     $r('home').classList.add('hide'); fit(); R.arena = mkArena();
-    roundIntro();
+    if(FM.ready) {   // prima dello scontro: riconoscimento all'autore del brano (e basta musica di scelta)
+        musicStop();
+        const c = document.createElement('div'); c.className = 'rx-credit';
+        c.innerHTML = '<small>MUSICA DEL COMBATTIMENTO</small><b>MORTAL KOMBAT THEME</b><span>THE IMMORTALS · «TECHNO SYNDROME»</span><i>© I DIRITTI SONO DEI LORO AUTORI · USATA SENZA SCOPO DI LUCRO</i>';
+        $r('rxCv').parentNode.appendChild(c); setTimeout(() => c.remove(), 2700);
+    }
+    if(FM.ready && !opt.net) { R.ph = 'wait'; later(() => roundIntro(), 2600); } else roundIntro();
     R.raf = requestAnimationFrame(loop);
 }
 function later(fn, ms) { const r = R; const t = setTimeout(() => { if(R === r) fn(); }, ms); R.timers.push(t); }
@@ -911,15 +922,15 @@ function roundIntro() {
     R.time = ROUND_S; R.ph = 'intro';
     const last = a.wins === WIN_ROUNDS - 1 && b.wins === WIN_ROUNDS - 1;
     bigTxt(last ? 'ULTIMO ROUND' : 'ROUND ' + R.round, '#ffd23f', a.ch.nick + ' VS ' + b.ch.nick, last ? 30 : 40);
-    const file = !!FM.el;   // con il brano vero: parte da capo a ogni round e il VIA! scatta a 3 s, dopo il gong
-    musicStop(); if(file) { FM.el.currentTime = 0; if(SND) musicPlay('mpsFight'); } else gong();
+    const file = FM.ready;   // con il brano vero: parte da capo a ogni round e il VIA! scatta a 3 s, dopo il gong
+    musicStop(); if(file) { try { FM.el.currentTime = 0; } catch(e) {} if(SND) musicPlay('mpsFight'); } else gong();
     later(() => { bigTxt('VIA!', '#f97316', '', 54); if(!file) beep(880, .3, 'square', .08); R.ph = 'fight'; if(SND && !file) musicPlay('mpsFight'); later(() => { R.big = null; }, 700); }, file ? 3000 : 1700);
 }
 function roundEnd(why) {
     if(R.ph !== 'fight') return;
     const [a, b] = R.f; R.ph = 'ko';
     let w = a.hp === b.hp ? null : a.hp > b.hp ? a : b;
-    if(why === 'ko') { bigTxt('K.O.!', '#ef4444', '', 64); R.slow = .25; R.slowT = 1.3; jingle('over'); vib([80, 40, 160]); shake(14, .5); }
+    if(why === 'ko') { bigTxt('K.O.!', '#ef4444', '', 64); R.slow = .25; R.slowT = 1.3; jg('over'); vib([80, 40, 160]); shake(14, .5); }
     else { bigTxt('TEMPO!', '#ffd23f', '', 48); beep(440, .5, 'square', .07); }
     if(w) w.wins++;
     if(R.net && !R.net.host) return;   // online il risultato lo decide chi ha creato la sfida
@@ -938,7 +949,7 @@ function matchEnd() {
     R.ph = 'over'; R.big = null;
     if(R.net && R.net.host) netSend(snap(), true);
     bigTxt(meWon ? 'HAI VINTO!' : 'HAI PERSO', meWon ? '#4ade80' : '#f87171', 'VINCE ' + w.ch.nick, 40);
-    jingle(meWon ? 'record' : 'over');
+    jg(meWon ? 'record' : 'over');
     // punti per il Derby: contro il computer round vinti + vita rimasta; online la vittoria vale di più
     const score = R.net ? (meWon ? 500 : R.me.wins * 100) : R.me.wins * 200 + (meWon ? 300 + Math.round(R.me.hp * 2) : 0);
     later(() => finish(score, meWon), 2600);
@@ -1208,7 +1219,7 @@ function netRx(s) {
         if(s.rd !== R.round || (s.ph === 'intro' && R.ph !== 'intro' && R.ph !== 'fight')) { R.round = s.rd; if(s.ph === 'intro' || s.ph === 'fight') { roundIntro(); } }
         if(s.ph === 'fight' && R.ph === 'intro') { R.ph = 'fight'; bigTxt('VIA!', '#f97316', '', 54); later(() => { R.big = null; }, 700); }
         if(s.ph === 'ko' && R.ph === 'fight') { R.ph = 'ko'; bigTxt(R.f.some(x => x.hp <= 0) ? 'K.O.!' : 'TEMPO!', '#ef4444', '', 56); R.slow = .25; R.slowT = 1.3; }
-        if(s.ph === 'over' && R.ph !== 'over') { R.ph = 'over'; const meWon = R.me.wins > R.foe.wins; bigTxt(meWon ? 'HAI VINTO!' : 'HAI PERSO', meWon ? '#4ade80' : '#f87171', '', 40); jingle(meWon ? 'record' : 'over'); later(() => finish(meWon ? 500 : R.me.wins * 100, meWon), 2600); }
+        if(s.ph === 'over' && R.ph !== 'over') { R.ph = 'over'; const meWon = R.me.wins > R.foe.wins; bigTxt(meWon ? 'HAI VINTO!' : 'HAI PERSO', meWon ? '#4ade80' : '#f87171', '', 40); jg(meWon ? 'record' : 'over'); later(() => finish(meWon ? 500 : R.me.wins * 100, meWon), 2600); }
     }
 }
 
