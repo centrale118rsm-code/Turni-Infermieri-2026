@@ -25465,7 +25465,7 @@ function ccNavMore(force) {
                 tx.set(auDoneRef(), { r: { [r.id]: Object.assign({ how, at: now, by, cells }, info) } }, { merge: true });
                 const keyOf = c => { const [mn] = c.doc.replace('turni_', '').split('-'); const y = +mn; return y !== SHIFT_YEAR ? c.cell + '@' + y : c.cell; };
                 addLogWrite(tx, cells.map(c => ({ k: 'cell', key: keyOf(c), prev: c.prev, next: c.next })), `${how === 'auto' ? 'Richiesta passata in automatico' : 'Richiesta inserita dalle Automatiche'}: ${info.what} di ${info.name} ${info.period}`);
-                if(!DATA_NS || AU_NURSES) tx.update(db.collection(AU_COLL).doc(r.id), { insertedInShifts: true, insertedAt: now, autoInserted: how === 'auto' });   // solo l'app vera segna la richiesta nel portale (infermieri: i turni veri stanno in "prova_", 14/12/2026: Lepri ⇄ Gatti del 9/12 restava "da inserire")
+                if(!DATA_NS) tx.update(db.collection(AU_COLL).doc(r.id), { insertedInShifts: true, insertedAt: now, autoInserted: how === 'auto' });   // solo l'app vera segna la richiesta nel portale
                 return { ok: true, n: cells.length };
             });
             return out;
@@ -25494,7 +25494,7 @@ function ccNavMore(force) {
                 Object.keys(byDoc).forEach(name => tx.set(cfgRef(name), { cells: byDoc[name], updatedAt: now }, { merge: true }));
                 tx.set(auDoneRef(), { r: { [id]: Object.assign({}, e, { how: auCellKind(T.k) ? 'annullata' : 'no', undoneAt: now, undoneBy: by }) } }, { merge: true });
                 if(items.length) addLogWrite(tx, items, `Annullata richiesta automatica: ${e.what || ''} di ${e.name || ''} ${e.period || ''}`);
-                if((!DATA_NS || AU_NURSES) && auCellKind(T.k)) tx.update(db.collection(AU_COLL).doc(id), { insertedInShifts: false, autoInserted: false });
+                if(!DATA_NS && auCellKind(T.k)) tx.update(db.collection(AU_COLL).doc(id), { insertedInShifts: false, autoInserted: false });
             });
             ccToast(kept ? `Annullata. ${kept} ${kept === 1 ? 'casella era già stata cambiata e resta' : 'caselle erano già state cambiate e restano'} com’è.` : 'Annullata: i turni sono tornati come prima.');
         } catch(e) { ccToast('Non riesco ad annullare: ' + (e.code || e.message), true); }
