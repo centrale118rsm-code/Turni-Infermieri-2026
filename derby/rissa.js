@@ -71,6 +71,32 @@ function bodyFlat(m, sheet) {   // il disegno intero a riposo (anteprima nella s
     const c = document.createElement('canvas'); c.width = m.W; c.height = m.H; bodyDraw(c.getContext('2d'), m, sheet, null);
     return c.toDataURL('image/webp', .85);
 }
+// la musica dei combattimenti sta su Firebase (derby118/musica = {v, n}, pezzi musica_0…): si scarica una volta sola e resta nella cache del telefono
+const FMP = { p: null, un: 0 };
+function loadFightMusic() {
+    if(FM.el) return Promise.resolve();
+    return FMP.p = FMP.p || (async () => {
+        try {
+            let v = LS.get('derby118_fm_v', 0), n = 0;
+            try { await fb(); const m = await REF.parent.doc('musica').get(); if(m.exists) { v = m.data().v; n = m.data().n; } } catch(e) {}
+            if(!v) return;
+            const key = 'musica-' + v; let blob = null, cache = null;
+            try { cache = await caches.open('derby118-fm'); const r = await cache.match(key); if(r) blob = await r.blob(); } catch(e) {}
+            if(!blob && n) {
+                const docs = await Promise.all(Array.from({ length: n }, (_, i) => REF.parent.doc('musica_' + i).get()));
+                if(docs.some(d => !d.exists)) return;
+                blob = await (await fetch('data:audio/mpeg;base64,' + docs.map(d => d.data().d).join(''))).blob();
+                try { if(cache) { (await cache.keys()).forEach(k => cache.delete(k)); await cache.put(key, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } })); LS.set('derby118_fm_v', v); } } catch(e) {}
+            }
+            if(!blob) return;
+            const el = new Audio(URL.createObjectURL(blob)); el.loop = true; el.preload = 'auto'; FM.el = el;
+        } catch(e) { FMP.p = null; }
+    })();
+}
+function fmUnlock() {   // dentro un tocco: poi il brano può partire anche dopo (i telefoni lo vogliono)
+    if(!FM.el || FMP.un) return; FMP.un = 1; const el = FM.el; el.muted = true;
+    const p = el.play(); if(p && p.then) p.then(() => { el.pause(); el.muted = false; el.currentTime = 0; }).catch(() => { el.muted = false; }); else el.muted = false;
+}
 async function loadBodies() {
     try {
         if(!corpiList) { const c = LS.get('derby118_corpi3', null); if(c && c.list) { corpiList = c.list; corpiAt = c.at || 0; } }
@@ -102,7 +128,7 @@ function ui() {
     el = document.createElement('div'); el.id = 'rissa'; el.className = 'hide';
     el.innerHTML = `<div class="rx-sel" id="rxSel"></div>
         <div class="rx-play hide" id="rxPlay">
-          <div class="rx-cv"><canvas id="rxCv" width="640" height="480"></canvas><button class="rx-x" id="rxX">✕</button><button class="rx-evo" id="rxEvo" style="display:none">⚡ EVOLVI ⚡</button><button class="rx-x rx-rot" id="rxRot" title="Ruota">⟳</button></div>
+          <div class="rx-cv"><canvas id="rxCv" width="640" height="480"></canvas><button class="rx-x" id="rxX">✕</button><button class="rx-evo" id="rxEvo" style="display:none">⚡ EVOLVI ⚡</button><button class="rx-x rx-rot" id="rxRot" title="Ruota">⟳</button><button class="rx-x rx-snd" id="rxSnd" title="Musica">♪</button></div>
           <div class="rx-pad">
             <div class="rx-dir" id="rxDir"><i data-k="up">▲</i><i data-k="l">◀</i><i data-k="r">▶</i><i data-k="blk">▼</i><b></b></div>
             <div class="rx-btn"><button data-at="p" class="b-p">PUGNO</button><button data-at="k" class="b-k">CALCIO</button><button data-in="blk" class="b-b">PARATA</button><button data-at="s" class="b-s" id="rxSup">SUPER</button></div>
@@ -110,6 +136,7 @@ function ui() {
         </div>`;
     document.body.appendChild(el);
     $r('rxX').onclick = () => quit();
+    $r('rxSnd').onclick = () => toggleSnd(); $r('rxSnd').textContent = SND ? '♪' : '✕♪';
     { const eb = $r('rxEvo'); const go = e => { e.preventDefault(); if(R) evolve(R.me); }; eb.addEventListener('pointerdown', go); }
     $r('rxRot').onclick = async () => {
       const el = document.documentElement, so = screen.orientation;
@@ -872,7 +899,6 @@ function begin(opt) {
     if(turnoRule() === 'min') { const sh = myShiftNow(); if(sh) { R.sh = sh; R.lim = Math.max(0, turnoMin() * 60000 - turnoUsed(sh.k)); } }
     if(R.counted) ensureStarted();
     $r('home').classList.add('hide'); fit(); R.arena = mkArena();
-    musicPlay('mpsFight');
     roundIntro();
     R.raf = requestAnimationFrame(loop);
 }
@@ -885,8 +911,9 @@ function roundIntro() {
     R.time = ROUND_S; R.ph = 'intro';
     const last = a.wins === WIN_ROUNDS - 1 && b.wins === WIN_ROUNDS - 1;
     bigTxt(last ? 'ULTIMO ROUND' : 'ROUND ' + R.round, '#ffd23f', a.ch.nick + ' VS ' + b.ch.nick, last ? 30 : 40);
-    musicStop(); gong();
-    later(() => { bigTxt('VIA!', '#f97316', '', 54); beep(880, .3, 'square', .08); R.ph = 'fight'; if(SND) musicPlay('mpsFight'); later(() => { R.big = null; }, 700); }, 1700);
+    const file = !!FM.el;   // con il brano vero: parte da capo a ogni round e il VIA! scatta a 3 s, dopo il gong
+    musicStop(); if(file) { FM.el.currentTime = 0; if(SND) musicPlay('mpsFight'); } else gong();
+    later(() => { bigTxt('VIA!', '#f97316', '', 54); if(!file) beep(880, .3, 'square', .08); R.ph = 'fight'; if(SND && !file) musicPlay('mpsFight'); later(() => { R.big = null; }, 700); }, file ? 3000 : 1700);
 }
 function roundEnd(why) {
     if(R.ph !== 'fight') return;
@@ -1077,7 +1104,7 @@ function netClose() {
     try { NET.dc && NET.dc.close(); } catch(e) {} try { NET.pc && NET.pc.close(); } catch(e) {}
     NET.pc = NET.dc = null; NET.mode = ''; clearTimeout(NET.fallT);
 }
-function startOnline(id, host, d) { gateLand(() => startOnline0(id, host, d)); }
+function startOnline(id, host, d) { fmUnlock(); gateLand(() => startOnline0(id, host, d)); }
 function startOnline0(id, host, d) {
     salaClose(true);
     salaRef().set({ p: { [myKey()]: { s: 'G', at: Date.now() } } }, { merge: true }).catch(() => {});
@@ -1187,11 +1214,11 @@ function netRx(s) {
 
 // ═══════════════════════════════════════════════════════════════════════════
 window.RISSA = {
-    open() { ui(); SEL.foe = ''; showSel('me'); musicPlay('mpsSel'); loadBodies().then(() => { if(!R && SEL.step && !$r('rxSel').classList.contains('hide') && $r('rxSel').querySelector('.rx-grid')) showSel(SEL.step); }); },
+    open() { loadFightMusic(); ui(); SEL.foe = ''; showSel('me'); musicPlay('mpsSel'); loadBodies().then(() => { if(!R && SEL.step && !$r('rxSel').classList.contains('hide') && $r('rxSel').querySelector('.rx-grid')) showSel(SEL.step); }); },
     close, pick,
     mode(m) { if(!SEL.me) return; if(m === 'cpu') { salaClose(); showSel('foe'); } else openSala(); },
     rand() { const ro = ROSTER().filter(c => c.id !== SEL.me); SEL.foe = ro[Math.floor(Math.random() * ro.length)].id; showSel('foe'); later2(() => RISSA.fightCpu(), 500); },
-    fightCpu() { if(!SEL.foe) return; const o = { c0: charOf(SEL.me), c1: charOf(SEL.foe), cpu: true }; gateLand(() => begin(o)); },
+    fightCpu() { if(!SEL.foe) return; fmUnlock(); const o = { c0: charOf(SEL.me), c1: charOf(SEL.foe), cpu: true }; gateLand(() => begin(o)); },
     challenge,
     get R() { return R; }
 };
