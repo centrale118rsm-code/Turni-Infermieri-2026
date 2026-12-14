@@ -1,4 +1,4 @@
-// ═══ RISSA IN GARAGE — terzo gioco del Derby del 118 (14/12/2026, richiesta di Mat) ═══════════════
+// ═══ MORTAL PS — terzo gioco del Derby del 118 (14/12/2026, richiesta di Mat) ═══════════════
 // Picchiaduro originale: i colleghi (le loro facce su un corpo disegnato) si sfidano nel garage.
 // Si gioca da telefono: frecce a sinistra, PUGNO / CALCIO / PARATA / SUPER a destra.
 // Contro il computer (2 round su 3) o ONLINE nella "sala" (derby118/sala): chi è libero si vede e si sfida.
@@ -70,7 +70,7 @@ function ui() {
 const SEL = { me: '', foe: '' };
 function selHtml(title, sub, pick, extra) {
     const ro = ROSTER();
-    return `<div class="rx-h"><button class="rx-back" onclick="RISSA.close()">◀ MENU</button><b>RISSA IN GARAGE</b><span></span></div>
+    return `<div class="rx-h"><button class="rx-back" onclick="RISSA.close()">◀ MENU</button><b>MORTAL PS</b><span></span></div>
         <div class="rx-t">${title}<small>${sub}</small></div>
         <div class="rx-grid">${ro.map(c => `<button class="rx-c${pick === c.id ? ' on' : ''}" onclick="RISSA.pick('${esc(c.id)}')"><img src="${esc(c.img)}" alt=""><span>${esc(c.nick)}</span></button>`).join('')}</div>${extra || ''}`;
 }
@@ -87,7 +87,7 @@ function showSel(step) {
     }
     S.querySelector('.rx-c.on') && S.querySelector('.rx-c.on').scrollIntoView({ block: 'nearest' });
 }
-function pick(id) { beep(880, .05, 'square', .05); if(SEL.step === 'me') SEL.me = id; else SEL.foe = id; showSel(SEL.step); }
+function pick(id) { gong(); if(SEL.step === 'me') SEL.me = id; else SEL.foe = id; showSel(SEL.step); }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // LOTTATORI
@@ -399,7 +399,7 @@ function begin(opt) {
     if(turnoRule() === 'min') { const sh = myShiftNow(); if(sh) { R.sh = sh; R.lim = Math.max(0, turnoMin() * 60000 - turnoUsed(sh.k)); } }
     if(R.counted) ensureStarted();
     $r('home').classList.add('hide'); fit();
-    musicPlay('game');
+    musicPlay('mpsFight');
     roundIntro();
     R.raf = requestAnimationFrame(loop);
 }
@@ -411,8 +411,8 @@ function roundIntro() {
     R.time = ROUND_S; R.ph = 'intro';
     const last = a.wins === WIN_ROUNDS - 1 && b.wins === WIN_ROUNDS - 1;
     bigTxt(last ? 'ULTIMO ROUND' : 'ROUND ' + R.round, '#ffd23f', a.ch.nick + ' VS ' + b.ch.nick, last ? 30 : 40);
-    jingle('start');
-    later(() => { bigTxt('VIA!', '#f97316', '', 54); beep(880, .3, 'square', .08); R.ph = 'fight'; if(SND) musicPlay('game'); later(() => { R.big = null; }, 700); }, 1700);
+    musicStop(); gong();
+    later(() => { bigTxt('VIA!', '#f97316', '', 54); beep(880, .3, 'square', .08); R.ph = 'fight'; if(SND) musicPlay('mpsFight'); later(() => { R.big = null; }, 700); }, 1700);
 }
 function roundEnd(why) {
     if(R.ph !== 'fight') return;
@@ -526,7 +526,7 @@ const salaRef = () => REF.parent.doc(DOC_ID === 'sfida' ? 'sala' : DOC_ID + '_sa
 const myKey = () => pKey(ME.t, ME.n);
 async function openSala() {
     ui(); $r('rissa').classList.remove('hide'); $r('rxPlay').classList.add('hide'); $r('rxSel').classList.remove('hide');
-    $r('home').classList.add('hide'); SEL.step = 'sala'; renderSala('Entro nella sala…');
+    $r('home').classList.add('hide'); SEL.step = 'sala'; renderSala('Entro nella sala…'); musicPlay('mpsSel');
     try {
         await fb();
         const me = { n: ME.n, k: charOf(SEL.me).nick, f: SEL.me, t: ME.t, at: Date.now(), s: 'L', inv: firebase.firestore.FieldValue.delete() };
@@ -704,7 +704,7 @@ function netRx(s) {
 
 // ═══════════════════════════════════════════════════════════════════════════
 window.RISSA = {
-    open() { ui(); SEL.foe = ''; showSel('me'); musicPlay('menu'); },
+    open() { ui(); SEL.foe = ''; showSel('me'); musicPlay('mpsSel'); },
     close, pick,
     mode(m) { if(!SEL.me) return; if(m === 'cpu') { salaClose(); showSel('foe'); } else openSala(); },
     rand() { const ro = ROSTER().filter(c => c.id !== SEL.me); SEL.foe = ro[Math.floor(Math.random() * ro.length)].id; showSel('foe'); later2(() => RISSA.fightCpu(), 500); },
