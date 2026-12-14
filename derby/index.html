@@ -316,6 +316,9 @@ button{font-family:inherit;cursor:pointer;border:0}
 .rx-land .rx-btn{width:min(230px,54vh);grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,min(25vh,72px))}
 .rx-land .rx-x{left:50%;right:auto;bottom:6px;transform:translateX(-50%);z-index:6;opacity:.7}
 .rx-x.rx-rot{right:46px}
+.rx-credit{position:absolute;inset:0;z-index:20;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;font-family:'Press Start 2P',monospace;animation:rxcr 2.6s both;line-height:1.5;padding:12px}
+.rx-credit small{font-size:.5rem;color:#94a3b8;letter-spacing:.2em}.rx-credit b{font-size:.95rem;color:#ef4444}.rx-credit span{font-size:.55rem;color:#fde047}.rx-credit i{font-size:.42rem;color:#64748b;font-style:normal}
+@keyframes rxcr{0%{opacity:0}12%,80%{opacity:1}100%{opacity:0}}
 .rx-x.rx-snd{right:86px}
 .rx-land .rx-x.rx-snd{left:calc(50% - 58px);right:auto;transform:none}
 .rx-rotwarn{position:fixed;inset:0;z-index:99999;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;font-family:'Press Start 2P',monospace}
@@ -1131,11 +1134,11 @@ function gong() {   // colpo cupo quando si sceglie il lottatore
     const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = .12; s.buffer = b; s.connect(g); g.connect(AC.destination); s.start(t);
 }
 // musica dei combattimenti: un mp3 caricato da Firebase (NON è nel repo), in loop, con il tasto ♪
-const FM = { el: null, on: false };
-function fmPlay() { if(!FM.el) return false; try { FM.el.volume = .5; FM.el.loop = true; const p = FM.el.play(); if(p && p.catch) p.catch(() => {}); FM.on = true; return true; } catch(e) { return false; } }
+const FM = { el: null, on: false, ready: false };
+function fmPlay() { if(!FM.ready) return false; try { FM.el.volume = .5; FM.el.loop = true; const p = FM.el.play(); if(p && p.catch) p.catch(() => {}); FM.on = true; return true; } catch(e) { return false; } }
 function fmPause() { if(FM.el) { try { FM.el.pause(); } catch(e) {} } FM.on = false; }
 function musicPlay(name) {
-    if(name === 'mpsFight' && FM.el) { if(MUS.tune === name && FM.on) return; musicStop(); MUS.tune = name; if(SND) fmPlay(); return; }
+    if(name === 'mpsFight' && FM.ready) { if(MUS.tune === name && FM.on) return; musicStop(); MUS.tune = name; if(SND) fmPlay(); return; }
     if(MUS.tune === name && MUS.timer) return;
     musicStop(); if(!SND || !acOk()) { MUS.tune = name; return; }
     const T = TUNES[name]; MUS.tune = name; MUS.step = 0; MUS.next = AC.currentTime + .08;
@@ -1161,7 +1164,7 @@ function jingle(name, then) {
     if(then) setTimeout(() => musicPlay(then), (t - AC.currentTime) * 1000 + 300);
 }
 // la musica parte al primo tocco (i telefoni non la fanno partire da sola)
-document.addEventListener('pointerdown', () => { if(SND && !MUS.timer && !G) musicPlay('menu'); }, { passive: true });
+document.addEventListener('pointerdown', () => { if(SND && !MUS.timer && !G && !(window.RISSA && RISSA.R)) musicPlay('menu'); }, { passive: true });   // mai la musica del menu mentre si combatte
 document.addEventListener('visibilitychange', () => { if(document.hidden) musicStop(); else if(SND && MUS.tune && (!G || !G.over)) { const t = MUS.tune; MUS.tune = null; musicPlay(t); } });
 const vib = p => { try { navigator.vibrate && navigator.vibrate(p); } catch(e) {} };
 
@@ -1640,7 +1643,7 @@ function conTabs(id, dir) { const b = [...document.querySelectorAll('#' + id + '
 // il picchiaduro sta in un file a parte (rissa.js): si scarica solo quando serve
 function rissaOpen() {
     if(window.RISSA) { RISSA.open(); return; }
-    const s = document.createElement('script'); s.src = 'rissa.js?v=10';
+    const s = document.createElement('script'); s.src = 'rissa.js?v=12';
     s.onload = () => RISSA.open(); s.onerror = () => { CRED++; credTxt(); toast('Gioco non scaricato: controlla la rete'); };
     document.head.appendChild(s);
 }
