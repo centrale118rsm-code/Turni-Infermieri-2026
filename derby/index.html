@@ -271,6 +271,12 @@ button{font-family:inherit;cursor:pointer;border:0}
 .rx-c{background:linear-gradient(#1e1b4b,#0b0420);border:3px solid #334155;padding:4px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;font-family:var(--px)}
 .rx-c img{width:100%;aspect-ratio:1;object-fit:contain}
 .rx-c span{font-size:.4rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rx-c{position:relative}
+.rx-c.body::after{content:'★';position:absolute;top:2px;right:4px;color:#ffd23f;font-size:.7rem;text-shadow:0 0 6px #f97316}
+.rx-pv{position:relative;height:min(42vh,320px);margin:0 auto 12px;display:flex;justify-content:center;align-items:flex-end;background:radial-gradient(ellipse at 50% 92%,rgba(220,38,38,.55),transparent 60%),linear-gradient(#0b0420,#1e1b4b);border:3px solid #ffd23f;box-shadow:0 0 18px rgba(255,210,63,.4);overflow:hidden}
+.rx-pv img{height:96%;object-fit:contain;filter:drop-shadow(0 0 14px rgba(249,115,22,.7));animation:pvIn .35s ease-out}
+.rx-pv b{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-family:var(--px);font-size:.9rem;color:#ffd23f;text-shadow:3px 3px 0 #dc2626,0 0 10px #000}
+@keyframes pvIn{from{transform:scale(1.25) translateY(10px);opacity:0}to{transform:none;opacity:1}}
 .rx-c.on{border-color:#ffd23f;box-shadow:0 0 0 2px #dc2626,0 0 16px #ffd23f;animation:wob .5s ease-in-out infinite}
 .rx-mode{display:flex;flex-direction:column;gap:10px;margin:16px 0 6px;position:sticky;bottom:0;background:linear-gradient(transparent,#000 30%);padding-top:14px}
 .rx-go{font-family:var(--px);font-size:.65rem;padding:15px;background:#dc2626;color:#fff;border:3px solid #fff;box-shadow:0 4px 0 #7f1d1d}
@@ -1607,7 +1613,7 @@ function conTabs(id, dir) { const b = [...document.querySelectorAll('#' + id + '
 // il picchiaduro sta in un file a parte (rissa.js): si scarica solo quando serve
 function rissaOpen() {
     if(window.RISSA) { RISSA.open(); return; }
-    const s = document.createElement('script'); s.src = 'rissa.js?v=1';
+    const s = document.createElement('script'); s.src = 'rissa.js?v=3';
     s.onload = () => RISSA.open(); s.onerror = () => { CRED++; credTxt(); toast('Gioco non scaricato: controlla la rete'); };
     document.head.appendChild(s);
 }
