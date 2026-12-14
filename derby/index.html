@@ -101,7 +101,7 @@ button{font-family:inherit;cursor:pointer;border:0}
 .how li{margin-bottom:3px}
 
 /* ── Finestre ────────────────────────────────────────────────── */
-.ov{position:fixed;inset:0;background:rgba(8,15,35,.6);z-index:500;display:flex;align-items:flex-end;justify-content:center}
+.ov{position:fixed;inset:0;background:rgba(8,15,35,.6);z-index:800;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#fff;width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + var(--safe-bot));max-height:88vh;overflow:auto;animation:up .25s ease-out}
 @media(min-width:600px){.ov{align-items:center}.sheet{border-radius:22px}}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
@@ -257,6 +257,50 @@ button{font-family:inherit;cursor:pointer;border:0}
 @keyframes msg{0%{opacity:0;transform:translate(-50%,-30%)}15%,75%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.face,.frag,.ring{animation-duration:.01s}}
 /* ── CAOS: le colonne ondulano, luci, finti crash, finale «tutti in ferie» ── */
+/* ── RISSA IN GARAGE ── */
+#rissa{position:fixed;inset:0;z-index:700;background:#000;color:#fff;display:flex;flex-direction:column;font-family:var(--px);user-select:none;-webkit-user-select:none}
+#rissa.hide{display:none}
+.rx-sel{flex:1;overflow:auto;padding:calc(10px + var(--safe-top,0px)) 12px calc(14px + var(--safe-bot,0px));max-width:560px;margin:0 auto;width:100%}
+.rx-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.rx-h b{font-size:.75rem;color:var(--gold);text-shadow:2px 2px 0 #dc2626}
+.rx-back{font-family:var(--px);font-size:.5rem;background:#1f2937;color:#fff;border:2px solid #fff;padding:8px}
+.rx-h span{width:70px}
+.rx-t{text-align:center;font-size:.8rem;margin:6px 0 12px;color:#fff;text-shadow:3px 3px 0 #7c3aed}
+.rx-t small{display:block;font-size:.45rem;color:#94a3b8;margin-top:8px;text-shadow:none;line-height:1.6}
+.rx-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rx-c{background:linear-gradient(#1e1b4b,#0b0420);border:3px solid #334155;padding:4px 2px 6px;display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;font-family:var(--px)}
+.rx-c img{width:100%;aspect-ratio:1;object-fit:contain}
+.rx-c span{font-size:.4rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rx-c.on{border-color:#ffd23f;box-shadow:0 0 0 2px #dc2626,0 0 16px #ffd23f;animation:wob .5s ease-in-out infinite}
+.rx-mode{display:flex;flex-direction:column;gap:10px;margin:16px 0 6px;position:sticky;bottom:0;background:linear-gradient(transparent,#000 30%);padding-top:14px}
+.rx-go{font-family:var(--px);font-size:.65rem;padding:15px;background:#dc2626;color:#fff;border:3px solid #fff;box-shadow:0 4px 0 #7f1d1d}
+.rx-go.on2{background:#2563eb;box-shadow:0 4px 0 #1e3a8a}
+.rx-go:disabled{opacity:.35}
+.rx-sala{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rx-sala li{display:flex;align-items:center;gap:10px;background:#0b0420;border:2px solid #334155;padding:8px}
+.rx-sala li img{width:52px;height:52px;object-fit:contain}
+.rx-sala li span{flex:1;min-width:0;font-size:.6rem;line-height:1.6}
+.rx-sala li small{display:block;font-size:.42rem;color:#94a3b8}
+.rx-sala li .rx-go{padding:10px;font-size:.5rem}
+.rx-sala li em{font-style:normal;font-size:.45rem;color:#f87171}
+.rx-sala li.muted{justify-content:center;font-size:.45rem;color:#94a3b8;line-height:1.8;text-align:center}
+.rx-play{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding-top:var(--safe-top,0px);touch-action:none}
+.rx-play.hide,.rx-sel.hide{display:none}
+.rx-cv{position:relative;line-height:0}
+.rx-cv canvas{display:block;image-rendering:auto;background:#111}
+.rx-x{position:absolute;right:6px;bottom:6px;width:34px;height:34px;background:rgba(0,0,0,.5);color:#fff;border:2px solid rgba(255,255,255,.5);font-size:.8rem}
+.rx-pad{width:100%;max-width:640px;flex:1;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px calc(12px + var(--safe-bot,0px));touch-action:none}
+.rx-pad button{font-family:var(--px);color:#fff;border:3px solid rgba(255,255,255,.85);touch-action:none;-webkit-tap-highlight-color:transparent}
+.rx-dir{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:64px 64px;gap:6px}
+.rx-dir button{background:#1f2937;font-size:1.1rem;border-radius:12px;box-shadow:0 4px 0 #000}
+.rx-dir [data-in=l]{grid-column:1;grid-row:2}.rx-dir [data-in=up]{grid-column:2;grid-row:1}.rx-dir [data-in=r]{grid-column:3;grid-row:2}
+.rx-btn{display:grid;grid-template-columns:repeat(2,86px);grid-template-rows:repeat(2,66px);gap:10px}
+.rx-btn button{border-radius:50%/40%;font-size:.48rem;box-shadow:0 4px 0 #000}
+.rx-pad button.on,.rx-pad button.hitb{transform:translateY(3px);box-shadow:0 1px 0 #000;filter:brightness(1.3)}
+.b-p{background:#dc2626}.b-k{background:#d97706}.b-b{background:#2563eb}.b-s{background:#4c1d95;opacity:.7}
+.b-s.full{opacity:1;background:#a21caf;animation:supGlow .4s steps(2) infinite}
+@keyframes supGlow{50%{box-shadow:0 0 0 3px #ffd23f,0 0 18px #f0abfc}}
+@media (max-width:380px){.rx-dir{grid-template-columns:repeat(3,50px);grid-template-rows:50px 50px}.rx-btn{grid-template-columns:repeat(2,68px);grid-template-rows:repeat(2,52px)}}
 .pw-gate{position:fixed;inset:0;z-index:3000;background:#000;display:grid;place-items:center;font-family:var(--px);color:#fff;padding:20px}
 .pw-box{width:min(340px,100%);text-align:center;display:flex;flex-direction:column;gap:14px;align-items:stretch}
 .pw-box p{font-size:.6rem;color:var(--gold);margin:0}
@@ -542,6 +586,7 @@ html,body{background:#000}
           <ul class="menu" id="menu">
             <li data-go="g1">ACCHIAPPA IL COLLEGA<small id="best1">RECORD: —</small></li>
             <li data-go="g2">TURNI IN FRANTUMI<small id="best2">RECORD: —</small></li>
+            <li data-go="g3">RISSA IN GARAGE<small id="best3">RECORD: —</small></li>
             <li data-go="scores">HIGH SCORES</li>
             <li data-go="info">SFIDA E PREMIO</li>
             <li data-go="who">GIOCATORE<small id="meName">—</small></li>
@@ -552,7 +597,7 @@ html,body{background:#000}
         <!-- classifica -->
         <section class="scr hide" id="scrScores">
           <h2 class="blink-slow">★ HIGH SCORES ★</h2>
-          <div class="tabs" id="tabsK"><button class="on" data-k="s" onclick="setRankK(this)">TOTALE</button><button data-k="b1" onclick="setRankK(this)">ACCHIAPPA</button><button data-k="b2" onclick="setRankK(this)">FRANTUMI</button></div>
+          <div class="tabs" id="tabsK"><button class="on" data-k="s" onclick="setRankK(this)">TOTALE</button><button data-k="b1" onclick="setRankK(this)">ACCHIAPPA</button><button data-k="b3" onclick="setRankK(this)">RISSA</button><button data-k="b2" onclick="setRankK(this)">FRANTUMI</button></div>
           <div class="tabs" id="tabsF"><button class="on" data-f="" onclick="setRankF(this)">TUTTI</button><button data-f="A" onclick="setRankF(this)">AUTISTI</button><button data-f="I" onclick="setRankF(this)">INFERM.</button></div>
           <ol class="rank" id="rank"><li class="muted">ANCORA NESSUNA PARTITA</li></ol>
           <div class="hint">Ⓑ INDIETRO</div>
@@ -621,7 +666,7 @@ html,body{background:#000}
 const DAYS = 15;                                    // durata della sfida dalla prima partita
 const PW_HASH = '92124694a8ea17070e28743d787225a4e588435c4b53a905d8422a58b2a8c685';   // sha256('pw118|' + password per entrare nel Derby)
 const ADMIN_HASH = 'b1154345d5504d24fac07a2a1fe67fa8040def9ea46d2a86dc34c8195d513681';   // sha256('pw118|' + password dell'area admin), come nelle app
-const MAX_SCORE = { 1: 6000, 2: 12000 };            // oltre: partita non valida (punteggio impossibile)
+const MAX_SCORE = { 1: 6000, 2: 12000, 3: 1200 };            // oltre: partita non valida (punteggio impossibile)
 const TEAM = { A: { name: 'Autisti', up: 'AUTISTI', color: '#dc2626' }, I: { name: 'Infermieri', up: 'INFERMIERI', color: '#1d4ed8' } };
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const WD = ['DOM','LUN','MAR','MER','GIO','VEN','SAB'];
@@ -733,7 +778,7 @@ function renderMe() {
     $('meTeam').textContent = 'Squadra ' + TEAM[ME.t].up; $('meTeam').style.color = TEAM[ME.t].color;
     $('meAv').src = faceSrc(ME.n);
     const p = (DOC && DOC.p && DOC.p[pKey(ME.t, ME.n)]) || {}, loc = LS.get('derby118_best', {});
-    [1, 2].forEach(g => { const b = Math.max(p['b' + g] || 0, loc[g] || 0); $('best' + g).textContent = 'RECORD: ' + (b ? fmt(b) : '—'); });
+    [1, 2, 3].forEach(g => { const b = Math.max(p['b' + g] || 0, loc[g] || 0); $('best' + g).textContent = 'RECORD: ' + (b ? fmt(b) : '—'); });
 }
 function knownNames(t) {
     const set = new Set();
@@ -1520,6 +1565,7 @@ function conBlip(f) { beep(f || 880, .05, 'square', .05); }
 function conGo(what) {
     conBlip(1320);
     if(what === 'g1' || what === 'g2') { if(!ME) { openWho(); return; } if(!gateOk() || !useCoin()) return; startGame(what === 'g1' ? 1 : 2); }
+    else if(what === 'g3') { if(!ME) { openWho(); return; } if(!gateOk() || !useCoin()) return; rissaOpen(); }
     else if(what === 'scores') conShow('scores'); else if(what === 'info') conShow('info');
     else if(what === 'who') openWho();
 }
@@ -1530,8 +1576,15 @@ function conStart() {
     if(!ME) setTimeout(() => openWho(), 500);
 }
 function conTabs(id, dir) { const b = [...document.querySelectorAll('#' + id + ' button')], i = b.findIndex(x => x.classList.contains('on')); const n = b[(i + dir + b.length) % b.length]; n.click(); }
+// il picchiaduro sta in un file a parte (rissa.js): si scarica solo quando serve
+function rissaOpen() {
+    if(window.RISSA) { RISSA.open(); return; }
+    const s = document.createElement('script'); s.src = 'rissa.js?v=1';
+    s.onload = () => RISSA.open(); s.onerror = () => { CRED++; credTxt(); toast('Gioco non scaricato: controlla la rete'); };
+    document.head.appendChild(s);
+}
 function conKey(k) {
-    if(G) return;
+    if(G || (window.RISSA && !$('rissa').classList.contains('hide'))) return;
     if($('ov')) { if(k === 'b') closeSheet(); return; }
     if(k !== 'start' && k !== 'a') conBlip();
     if(k === 'select') { toggleSnd(); return; }
