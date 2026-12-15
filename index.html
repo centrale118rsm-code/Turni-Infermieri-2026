@@ -16032,7 +16032,9 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
                 const nd = new Date(dd.date); nd.setDate(nd.getDate() + 1);
                 const hasCustom = c.customMinutes !== undefined && c.customMinutes !== null && c.customMinutes !== '';
                 // 1. notte non seguita dallo smonto
-                if(V === 'N' && !chkIsAbs(s) && !hasCustom && nx) {
+                // 15/12/2026 (Mat, Ticchi 27-29/11): la N rimasta il giorno dopo un M+N è lo smonto di quell'M+N, non una notte
+                const afterMNx = !!pv && isMN(chkBase(pv).toUpperCase().replace(/\s+/g, ''));
+                if(V === 'N' && !afterMNx && !chkIsAbs(s) && !hasCustom && nx) {
                     const nV = chkBase(nx).toUpperCase().replace(/\s+/g, ''), ns = chkSub(nx);
                     if(nV !== 'S' && nV !== 'SM') add('night', iso, nV + ns, r + 1, nd, chkIsAbs(ns)
                         ? `Dopo la notte del ${chkDateLbl(dd.date)}, il ${chkDateLbl(nd)} c'è ${chkCellTxt(nx)}: le 7:20 dopo mezzanotte non sono contate. Se la notte è stata fatta, scrivi S il giorno dopo.`
