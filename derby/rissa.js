@@ -27,7 +27,10 @@ const MVE = {
     p3: Object.assign({}, MV.p3, { st: 95, rc: 250, dmg: 16, rng: 118 }), k: Object.assign({}, MV.k, { st: 115, rc: 220, dmg: 14, rng: 152 }),
     jk: Object.assign({}, MV.jk, { dmg: 12, rng: 128 }), sp: Object.assign({}, MV.sp, { dmg: 28, kb: 360, nm: 'INFERNO!' }), cl: MV.cl
 };
-const mvf = (f, a) => f && f.evo && MVE[a] || MV[a];
+// Giorgia Castellani: la super è il lancio di un bilanciere super carico (danno altissimo)
+const isGio = f => !!(f && f.ch && (f.ch.id === 'f23' || /^castellani/i.test(String(f.ch.n || ''))));
+const MVW = Object.assign({}, MV.sp, { dmg: 34, kb: 430, hs: 900, nm: 'BILANCIERE!' });
+const mvf = (f, a) => a === 'sp' && isGio(f) ? MVW : f && f.evo && MVE[a] || MV[a];
 const EVO_ID = 'f26', EVO_T = 4;   // chi può evolversi, durata della trasformazione (s)
 const canEvo = f => !!(f && f.ch.id === EVO_ID && BODY[EVO_ID] && BODY[EVO_ID + 'e'] && !f.evo && !f.ko && f.hp <= 50 && f.hp > 0 && R && R.ph === 'fight' && !R.cut);
 const ATK = a => !!MV[a];
@@ -205,7 +208,7 @@ const onGround = f => f.y >= FLOOR - .5;
 function startAct(f, a) {
     f.act = a; f.at = 0; f.atkId++; f.hitDone = false; f.q = '';
     if(!mvf(f, a).air) f.vx = (a === 'cl' ? 560 : a === 'p3' ? 120 : a === 'k' ? 40 : 70) * f.face;
-    if(a === 'sp') { f.en = 0; R.superT = .45; R.superBy = f; txt(R, f.x, FLOOR - 250, f.evo ? 'INFERNO!' : f.out[0] === '#f97316' || f.side === 0 ? 'SIRENA!' : 'SCARICA!', '#ffd23f', 30); beep(220, .5, 'sawtooth', .07, 880); vib(30); }
+    if(a === 'sp') { f.en = 0; R.superT = .45; R.superBy = f; txt(R, f.x, FLOOR - 250, isGio(f) ? 'BILANCIERE!' : f.evo ? 'INFERNO!' : f.out[0] === '#f97316' || f.side === 0 ? 'SIRENA!' : 'SCARICA!', '#ffd23f', 30); beep(220, .5, 'sawtooth', .07, 880); vib(30); }
     else beep(a === 'k' || a === 'jk' ? 300 : 420, .06, 'triangle', .05, a === 'k' ? 120 : 200);
 }
 function press(f, k) {
@@ -297,20 +300,20 @@ function hit(d, a, mv, proj) {
     if(R.net && d === R.me) netSend(snap(), true);   // chi viene colpito lo dice subito
 }
 function spawnProj(f) {
-    f.pid++; const p = { id: f.pid, x: f.x + f.face * 70 * SC, y: f.y - 160 * SC, d: f.face, t: 0, kind: f.evo ? 'E' : f.side ? 'I' : 'A' };
+    f.pid++; const p = { id: f.pid, x: f.x + f.face * 70 * SC, y: f.y - 160 * SC, d: f.face, t: 0, kind: isGio(f) ? 'W' : f.evo ? 'E' : f.side ? 'I' : 'A' };
     (f.proj = f.proj || []).push(p); beep(500, .3, 'square', .06, 1400); shake(4, .15);
 }
 function stepProj(f, dt) {
     const o = foeOf(f);
     f.proj = (f.proj || []).filter(p => {
-        p.x += p.d * 560 * dt; p.t += dt;
+        p.x += p.d * (p.kind === 'W' ? 420 : 560) * dt; p.t += dt;
         if(Math.random() < .8) R.parts.push({ x: p.x - p.d * 20, y: p.y + (Math.random() * 30 - 15), vx: -p.d * 60, vy: (Math.random() - .5) * 60, life: .35, max: .35, ty: 'dot', col: p.kind === 'A' ? (Math.floor(p.t * 12) % 2 ? '#ef4444' : '#3b82f6') : '#a5f3fc', sz: 6 });
         // scontro tra due super
         const q = (o.proj || []).find(q => Math.abs(q.x - p.x) < 40);
         if(q) { q.dead = p.dead = true; boom((p.x + q.x) / 2, p.y, 1.5); shake(14, .3); noise(.4, .5); return false; }
         if(p.dead) return false;
         // colpisce? (online decide chi viene colpito)
-        if((!R.net || o === R.me) && !o.ko && Math.abs(p.x - o.x) < 42 * SC && o.y > FLOOR - 140 * SC) { p.dead = true; (R.hitP = R.hitP || []).push(f.side + ':' + p.id); hit(o, f, mvf(f, 'sp'), p); return false; }
+        if((!R.net || o === R.me) && !o.ko && Math.abs(p.x - o.x) < (p.kind === 'W' ? 74 : 42) * SC && o.y > FLOOR - 140 * SC) { p.dead = true; (R.hitP = R.hitP || []).push(f.side + ':' + p.id); hit(o, f, mvf(f, 'sp'), p); return false; }
         return p.x > -60 && p.x < W + 60;
     });
 }
@@ -347,13 +350,15 @@ const P = {   // pose: inclinazione, abbassamento, braccio davanti [spalla, gomi
     k:     { lean: -.38, cr: 0, aF: [.3, 1.6], aB: [-.6, 1.2], lF: [1.65, -.05], lB: [-.15, -.05] },
     jk:    { lean: -.25, cr: 0, aF: [.5, 1.6], aB: [-.4, 1.2], lF: [1.4, -.1], lB: [.5, -1.7] },
     sp:    { lean: .15, cr: 8, aF: [1.55, 0], aB: [1.45, .08], lF: [.5, -.4], lB: [-.45, -.1] },
+    lift:  { lean: -.08, cr: 8, aF: [3.0, .2], aB: [2.9, .25], lF: [.32, -.25], lB: [-.3, -.15] },
     wind:  { lean: -.1, cr: 10, aF: [.2, 2.4], aB: [.1, 2.4], lF: [.4, -.5], lB: [-.4, -.3] }
 };
 function targetPose(f) {
     let k = f.act;
     if(R.ph === 'over' && !f.ko && f.wins >= WIN_ROUNDS) k = 'win';
     if(k === 'walk') { const s = Math.sin(f.walkPh); return Object.assign({}, P.idle, { lF: [.28 + s * .45, -.25 - Math.max(0, s) * .5], lB: [-.28 - s * .45, -.25 - Math.max(0, -s) * .5], cr: 4 + Math.abs(s) * 3 }); }
-    if(ATK(k)) { const mv = mvf(f, k); if(f.at < mv.st * .6 && k !== 'p1' && k !== 'p2') return k === 'k' || k === 'jk' ? P[k === 'jk' ? 'jump' : 'idle'] : P.wind; return P[k]; }
+    if(ATK(k)) { const mv = mvf(f, k); if(k === 'sp' && isGio(f) && f.at < mv.st) return P.lift;
+    if(f.at < mv.st * .6 && k !== 'p1' && k !== 'p2') return k === 'k' || k === 'jk' ? P[k === 'jk' ? 'jump' : 'idle'] : P.wind; return P[k]; }
     if(k === 'idle') { const b = Math.sin(performance.now() / 260 + f.side) * .06; return Object.assign({}, P.idle, { cr: 4 + b * 30, aF: [.9 + b, 1.9], aB: [.55 - b, 2.1] }); }
     return P[k] || P.idle;
 }
@@ -370,7 +375,15 @@ function limb(ctx, x, y, a1, a2, L1, L2, w1, w2, c1, c2) {
     return [x2, y2, b];
 }
 function shade(hex, k) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255, m = v => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${m(r)},${m(g)},${m(b)})`; }
+function barbell(ctx, x, y, rot, s, alpha) {   // bilanciere: sbarra e dischi neri
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+    ctx.fillStyle = '#9ca3af'; ctx.fillRect(-62 * s, -3 * s, 124 * s, 6 * s);
+    [-1, 1].forEach(d => { for(let i = 0; i < 3; i++) { ctx.fillStyle = i % 2 ? '#334155' : '#1e293b'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.fillRect(d * (44 + i * 9) * s - 4.5 * s, -(34 - i * 4) * s, 9 * s, (68 - i * 8) * s); ctx.strokeRect(d * (44 + i * 9) * s - 4.5 * s, -(34 - i * 4) * s, 9 * s, (68 - i * 8) * s); }
+        ctx.fillStyle = '#d1d5db'; ctx.fillRect(d * 70 * s - 3 * s, -4 * s, 6 * s, 8 * s); });
+    ctx.restore();
+}
 function drawFighter(ctx, f, dt) {
+    if(f.act === 'sp' && !f.ko && isGio(f) && f.at < mvf(f, 'sp').st) barbell(ctx, f.x + f.face * 6 * SC, f.y - 262 * SC - Math.min(1, f.at / 150) * 8, 0, SC * 1.05);   // lo solleva sopra la testa
     if(BODY[f.ch.id]) {
         const E = BODY[f.ch.id + 'e'];
         if(f.evo && E) {
@@ -425,7 +438,7 @@ function drawFighter(ctx, f, dt) {
     // braccio davanti
     e = limb(ctx, sh[0] + 6, sh[1] + 6, p.aF[0], p.aF[1], 40, 38, 16, 13, shirt, skin); glove(ctx, e, C(f.glove));
     ctx.restore();
-    if(f.act === 'sp' && f.at < mvf(f, 'sp').st) { ctx.save(); ctx.globalAlpha = .5 + .5 * Math.sin(performance.now() / 40); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x + f.face * 60 * SC, f.y - 160 * SC, 18 + f.at / 12, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+    if(f.act === 'sp' && f.at < mvf(f, 'sp').st && !isGio(f)) { ctx.save(); ctx.globalAlpha = .5 + .5 * Math.sin(performance.now() / 40); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(f.x + f.face * 60 * SC, f.y - 160 * SC, 18 + f.at / 12, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
 }
 // Corpo vero (immagine tagliata in pezzi): busto, e braccia e gambe in DUE pezzi ciascuna (spalla→gomito→mano, anca→ginocchio→piede).
 // Il pezzo alto gira attorno a spalla/anca, quello basso in più attorno a gomito/ginocchio: pugno e calcio si "distendono" davvero
@@ -552,6 +565,9 @@ function drawProj(ctx, f) {
         if(p.kind === 'A') {   // sirena: anelli rossi e blu
             for(let i = 0; i < 3; i++) { ctx.strokeStyle = (Math.floor(t) + i) % 2 ? '#ef4444' : '#3b82f6'; ctx.lineWidth = 6 - i * 1.5; ctx.beginPath(); ctx.ellipse(-p.d * i * 14, 0, 14 + i * 9, 26 + i * 12, 0, -1.2, 1.2); ctx.stroke(); }
             ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+        } else if(p.kind === 'W') {   // bilanciere lanciato: ruota lentamente, con scia
+            for(let i = 3; i >= 1; i--) barbell(ctx, -p.d * i * 26, 0, p.t * 7 * p.d - i * .18 * p.d, SC * 1.05, .16);
+            barbell(ctx, 0, 0, p.t * 7 * p.d, SC * 1.05);
         } else if(p.kind === 'E') {   // inferno: palla di fuoco con coda
             for(let i = 4; i >= 0; i--) { const r = 26 - i * 3; const g = ctx.createRadialGradient(-p.d * i * 16, 0, 2, -p.d * i * 16, 0, r * 1.5); g.addColorStop(0, i ? 'rgba(253,224,71,.7)' : '#fff'); g.addColorStop(.4, i ? 'rgba(249,115,22,.6)' : '#fde047'); g.addColorStop(1, 'rgba(220,38,38,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(-p.d * i * 16, 0, r * 1.5, 0, Math.PI * 2); ctx.fill(); }
         } else {   // scarica: palla elettrica
@@ -1209,7 +1225,7 @@ function netRx(s) {
     } else if(!MV[s.a] || f.act !== s.a) { if(!MV[f.act] || !MV[s.a]) { f.act = s.a; f.at = s.t; } }
     // super dell'altro
     const pj = (s.pj || []).map(p => String(p).split(',').map(Number)), ids = pj.map(p => p[0]);
-    pj.forEach(([id, x, y, d]) => { if(!(f.proj || []).some(p => p.id === id) && !NET.seen['p' + id]) { NET.seen['p' + id] = 1; f.proj.push({ id, x, y, d, t: 0, kind: f.evo ? 'E' : f.side ? 'I' : 'A' }); } });
+    pj.forEach(([id, x, y, d]) => { if(!(f.proj || []).some(p => p.id === id) && !NET.seen['p' + id]) { NET.seen['p' + id] = 1; f.proj.push({ id, x, y, d, t: 0, kind: isGio(f) ? 'W' : f.evo ? 'E' : f.side ? 'I' : 'A' }); } });
     f.proj = (f.proj || []).filter(p => ids.includes(p.id) || p.t < .4);
     // le mie super che lo hanno colpito
     (s.hp2 || []).forEach(k => { const [sd, id] = k.split(':'); if(+sd === R.me.side) { const p = (R.me.proj || []).find(p => p.id === +id); if(p) { boom(p.x, p.y, 1.2); p.dead = true; R.me.proj = R.me.proj.filter(q => q !== p); } } });
