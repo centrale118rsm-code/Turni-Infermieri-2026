@@ -10647,8 +10647,21 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         return worked - target + (drv && drv.virtual ? 0 : hoursStartOffset(driverIdx));
     }
     // saldo di partenza: il saldo di fine anno prima salvato dall'app (dal 2027; il 2026 parte da zero)
-    function hoursStartOffset(driverIdx) { return hoursCarryMinutes(driverIdx); }
-    function hoursStartCarry(driverIdx) { return hoursCarryMinutes(driverIdx); }   // riporto dall'anno prima (Il mio saldo ore)
+    // 15/12/2026 (Mat: "mi raccomando che siano corretti", le ore in più non sono mai state recuperate):
+    // il 2026 parte come il file Excel infermieri 2026 (foglio CONTEGGI ORARI): saldo riportato dal 2025
+    // (riga 3, colonna del saldo) e ore del 29-31/12/2025, che nell'Excel stanno nella prima settimana
+    // (dal lunedì 29/12 alla domenica 4/1, −36 h). Qui: [riporto, minuti lavorati/assenze 29-31/12].
+    // Chi è entrato dopo gennaio non c'è (parte dal primo turno, come prima).
+    const INF_START_2026 = { GIANCECCHI:[54,1105], CAPICCHIONI:[-50,850], ANGELINI:[151,885], BEDETTI:[22,1100], PODESCHI:[316,885], CASADEI:[235,885], MOSCONI:[-100,1100], MOSCA:[-540,1105], MORGANTI:[146,1140], CHIARUZZI:[-616,695], MACHEROZZI:[-110,1296], SHAROV:[-54,1296], MINI:[-28,695], PALUMBO:[243,850], GATTI:[-36,1145], PACELLI:[-231,1105], TIBURZI:[75,695], CASTELLANI:[-328,850], LEPRI:[-83,695], KOCI:[0,0] };
+    function infStart2026(driverIdx) {
+        if(SHIFT_YEAR !== 2026) return null;
+        const d = getDriverByIdx(driverIdx), s = d && !d.virtual && INF_START_2026[String(d.originalName || d.name || '').trim().toUpperCase()];
+        return s || null;
+    }
+    // saldo di partenza = riporto + ore del 29-31/12 − 18 h (3 giorni da 6 h della prima settimana dell'Excel)
+    function hoursStartOffset(driverIdx) { const s = infStart2026(driverIdx); return s ? s[0] + s[1] - 3 * getContractHours(driverIdx) * 60 / CONTRACT_WORKDAYS : hoursCarryMinutes(driverIdx); }
+    function hoursStartPrev(driverIdx) { const s = infStart2026(driverIdx); return s ? s[1] : 0; }   // ore 29-31/12 nel totale della prima settimana
+    function hoursStartCarry(driverIdx) { const s = infStart2026(driverIdx); return s ? s[0] : hoursCarryMinutes(driverIdx); }   // riporto dall'anno prima (Il mio saldo ore)
 
     // ═══ SALDO ORE DA UN ANNO ALL'ALTRO (07/12/2026, Mat: "tutto automatico, niente a mano") ═══
     // Il saldo al 31/12 di ogni persona, con i turni messi, si salva da solo nel documento anno_AAAA
@@ -14544,7 +14557,9 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     function wheelRingItems() {
         if(twMode === 'rep') return WHEEL_REP_TOOLS.map(r => ({ kind: 'rep', id: r.id, short: r.short, label: r.label, time: r.hint, fill: r.fill, fg: '#fff', group: 0, icon: r.icon }));
         if(twMode === 'operatori') return WHEEL_OP_TOOLS.map(o => ({ kind: 'op', id: o.id, short: o.short, label: o.label, time: o.hint, fill: o.fill, fg: '#fff', group: 0, icon: o.icon }));
-        const pal = wheelPaletteItems().map((it, i) => Object.assign({ kind: 'pal', i }, it));
+        const pal = wheelPaletteItems().map((it, i) => Object.assign({ kind: 'pal', i }, it))
+            .filter(it => !(it.v === 'r' && !it.subV))   // 15/12/2026 (Mat): una sola voce «Riposo» (R o r li sceglie restCodeFor)
+            .map(it => it.v === 'R' && !it.subV ? Object.assign(it, { short: 'Riposo', label: 'Riposo', time: 'turnista o diurnista, lo capisce da sola' }) : it);
         const isAbsCustom = it => it.group === 3 && (customCodes[it.v] || {}).kind === 'abs';
         if(twMode === 'assenze') return pal.filter(it => it.group === 2 || isAbsCustom(it))
             .concat(WHEEL_CELL_TOOLS.map(t => ({ kind: 'ct', id: t.id, short: t.short, label: t.label, time: t.hint, fill: t.fill, fg: '#fff', group: 5, icon: t.icon })));
@@ -19295,10 +19310,25 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     function applyEditModeDraggable() {
         document.querySelectorAll('#main-table td[draggable]').forEach(td => td.removeAttribute('draggable'));
     }
+
+    // 15/12/2026 (Mat): nella ruota una sola voce «Riposo». Si scrive R (turnista) o r (diurnista) da sola,
+    // guardando i turni della stessa settimana di quella persona (poi la settimana prima e quella dopo):
+    // un m/p/r = diurnista (come isDiurnoDay), altrimenti M/P/N/S/R = turnista. Così i conteggi (ore dovute, ciclo del turno) restano giusti.
+    function restCodeFor(row, col) {
+        const kind = r => { const c = finalData[r] && finalData[r][col]; if(!c || r === row) return null;
+            const v = String(c.v || '').split('/')[0].trim(); if(/^[mpr]$/.test(v)) return 'r';
+            if(/^(M|P|N|S|SM|R|M\+N|MN)$/.test(v.replace(/\s+/g, ''))) return 'R'; return null; };
+        const iso = repRowDate(row); if(!iso) return 'R';
+        const base = new Date(iso + 'T12:00:00'), wd = (base.getDay() + 6) % 7;
+        const at = k => { const dt = new Date(base); dt.setDate(dt.getDate() + k); const r = repRowOfDate(ymd(dt)); return r ? kind(r) : null; };
+        const pick = (a, b) => { let d = 0, t = 0; for(let k = a; k <= b; k++) { const x = at(k); if(x === 'r') d++; else if(x === 'R') t++; } return d ? 'r' : t ? 'R' : null; };   // come isDiurnoDay: basta un m/p/r nella settimana
+        return pick(-wd, 6 - wd) || pick(-wd - 7, -wd - 1) || pick(7 - wd, 13 - wd) || 'R';
+    }
     function paintOneCell(row, col) {
         if(!finalData[row]) return;
         let key = cellKey(row, col);
         let value = coordPaintTool.clear ? { v:"", subV:"" } : { v: coordPaintTool.v, subV: coordPaintTool.subV };
+        if(value.v === 'R' && !value.subV) value.v = restCodeFor(row, col);
         if(value.subV === 'f' && shiftRowYear(row) > SHIFT_YEAR) {   // C.O. nell'anno dopo: 2026 o 2027?
             if(!coNextChoice) {
                 coordPainting = false;
@@ -19315,6 +19345,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const done = absApplyChecked([{ key, next: value, row, col }].concat(tail ? [tail] : []));   // oltre le spettanze: niente
         if(!done) { coordPaintTouchedKeys.add(key); return; }
         done.forEach(x => { if(!coordPaintTouchedKeys.has(x.key)) { coordPaintBatchEntries.push({ key: x.key, prev: x.prev, next: x.next }); coordPaintTouchedKeys.add(x.key); } });
+        serviceSpanVer++;   // 15/12/2026: anche il pennello cambia le ore (saldo nella barra, periodo in servizio)
         if(finalData[row] && rawFinalData[row]) { renderTableRows(tail ? [row, row + 1] : [row]); scheduleTableHeadRefresh(600); }
         else { applyManualOverrides(); renderTable(); }
         updateCoordToolbarState();
@@ -21237,7 +21268,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         }
         fitCalendarCells(touched);
         try { asBuildTicker(); } catch(e) {}
-        wkSalPaint();
+        wkSalSoon();
     }
     let rtHeadTimer = null;
     function scheduleTableHeadRefresh(delay) {
@@ -26471,6 +26502,8 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
 // e, se c'è posto, quanto ha fatto quella settimana rispetto al contratto. Stesso calcolo del
 // Foglio del Conteggio orario (hsPersonCalc): prosegue nei mesi dell'anno dopo senza azzerarsi.
 let wkSalCache = { key: null, data: null, by: {} };
+let wkSalTimer = null;   // dopo una modifica si ricalcola tutto il saldo (cambia anche nelle settimane dopo), una volta sola a pennellata finita
+function wkSalSoon() { clearTimeout(wkSalTimer); wkSalTimer = setTimeout(() => { wkSalTimer = null; wkSalPaint(true); }, 200); }
 const WK_SAL_TURNO = 7 * 60;   // un turno: oltre ±7 h di saldo si segnala un riposo in più o in meno
 function wkSalData(fresh) {
     const key = [serviceSpanVer, hoursCarry && hoursCarry.year, drivers.length, SHIFT_YEAR].join('|');
