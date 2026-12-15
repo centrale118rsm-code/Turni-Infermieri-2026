@@ -11581,7 +11581,9 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             // a mano (senza importarle, quindi non barrate): sono già fra le usate. Prima il massimo veniva troppo basso
             // (es. 11/4 in rosso) per chi aveva residue chieste e già nei turni.
             let rIn = new Set(); try { rIn = desResInShifts(d, y); } catch(e) {}
-            const rr = desResolve(days, y), back = Object.keys(rr).filter(k => rr[k].t === 'S' && !desIsHol(k, y) && (ok[k] || rIn.has(k))).length;
+            let shw = null; const desShownNotS = k => { try { shw = shw || desResolveShow(d, y); return !!shw[k] && shw[k].t !== 'S'; } catch(e) { return false; } };
+            const rr = desResolve(days, y), back = Object.keys(rr).filter(k => rr[k].t === 'S' && !desIsHol(k, y) && (ok[k] || rIn.has(k) || desShownNotS(k))).length;
+            // 15/12/2026 (Mat, Berardi «ti restano 8»): le residue desiderate che nei turni sono altro (riposo del ciclo, si vedono R) non consumano residue: conta solo ciò che si vede
             return Math.max(0, a.max.co - a.allow.co + back);
         } catch(e) { return null; }
     }
@@ -12166,7 +12168,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
                 n++; logged.push([key, was || '', val]);
             } else if(!val && days[key]) { logged.push([key, days[key], '']); if(ok[key]) unbar.push([key, days[key], res0[key] && res0[key].t === 'R']); delete days[key]; n++; }
         });
-        if(blocked) { desToast(bRes ? `Ferie residue finite: ${d === desMe() ? 'ti restano' : 'a ' + d.name + ' restano'} ${al.res} giorni di ferie del ${desYear - 1}${blocked > 1 ? ` (${blocked} giorni non inseriti)` : ''}` : `Limite raggiunto: ${d === desMe() ? 'hai' : d.name + ' ha'} ${al.co} giorni di ferie e ${al.sp} permessi${blocked > 1 ? ` (${blocked} giorni non inseriti)` : ''}`); if(navigator.vibrate) try { navigator.vibrate([30, 40, 30]); } catch(e) {} }
+        if(blocked) { desToast(bRes ? `Ferie residue finite: ${(() => { try { const s = desSumFor(d); return s.rAll != null ? (d === desMe() ? 'hai già messo ' : d.name + ' ha già messo ') + s.sAll + ' giorni su ' + s.rAll : 'nessun giorno rimasto'; } catch(e) { return 'nessun giorno rimasto'; } })()} di ferie del ${desYear - 1}${blocked > 1 ? ` (${blocked} giorni non inseriti)` : ''}` : `Limite raggiunto: ${d === desMe() ? 'hai' : d.name + ' ha'} ${al.co} giorni di ferie e ${al.sp} permessi${blocked > 1 ? ` (${blocked} giorni non inseriti)` : ''}`); if(navigator.vibrate) try { navigator.vibrate([30, 40, 30]); } catch(e) {} }
         else if(locked) desToast('Giorno barrato: è già nei turni. Lo toglie solo l’admin (riunione), con Barra o con Cancella');
         if(!n) return 0;
         desData[k] = days;
