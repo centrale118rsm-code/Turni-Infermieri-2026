@@ -3934,6 +3934,66 @@ body.dark-mode .nq-fh { color:#f9a8d4; }
 .nq-fl-w { color:var(--text-sec); }
 .nq-fl-r b { font-variant-numeric:tabular-nums; }
 .nq-fl-t, .nq-fl-e { font-size:.75rem; color:var(--text-sec); font-weight:700; padding-top:4px; }
+/* 13/12/2026 (Mat): Natale e Capodanno (Equità) e pagina «Come si fanno i turni» */
+.fs-who { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; margin:8px 0; }
+.fs-who > div { padding:10px 12px; border-radius:14px; background:var(--card-bg, #fff); border:1px solid var(--border); box-shadow:inset 4px 0 0 #b91c1c; }
+.fs-who small { display:block; font-size:.72rem; font-weight:800; color:var(--text-sec); text-transform:uppercase; letter-spacing:.03em; }
+.fs-who b { display:block; font-size:1.02rem; margin-top:2px; line-height:1.35; }
+.fs-who b small { display:inline; text-transform:none; letter-spacing:0; font-weight:600; }
+.fs-who em { font-style:normal; font-size:.72rem; color:var(--text-sec); }
+.fs-order { font-size:.78rem; margin:0 0 8px; color:var(--text-main); }
+.fs-order small { font-weight:800; color:var(--text-sec); }
+.fs-order small small, .fs-who b small { color:var(--text-sec); font-size:.72rem; }
+.fs-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:12px; }
+.fs-t { border-collapse:collapse; width:100%; font-size:.74rem; }
+.fs-t th, .fs-t td { padding:5px 6px; border-bottom:1px solid var(--border); text-align:center; white-space:nowrap; }
+.fs-t tbody th { text-align:left; position:sticky; left:0; background:var(--card-bg, #fff); z-index:1; font-weight:700; }
+.fs-t thead th { position:sticky; top:0; background:var(--bg); font-size:.7rem; }
+.fs-t .now { background:rgba(185,28,28,.06); }
+.fs-t tr.me th { color:var(--primary); }
+.fs-t td.fs-n { font-weight:800; font-size:.85rem; font-variant-numeric:tabular-nums; }
+.fs-c { display:block; margin:1px auto; padding:1px 5px; border-radius:6px; font-weight:700; font-size:.68rem; min-width:46px; }
+.fs-c.star { background:#b91c1c; color:#fff; }
+.fs-c.on { background:rgba(185,28,28,.12); color:#b91c1c; }
+.fs-c.off { color:var(--text-sec); font-weight:600; }
+.fs-c.none { color:var(--text-sec); opacity:.5; }
+.fs-c.nat.star { background:#15803d; } .fs-c.nat.on { background:rgba(21,128,61,.12); color:#15803d; }
+.nq-leg .fs-c { display:inline-block; min-width:0; margin:0 2px 0 6px; }
+body.dark-mode .fs-c.on { color:#fca5a5; } body.dark-mode .fs-c.nat.on { color:#86efac; }
+#rg-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:6200; backdrop-filter:blur(8px); align-items:flex-end; justify-content:center; opacity:0; transition:opacity 0.3s; }
+#rg-modal.open { opacity:1; }
+#rg-modal .modal-content { max-width:720px; max-height:94vh; width:100%; }
+#rg-modal.open .modal-content { transform:translateY(0); }
+#rg-body { overflow-y:auto; padding:6px 18px 22px; }
+.rg-intro { font-size:.86rem; line-height:1.45; margin:4px 0 12px; }
+.rg-intro small { color:var(--text-sec); }
+.rg-sec { margin:0 0 14px; }
+.rg-sec h4 { display:flex; align-items:center; gap:8px; margin:0 0 6px; font-size:.82rem; font-weight:600; color:var(--text-sec); }
+.rg-medal { padding:3px 10px; border-radius:999px; background:var(--lc); color:#fff; font-weight:800; font-size:.78rem; }
+.rg-sec ol { margin:0; padding-left:26px; }
+.rg-sec li { padding:7px 0; border-bottom:1px dashed var(--border); font-size:.84rem; line-height:1.4; }
+.rg-sec li::marker { color:var(--lc); font-weight:800; }
+.rg-sec li b { display:block; }
+.rg-sec li span { color:var(--text-main); }
+.rg-sec li em { display:block; font-size:.72rem; color:var(--text-sec); font-style:normal; margin-top:2px; }
+/* 13/12/2026 (Mat): festivi non lavorati divisi per motivo */
+.nq-why { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; padding:0 0 2px 2px; font-size:.7rem; }
+.nq-why > span, .nq-why-t { display:inline-flex; align-items:center; gap:3px; }
+.nq-why-leg > span { display:block; }
+.nq-why-leg > span .material-icons-round { vertical-align:-2px; margin-right:3px; }
+.nq-why > span { padding:1px 7px 1px 5px; border-radius:999px; font-weight:700; color:var(--wc); background:color-mix(in srgb, var(--wc) 12%, transparent); border:1px solid color-mix(in srgb, var(--wc) 35%, transparent); }
+.nq-why .material-icons-round, .nq-why-leg .material-icons-round, .nq-why-t .material-icons-round { font-size:.95em; }
+.nq-why > span.nq-why-0 { color:var(--text-sec); background:none; border-color:transparent; font-weight:600; }
+.nq-why em { margin-left:auto; font-style:normal; color:var(--text-sec); font-weight:700; }
+.nq-why-leg { display:flex; flex-direction:column; gap:3px; }
+.nq-why-leg > span .material-icons-round, .nq-why-leg b, .nq-why-t { color:var(--wc); }
+.nq-fl-r.no { opacity:.85; }
+.nq-fl-r.no .nq-fl-w { font-weight:600; }
+.nq-note { display:flex; gap:8px; align-items:flex-start; margin:8px 0; padding:9px 11px; border-radius:12px; background:rgba(71,85,105,.08); border:1px solid rgba(71,85,105,.2); font-size:.8rem; line-height:1.35; }
+.nq-note.fest { background:rgba(219,39,119,.07); border-color:rgba(219,39,119,.3); }
+.nq-note > .material-icons-round { font-size:1.15rem; color:#475569; margin-top:1px; }
+.nq-note.fest > .material-icons-round { color:#db2777; }
+body.dark-mode .nq-why > span:not(.nq-why-0) { filter:brightness(1.4); }
 /* classifica: bottoni delle voci e riquadro della media */
 .nq-chips { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:6px; }
 .nq-chips button { display:flex; align-items:center; gap:6px; padding:9px 10px; border-radius:12px; border:1px solid var(--border); background:var(--bg-card); color:var(--text-main); font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; text-align:left; }
@@ -4351,6 +4411,26 @@ body.dark-mode { --wk-red: #ef4444; }
 .me-ore .me-ore-go { color:var(--text-sec); }
 /* Mia pagina: assenze come barre orizzontali */
 .me4-list { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
+/* 13/12/2026: Il mio saldo ore (La mia pagina) */
+.msal-card .pos { color: #16a34a; } .msal-card .neg { color: #dc2626; }
+.msal-big { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 4px; }
+.msal-big b { font-size: 2rem; font-weight: 900; line-height: 1.1; }
+.msal-big span { font-size: .95rem; font-weight: 800; }
+.msal-big:not(.pos):not(.neg) { color: var(--text-main); }
+.msal-sub { display: block; font-size: .76rem; color: var(--text-sec); line-height: 1.35; }
+.msal-now { margin-top: 10px; padding: 9px 11px; border-radius: 11px; background: color-mix(in srgb, var(--primary) 9%, transparent); font-size: .84rem; color: var(--text-main); }
+.msal-now span { display: block; font-weight: 700; } .msal-now em { font-style: normal; font-weight: 900; margin-left: 4px; }
+.msal-now small { display: block; font-size: .76rem; color: var(--text-sec); margin-top: 3px; }
+.msal-list { margin-top: 10px; border: 1px solid var(--border); border-radius: 11px; overflow: hidden; }
+.msal-wk { display: grid; grid-template-columns: 1fr 52px 58px 58px; align-items: center; gap: 4px; padding: 7px 10px; font-size: .82rem; border-top: 1px solid var(--border); color: var(--text-main); }
+.msal-wk:first-child { border-top: 0; }
+.msal-wk span { font-weight: 700; } .msal-wk span i { display: block; font-style: normal; font-size: .7rem; font-weight: 700; color: var(--primary); }
+.msal-wk b, .msal-wk em, .msal-wk strong { text-align: right; font-style: normal; font-variant-numeric: tabular-nums; }
+.msal-wk b { font-weight: 700; } .msal-wk em { font-weight: 800; } .msal-wk strong { font-weight: 900; }
+.msal-wk.now { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.msal-wk.fut { opacity: .7; }
+.msal-h { background: var(--bg); font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; color: var(--text-sec); }
+.msal-h span, .msal-h b, .msal-h em, .msal-h strong { font-weight: 800; color: var(--text-sec); }
 .me4-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .me4-top span { font-weight: 800; font-size: .92rem; color: var(--text-main); }
 .me4-top b { font-size: .9rem; font-weight: 900; white-space: nowrap; }
@@ -5124,6 +5204,20 @@ body.tw-docked.coord-edit-mode .container { padding-bottom: 170px; }
 body.dark-mode #xl-view { background: #fff; }
 .xl-t thead th.xl-lab { background: #15803d !important; color: #fff !important; }
 @media (min-width: 701px) { #xl-view { right: 30px; } }
+/* ═══ Saldo ore nella fascia fra le settimane, in Modifica turni (15/12/2026, Mat) ═══ */
+body.coord-edit-mode #main-table tbody tr.week-end > td, body.coord-edit-mode.dark-mode #main-table tbody tr.week-end > td {
+    border-bottom-width: 18px !important; background-size: 100% 2px, 100% 18px !important; background-position: bottom, bottom !important; }
+body.coord-edit-mode #main-table tbody tr.today.week-end > td.td-date {
+    background-size: 100% calc(100% - 18px), 100% 2px, 100% 18px !important; background-position: top, bottom, bottom !important; }
+#main-table tbody td[data-col] > .wk-sal { position: absolute; left: 0; right: 0; top: 100%; height: 16px; z-index: 2; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; overflow: hidden;
+    font: 800 10px/1 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: .03em; color: #fff; text-shadow: 0 1px 1px rgba(15,23,42,.35); }
+.wk-sal i { font-style: normal; }
+.wk-sal b { background: #fff; color: #0f172a; border-radius: 4px; padding: 1px 4px; font-weight: 900; text-shadow: none; }
+.wk-sal b.pos { color: #15803d; } .wk-sal b.neg { color: #dc2626; }
+.wk-sal small { font-size: 9px; font-weight: 700; opacity: .95; }
+.wk-sal u { text-decoration: none; font-size: 11px; }
+body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode .wk-sal b.pos { color: #4ade80; } body.dark-mode .wk-sal b.neg { color: #f87171; }
 </style>
 </head>
 <body>
@@ -5344,7 +5438,7 @@ body.dark-mode #xl-view { background: #fff; }
             <svg class="spl-ecg" viewBox="-562.5 0 1500 380" preserveAspectRatio="none" aria-hidden="true"><path class="g" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="l" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="h" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/></svg>
         </div>
         <div class="spl-team">Infermieri</div>
-        <div class="spl-ver" id="splash-ver">Versione 2026.12.14</div>
+        <div class="spl-ver" id="splash-ver">Versione 2026.12.15</div>
     </div>
     <div id="manual-upload">
         <p style="color:#ef4444;font-weight:bold;font-size:1.1rem;margin-bottom:10px">⚠️ File automatico non trovato</p>
@@ -10518,7 +10612,8 @@ body.dark-mode #xl-view { background: #fff; }
         if(serviceSpanCache.data !== finalData || serviceSpanCache.ver !== serviceSpanVer) serviceSpanCache = { data: finalData, ver: serviceSpanVer, map: {} };
         if(serviceSpanCache.map[driverIdx]) return serviceSpanCache.map[driverIdx];
         let first = null, last = null;
-        buildDaysIndex().forEach(dd => { if(computeDayInfo(dd.rowIdx, driverIdx).code) { if(!first) first = dd.date; last = dd.date; } });
+        // 15/12/2026 (Mat): anche i mesi dell'anno dopo già in calendario (il conteggio continua nel 2027)
+        hsDaysIndex().forEach(dd => { if(computeDayInfo(dd.rowIdx, driverIdx).code) { if(!first) first = dd.date; last = dd.date; } });
         return serviceSpanCache.map[driverIdx] = first ? { first, last } : { first: new Date(8640000000000000), last: new Date(-8640000000000000) };
     }
     function formatHM(totalMinutes) {
@@ -10529,12 +10624,12 @@ body.dark-mode #xl-view { background: #fff; }
     function getDriverByIdx(idx) { return drivers.find(d=>d.idx===idx); }
     function refDateForBalance() {
         let today = new Date(); today.setHours(0,0,0,0);
-        if(today.getFullYear() === SHIFT_YEAR) return today;
-        return today.getFullYear() > SHIFT_YEAR ? new Date(SHIFT_YEAR,11,31) : new Date(SHIFT_YEAR,0,1);
+        if(today.getFullYear() === SHIFT_YEAR || today.getFullYear() === SHIFT_YEAR + 1) return today;   // 15/12/2026: anche nei mesi dell'anno dopo
+        return today.getFullYear() > SHIFT_YEAR ? new Date(SHIFT_YEAR + 1,11,31) : new Date(SHIFT_YEAR,0,1);
     }
     function computeDriverBalance(driverIdx, refAt) {   // refAt: saldo a quella data (es. 31/12), se no ad oggi
-        const days = buildDaysIndex();
         let refDate = refAt || refDateForBalance();
+        const days = refDate.getFullYear() > SHIFT_YEAR ? hsDaysIndex() : buildDaysIndex();   // dopo dicembre il saldo continua (niente azzeramento a gennaio)
         let elapsed = days.filter(dd => dd.date <= refDate);
         const drv = getDriverByIdx(driverIdx);
         if(drv && drv.virtual) { // operatore aggiunto a mano: il saldo parte dal primo giorno con un turno
@@ -10548,6 +10643,7 @@ body.dark-mode #xl-view { background: #fff; }
     }
     // saldo di partenza: il saldo di fine anno prima salvato dall'app (dal 2027; il 2026 parte da zero)
     function hoursStartOffset(driverIdx) { return hoursCarryMinutes(driverIdx); }
+    function hoursStartCarry(driverIdx) { return hoursCarryMinutes(driverIdx); }   // riporto dall'anno prima (Il mio saldo ore)
 
     // ═══ SALDO ORE DA UN ANNO ALL'ALTRO (07/12/2026, Mat: "tutto automatico, niente a mano") ═══
     // Il saldo al 31/12 di ogni persona, con i turni messi, si salva da solo nel documento anno_AAAA
@@ -10663,7 +10759,7 @@ body.dark-mode #xl-view { background: #fff; }
         closeMenu(); vibrate();
         document.getElementById('hc-list-view').style.display = 'block';
         document.getElementById('hc-detail-view').style.display = 'none';
-        const now = new Date(); hgMonth = now.getFullYear() === SHIFT_YEAR ? now.getMonth() : (now.getFullYear() > SHIFT_YEAR ? 11 : 0);
+        const now = new Date(); hgMonth = now.getFullYear() === SHIFT_YEAR ? now.getMonth() : (now.getFullYear() === SHIFT_YEAR + 1 ? 12 + now.getMonth() : now.getFullYear() > SHIFT_YEAR ? 11 : 0);
         renderHoursGrid();
         let m = document.getElementById('hours-modal'); m.style.display = 'flex';
         hoursApplyFull();
@@ -14624,6 +14720,72 @@ body.dark-mode #xl-view { background: #fff; }
         if(info.justified && !info.pnTail && prevPlainNight(rowIdx, colIdx)) return minutesFromRange(SCHEDULE["SM"]);   // assenza sul festivo dopo una notte: lo smonto conta
         return 0;
     }
+    // 13/12/2026 (Mat, dal collega che faceva i turni su Excel): il numero dei festivi da solo crea malumori.
+    // Per ogni festivo NON lavorato si dice il perché: 'scelta' = ferie, permessi o recuperi sul festivo, o
+    // festivo non lavorato/non goduto attaccato a un periodo di assenza chiesto; 'riposo' = riposo del ciclo
+    // (o del diurnista) capitato sul festivo; 'casa' = festivo non goduto o non lavorato da solo (lasciato a
+    // casa dal servizio); 'altro' = malattia, lutto, gravidanza, distacco, aspettativa. I festivi non devono
+    // essere uguali per tutti: chi sceglie di stare a casa ne fa meno.
+    const FEST_SCELTA = ['f', 'v', 'p', 'pn', 'r', 'pl', 'ps', 'c', 's', 'a'];
+    const FEST_WHY = {
+        scelta: { l: 'a casa per scelta', s: 'per scelta', d: 'ferie, permessi o recuperi', ic: 'beach_access', col: '#0891b2' },
+        riposo: { l: 'riposo sul festivo', s: 'riposo', d: 'il riposo del suo turno capitava sul festivo', ic: 'hotel', col: '#64748b' },
+        casa: { l: 'lasciato a casa', s: 'lasciato a casa', d: 'festivo non goduto: lasciato a casa dal servizio', ic: 'home', col: '#d97706' },
+        altro: { l: 'malattia o altro', s: 'malattia o altro', d: 'malattia, lutto, gravidanza, distacco, aspettativa', ic: 'healing', col: '#9333ea' }
+    };
+    function festCell(r, c) {
+        const x = (finalData[r] || [])[c] || {};
+        return { sub: String(x.subV || '').trim().toLowerCase(), own: String(x.v || '').split('/')[0].trim() };
+    }
+    function festWhyNot(rowIdx, colIdx) {
+        const { sub, own } = festCell(rowIdx, colIdx), isR = /^(r|riposo)$/i.test(own);
+        if(sub === 'ng' || sub === 'nl') return festLinked(rowIdx, colIdx) ? 'scelta' : 'casa';
+        if(sub && SPECIAL_SUBCODES[sub] !== undefined) {
+            if(isR && (sub === 'f' || sub === 'v') && !absFerieRLeft(rowIdx, colIdx)) return 'riposo';   // riposo scritto dentro le ferie (fino al 2026)
+            if(FEST_SCELTA.includes(sub)) return 'scelta';
+            return sub === 'z' ? '' : 'altro';
+        }
+        if(isR) return 'riposo';
+        return '';
+    }
+    // festivo non lavorato attaccato a un'assenza chiesta: andando avanti e indietro (fino a 4 giorni) si
+    // saltano riposi, smonti e altri festivi; il primo giorno che si trova deve essere ferie/permesso/recupero
+    function festLinked(rowIdx, colIdx) {
+        return [-1, 1].some(dir => {
+            for(let r = rowIdx + dir, n = 0; n < 4 && r >= 1 && r < finalData.length; r += dir, n++) {
+                const { sub, own } = festCell(r, colIdx);
+                if(FEST_SCELTA.includes(sub)) return true;
+                if(sub === 'ng' || sub === 'nl' || sub === 'x' || (!sub && /^(r|riposo|s|sm)$/i.test(own))) continue;
+                return false;
+            }
+            return false;
+        });
+    }
+    // 13/12/2026 (Mat): come per i festivi, anche notti e weekend dicono il perché di quelli non fatti.
+    // Weekend: ogni sabato o domenica non lavorato ha il suo motivo (lo smonto conta come riposo).
+    function dayWhyNot(rowIdx, colIdx) {
+        const w = festWhyNot(rowIdx, colIdx); if(w) return w;
+        return /^(s|sm)$/i.test(festCell(rowIdx, colIdx).own) ? 'riposo' : '';
+    }
+    // ruolo del giorno: guardando indietro il primo turno scritto (maiuscolo = turnista, minuscolo = diurnista)
+    function dayRoleAt(rowIdx, colIdx) {
+        for(let r = rowIdx, n = 0; r >= 1 && n < 45; r--, n++) {
+            const { sub, own } = festCell(r, colIdx); if(sub && SPECIAL_SUBCODES[sub] !== undefined && sub !== 'z') continue;
+            const u = own.toUpperCase().replace(/\s+/g, '');
+            if(!own || own === '-' || /^x$/i.test(own)) continue;
+            if(/^[a-z]/.test(own)) return 'd';
+            if(['M', 'P', 'N', 'S', 'SM', 'R', 'M+N', 'MN', 'RIPOSO'].includes(u)) return 't';
+        }
+        return '';
+    }
+    // Notti: un'assenza da turnista che cade sulla notte del ciclo è una notte saltata, con il suo motivo
+    function nightWhyNot(rowIdx, colIdx) {
+        const { sub } = festCell(rowIdx, colIdx);
+        if(!sub || SPECIAL_SUBCODES[sub] === undefined || sub === 'z' || sub === 'pn') return '';
+        if(absCycleCode(rowIdx, colIdx) !== 'N' || dayRoleAt(rowIdx - 1, colIdx) !== 't') return '';
+        if(sub === 'ng' || sub === 'nl') return festLinked(rowIdx, colIdx) ? 'scelta' : 'casa';
+        return FEST_SCELTA.includes(sub) ? 'scelta' : 'altro';
+    }
     // ═══ EQUITÀ DELL'ANNO (versione 2) ═══════════════════════════════════
     // Ogni numero con lo scarto dalla media della squadra; in alto media, chi ne ha di più e
     // chi di meno; reperibilità di domenica o festivo. Sul telefono una scheda per persona.
@@ -14634,7 +14796,7 @@ body.dark-mode #xl-view { background: #fff; }
         const all = buildDaysIndex(), days = eqPeriod === 'oggi' ? all.filter(dd => dd.date <= today) : all;
         const R = repData(), me = prefMe();
         const rows = drivers.filter(d => !d.hidden).map(d => {
-            const r = { d, isMe: !!me && me.idx === d.idx, notti: 0, dom: 0, sab: 0, we: 0, fest: 0, festH: 0, festList: [], repT: 0, repF: 0, repH: 0, repCop: 0, worked: 0, active: false };
+            const r = { d, isMe: !!me && me.idx === d.idx, notti: 0, dom: 0, sab: 0, we: 0, fest: 0, festH: 0, festList: [], festNo: { scelta: 0, riposo: 0, casa: 0, altro: 0 }, weNo: { scelta: 0, riposo: 0, casa: 0, altro: 0 }, sabNo: { scelta: 0, riposo: 0, casa: 0, altro: 0 }, domNo: { scelta: 0, riposo: 0, casa: 0, altro: 0 }, nottiNo: { scelta: 0, riposo: 0, casa: 0, altro: 0 }, turnDays: 0, repT: 0, repF: 0, repH: 0, repCop: 0, worked: 0, active: false };
             days.forEach(dd => {
                 const info = computeDayInfo(dd.rowIdx, d.idx); r.worked += info.minutes || 0; if(info.code) r.active = true;
                 const c = info.justified ? '' : info.code;
@@ -14644,7 +14806,12 @@ body.dark-mode #xl-view { background: #fff; }
                     if(g === 0) r.dom++; if(g === 6) r.sab++;
                     if(c === 'N' || c === 'M+N') r.notti++;
                 }
-                if(HOLIDAYS[`${dd.monthIdx}-${dd.day}`]) { const fm = festDayMinutes(dd.rowIdx, d.idx, info, works); r.festH += fm; if(fm > 0) { r.fest++; r.festList.push({ date: dd.date, name: HOLIDAYS[`${dd.monthIdx}-${dd.day}`], what: festDayLabel(info, works), min: fm }); } }   // 09/12/2026 (Mat): festivo = ha lavorato dentro il giorno festivo (anche lo smonto)
+                // 13/12/2026 (Mat): weekend e notti non fatti, con il motivo; giorni da turnista
+                if(!works && (dd.date.getDay() === 0 || dd.date.getDay() === 6)) { const w = dayWhyNot(dd.rowIdx, d.idx); if(w) { r.weNo[w]++; r[dd.date.getDay() === 0 ? 'domNo' : 'sabNo'][w]++; } }
+                { const nw = nightWhyNot(dd.rowIdx, d.idx); if(nw) r.nottiNo[nw]++; }
+                if(['M', 'P', 'N', 'M+N', 'S', 'SM', 'R'].includes(String(info.code || '')) && !info.justified) r.turnDays++;
+                if(HOLIDAYS[`${dd.monthIdx}-${dd.day}`]) { const fm = festDayMinutes(dd.rowIdx, d.idx, info, works); r.festH += fm; if(fm > 0) { r.fest++; r.festList.push({ date: dd.date, name: HOLIDAYS[`${dd.monthIdx}-${dd.day}`], what: festDayLabel(info, works), min: fm }); }
+                    else { const why = festWhyNot(dd.rowIdx, d.idx); if(why) { r.festNo[why]++; r.festList.push({ date: dd.date, name: HOLIDAYS[`${dd.monthIdx}-${dd.day}`], why, what: info.justified && info.label ? String(info.label) : '', min: 0 }); } } }   // 13/12/2026 (Mat): perché non l'ha lavorato   // 09/12/2026 (Mat): festivo = ha lavorato dentro il giorno festivo (anche lo smonto)
                 const iso = ymd(dd.date);
                 if(R.tit[iso] === d.originalName) { r.repT++; if(repIsFestive(iso)) r.repF++; }
                 (repBaseDays(R)[iso] || []).forEach((who, s) => { if(who === d.originalName) r.repH += REP_SLOTS[s].minutes; });   // ore inserite dal coordinatore
@@ -14672,7 +14839,7 @@ body.dark-mode #xl-view { background: #fff; }
     ];
     const EQ_CATS = [
         { k: 'tutto', label: 'Panoramica', icon: 'dashboard', desc: 'Tutte le voci dell’equità a confronto con la media della squadra' },
-        { k: 'pesanti', label: 'Notti e weekend', icon: 'dark_mode', cols: ['notti', 'we', 'sab', 'dom', 'fest'], desc: 'Notti, sabati, domeniche e festivi lavorati' },
+        { k: 'pesanti', label: 'Notti e weekend', icon: 'dark_mode', cols: ['notti', 'sab', 'dom', 'fest'], desc: 'Notti, sabati, domeniche e festivi lavorati' },
         { k: 'rep', label: 'Reperibilità', icon: 'phone_in_talk', cols: ['repT', 'repF', 'repH', 'repCop'], desc: 'Turni da titolare, festivi e ore come le inserisce il coordinatore (i cambi tra colleghi non contano); a parte le ore coperte per i colleghi' },
         { k: 'coppie', label: 'Coppie', icon: 'groups', desc: 'Quanti turni ognuno ha fatto con ogni collega' },
         { k: 'ruolo', label: 'Ruoli', icon: 'swap_horiz', desc: 'Quanti giorni ognuno ha fatto da diurnista e da turnista' }
@@ -15508,6 +15675,34 @@ body.dark-mode #xl-view { background: #fff; }
         days.forEach(dd => { if(computeDayInfo(dd.rowIdx, idx).code) { if(!first) first = dd.date; last = dd.date; } });
         return first ? { first, last } : { first: new Date(8640000000000000), last: new Date(-8640000000000000) };
     }
+    // 13/12/2026 (Mat): calcolo delle ore di una persona per il Foglio del Conteggio orario, uguale all'Excel
+    // (saldo del lunedì = saldo prima + ore e assenze della settimana − ore dovute). Lo usa anche "Il mio saldo ore".
+    function hsPersonCalc(d, all) {
+        const ch = getContractHours(d.idx), sp = hsSpan(all, d.idx), perDay = ch * 60 / CONTRACT_WORKDAYS;
+        // saldo di partenza e ore di fine anno prima dal file principale (come l'Excel), se importati
+        let cum = typeof hoursStartOffset === 'function' ? hoursStartOffset(d.idx) : 0, weekTot = typeof hoursStartPrev === 'function' ? hoursStartPrev(d.idx) : 0; const byRow = {}, weekEnd = {}, balAfter = {}, month = {};
+        // settimana per settimana: dal lunedì (o dal 1° gennaio) alla domenica, totale, saldo prima e dopo
+        const carry = typeof hoursStartCarry === 'function' ? hoursStartCarry(d.idx) : cum, weeks = [];
+        let wk = null;
+        all.forEach((dd, i) => {
+            const info = computeDayInfo(dd.rowIdx, d.idx), inS = dd.date >= sp.first && dd.date <= sp.last;
+            const work = info.justified ? 0 : (info.minutes || 0), abs = info.justified ? (info.minutes || 0) : 0;
+            byRow[dd.rowIdx] = { info, work, abs, inS };
+            if(!wk) wk = { from: dd.date, prevDays: weeks.length ? 0 : weekTot, start: weeks.length ? cum : carry, inS: false };
+            weekTot += work + abs;
+            const M = month[dd.mk] || (month[dd.mk] = { tot: 0, tgt: 0, inS: false });
+            // ore dovute del giorno: autisti diurnisti 6 h lun–sab (contractDayMinutesAt), altrimenti la regola del contratto
+            const tg = typeof contractDayMinutesAt === 'function' ? contractDayMinutesAt(dd.rowIdx, d.idx) : (isContractDay(dd.date) ? perDay : 0);
+            M.tot += work + abs; if(inS) { M.inS = true; M.tgt += tg; wk.inS = true; }
+            if(inS) cum += work + abs - tg;
+            if(dd.date.getDay() === 0 || i === all.length - 1) {
+                weekEnd[dd.rowIdx] = weekTot; balAfter[ymd(dd.date)] = cum;
+                weeks.push(Object.assign(wk, { to: dd.date, tot: weekTot, bal: cum }));
+                weekTot = 0; wk = null;
+            }
+        });
+        return { d, byRow, weekEnd, balAfter, month, weeks, carry, inYear: sp.first.getFullYear() < 3000 };
+    }
     function renderHoursSheet(keepTop) {
         const el = document.getElementById('hg-grid'); if(!el) return;
         const all = hsDaysIndex(), today = ymd(new Date()), HOL2 = holidaysFor(SHIFT_YEAR + 1);
@@ -15516,21 +15711,7 @@ body.dark-mode #xl-view { background: #fff; }
         const people = hsPick ? everyone.filter(d => (d.originalName || d.name) === hsPick) : everyone;
         const pick = document.getElementById('hs-pick'); if(pick) pick.innerHTML = hsPickHtml(everyone);
         // per persona, su tutto l'anno: minuti lavorati / di assenza, totale settimana, saldo progressivo, ore del mese
-        const data = people.map(d => {
-            const ch = getContractHours(d.idx), sp = hsSpan(all, d.idx), perDay = ch * 60 / CONTRACT_WORKDAYS;
-            let cum = hoursStartOffset(d.idx), weekTot = 0; const byRow = {}, weekEnd = {}, balAfter = {}, month = {};
-            all.forEach((dd, i) => {
-                const info = computeDayInfo(dd.rowIdx, d.idx), inS = dd.date >= sp.first && dd.date <= sp.last;
-                const work = info.justified ? 0 : (info.minutes || 0), abs = info.justified ? (info.minutes || 0) : 0;
-                byRow[dd.rowIdx] = { info, work, abs, inS };
-                weekTot += work + abs;
-                const M = month[dd.mk] || (month[dd.mk] = { tot: 0, tgt: 0, inS: false });
-                M.tot += work + abs; if(inS) { M.inS = true; if(isContractDay(dd.date)) M.tgt += perDay; }
-                if(inS) cum += work + abs - (isContractDay(dd.date) ? perDay : 0);
-                if(dd.date.getDay() === 0 || i === all.length - 1) { weekEnd[dd.rowIdx] = weekTot; balAfter[ymd(dd.date)] = cum; weekTot = 0; }
-            });
-            return { d, byRow, weekEnd, balAfter, month, inYear: sp.first.getFullYear() < 3000 };
-        });
+        const data = people.map(d => hsPersonCalc(d, all));
         const one = data.length === 1, wd = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
         const colorOf = d => HS_HEAD_COLORS[everyone.indexOf(d) % HS_HEAD_COLORS.length];
         const tY = +today.slice(0, 4), curM = tY === SHIFT_YEAR ? new Date().getMonth() : (tY === SHIFT_YEAR + 1 && all.some(dd => dd.y === tY) ? 12 + new Date().getMonth() : 0);
@@ -16032,7 +16213,7 @@ body.dark-mode #xl-view { background: #fff; }
         return drivers.find(x => x.name.toUpperCase() === f || String(x.originalName || '').toUpperCase() === f) || null;
     }
     function meOreHtml(d) {
-        const days = buildDaysIndex(), ref = refDateForBalance();
+        const days = hsDaysIndex(), ref = refDateForBalance();
         const bal = computeDriverBalance(d.idx), low = bal <= -AI_THRESHOLD_LOW, high = bal >= AI_THRESHOLD_HIGH;
         const mi = ref.getMonth(), md = days.filter(dd => dd.monthIdx === mi && dd.date.getFullYear() === ref.getFullYear());
         const done = md.filter(dd => dd.date <= ref), min = l => l.reduce((s, dd) => s + computeDayInfo(dd.rowIdx, d.idx).minutes, 0);
@@ -16044,6 +16225,42 @@ body.dark-mode #xl-view { background: #fff; }
             <div class="me4-list"><div class="me4-row"><div class="me4-top"><span>Ad oggi</span><b style="color:${col}">${st}</b></div><small>rispetto alle ore del contratto maturate da inizio anno</small></div>
             <div class="me4-row"><div class="me4-top"><span>${esc(mName)}</span><b>${formatHM(min(md))}</b></div><small>ore in calendario su ${formatHM(cMonth)} del contratto · fatte finora ${formatHM(min(done))}</small></div></div>
             <button class="me-more" onclick="closeMyPage();setTimeout(() => { openHoursModal(); openHoursDetail(${d.idx}); }, 250)"><span class="material-icons-round">query_stats</span>Dettaglio del conteggio orario</button></div>`;
+    }
+    // ── 13/12/2026 (Mat, richiesta di un collega): "Il mio saldo ore" ──────────────
+    // Ognuno vede in La mia pagina solo il proprio saldo: se è in più o in meno rispetto alle ore del
+    // contratto e di quanto, settimana per settimana. Stesso calcolo del Foglio del Conteggio orario
+    // (hsPersonCalc): il saldo è quello del lunedì, come nell'Excel. Non si vede con un accesso
+    // condiviso (Guardiola, Centrale, PS) né dai familiari; il coordinatore li vede tutti nel Foglio.
+    let meSaldoAll = false;
+    function meSaldoToggle() { vibrate(); meSaldoAll = !meSaldoAll; renderMyPage(); }
+    function meSaldoHtml(d) {
+        if(!d || typeof hsPersonCalc !== 'function') return '';
+        let p; try { p = hsPersonCalc(d, hsDaysIndex()); } catch(e) { console.warn('Saldo ore:', e); return ''; }
+        const ws = p.weeks.filter(w => w.inS); if(!p.inYear || !ws.length) return '';
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const sg = m => (m > 0 ? '+' : '') + hsHM(m), cl = m => Math.abs(m) < 1 ? '' : (m < 0 ? 'neg' : 'pos');
+        const dm = dt => dt.getDate() + ' ' + MONTH_NAMES_IT[dt.getMonth()].slice(0, 3);
+        const range = w => { const f = new Date(w.from); if(w.prevDays) f.setDate(f.getDate() - ((f.getDay() + 6) % 7)); return dm(f) + ' – ' + dm(w.to); };
+        // saldo ad oggi = quello del lunedì dopo l'ultima settimana finita (come nel Foglio)
+        const past = ws.filter(w => w.to < today), cur = ws.find(w => w.from <= today && w.to >= today);
+        const bal = past.length ? past[past.length - 1].bal : p.carry;
+        const word = m => Math.abs(m) < 1 ? 'in pari' : (m > 0 ? 'in più di ' + hsHM(m) : 'in meno di ' + hsHM(-m));
+        const ch = getContractHours(d.idx);
+        const wkRow = w => {
+            const df = w.bal - w.start, now = w === cur, fut = w.from > today;
+            return `<div class="msal-wk ${now ? 'now' : ''} ${fut ? 'fut' : ''}"><span>${range(w)}${now ? '<i>questa settimana</i>' : fut ? '<i>in calendario</i>' : ''}</span>
+                <b>${hsHM(w.tot)}</b><em class="${cl(df)}">${Math.abs(df) < 1 ? 'in pari' : sg(df)}</em><strong class="${cl(w.bal)}">${Math.abs(w.bal) < 1 ? '0:00' : sg(w.bal)}</strong></div>`;
+        };
+        // di base: le prossime 2 settimane in calendario, questa e le 5 prima; "Tutte" mostra l'anno intero
+        const iCur = cur ? ws.indexOf(cur) : past.length - 1;
+        const shown = meSaldoAll ? ws.slice() : ws.slice(Math.max(0, iCur - 5), iCur + 3);
+        return `<div class="me-card me2-card msal-card"><h4><span class="material-icons-round">balance</span>Il mio saldo ore</h4>
+            <div class="msal-big ${cl(bal)}"><b>${Math.abs(bal) < 1 ? '0:00' : sg(bal)}</b><span>${word(bal)}</span></div>
+            <small class="msal-sub">Saldo dal 1° gennaio${past.length ? ', fino a domenica ' + dm(past[past.length - 1].to) : ''}: ore lavorate più assenze, meno le ${ch} ore a settimana del contratto${p.carry && Math.abs(p.carry) >= 1 ? ` (riporto dal ${SHIFT_YEAR - 1}: ${sg(p.carry)})` : ''}. Lo vedi solo tu.</small>
+            ${cur ? `<div class="msal-now"><span>Questa settimana, con i turni in calendario: <b>${hsHM(cur.tot)}</b> <em class="${cl(cur.bal - cur.start)}">${Math.abs(cur.bal - cur.start) < 1 ? 'in pari' : sg(cur.bal - cur.start)}</em></span><small>Lunedì il saldo sarà <b class="${cl(cur.bal)}">${Math.abs(cur.bal) < 1 ? '0:00' : sg(cur.bal)}</b>, se i turni non cambiano.</small></div>` : ''}
+            <div class="msal-list"><div class="msal-wk msal-h"><span>Settimana</span><b>Ore</b><em>Sett.</em><strong>Saldo</strong></div>${shown.reverse().map(wkRow).join('')}</div>
+            ${ws.length > 8 ? `<button class="me-more" onclick="meSaldoToggle()"><span class="material-icons-round">${meSaldoAll ? 'unfold_less' : 'unfold_more'}</span>${meSaldoAll ? 'Solo le ultime settimane' : 'Tutte le settimane del ' + SHIFT_YEAR}</button>` : ''}
+        </div>`;
     }
     // ── Schede in fondo alla mia pagina (28/11/2026, richiesta di Mat) ──────────
     // Chat (come WhatsApp: elenco delle conversazioni, poi la conversazione), Turni,
@@ -16637,7 +16854,7 @@ body.dark-mode #xl-view { background: #fff; }
 
     // ── Griglia mensile: righe = operatori, colonne = settimane del mese ──
     let hgMonth = new Date().getMonth();
-    function hgNav(d) { vibrate(); hgMonth = Math.min(11, Math.max(0, hgMonth + d)); renderHoursGrid(); }
+    function hgNav(d) { vibrate(); hgMonth = Math.min(hsDaysIndex().reduce((a, dd) => Math.max(a, dd.mk), 11), Math.max(0, hgMonth + d)); renderHoursGrid(); }   // 15/12/2026: si va avanti anche nei mesi dell'anno dopo
     // colore della settimana secondo la differenza (minuti) rispetto al contratto
     function hgTint(delta) {
         if(Math.abs(delta) < 30) return [59,130,246,0.14];
@@ -16658,8 +16875,8 @@ body.dark-mode #xl-view { background: #fff; }
     }
     function renderHoursGridOld() {
         const el = document.getElementById('hg-grid'); if(!el) return;
-        document.getElementById('hg-month').innerHTML = `${MONTH_NAMES_IT[hgMonth].charAt(0).toUpperCase() + MONTH_NAMES_IT[hgMonth].slice(1)} <small>${SHIFT_YEAR}</small>`;
-        const allDays = buildDaysIndex(), days = allDays.filter(dd => dd.monthIdx === hgMonth);
+        document.getElementById('hg-month').innerHTML = `${MONTH_NAMES_IT[hgMonth % 12].charAt(0).toUpperCase() + MONTH_NAMES_IT[hgMonth % 12].slice(1)} <small>${SHIFT_YEAR + Math.floor(hgMonth / 12)}</small>`;
+        const allDays = hsDaysIndex(), days = allDays.filter(dd => dd.mk === hgMonth);
         const map = {}, weeks = [];
         days.forEach(dd => { const k = ymd(getWeekRange(dd.date).start); if(!map[k]) { map[k] = []; weeks.push(k); } map[k].push(dd); });
         // Settimana a cavallo di due mesi (es. solo domenica 1): il saldo si calcola sulla settimana intera,
@@ -16668,7 +16885,7 @@ body.dark-mode #xl-view { background: #fff; }
         const byWeek = {}; allDays.forEach(dd => { const k = ymd(getWeekRange(dd.date).start); (byWeek[k] = byWeek[k] || []).push(dd); });
         const mon3 = m => MONTH_NAMES_IT[m].slice(0, 3);
         const cols = weeks.map((k, i) => { const g = map[k], full = byWeek[k] || g, part = full.length > g.length;
-            return { label: 'Sett. ' + (i + 1), sub: part ? `${full[0].day} ${mon3(full[0].monthIdx)}\u2013${full[full.length - 1].day} ${mon3(full[full.length - 1].monthIdx)}` : g[0].day + (g.length > 1 ? '\u2013' + g[g.length - 1].day : '') + ' ' + mon3(hgMonth), days: g, full, part }; });
+            return { label: 'Sett. ' + (i + 1), sub: part ? `${full[0].day} ${mon3(full[0].monthIdx)}\u2013${full[full.length - 1].day} ${mon3(full[full.length - 1].monthIdx)}` : g[0].day + (g.length > 1 ? '\u2013' + g[g.length - 1].day : '') + ' ' + mon3(hgMonth % 12), days: g, full, part }; });
         const today = new Date(); today.setHours(0,0,0,0);
         const me = userIdentity ? userIdentity.toUpperCase() : '';
         const rows = drivers.filter(d => !d.hidden).map(d => {
@@ -16745,7 +16962,7 @@ body.dark-mode #xl-view { background: #fff; }
     function hoursSetMonth(idx) { vibrate(); hoursSelectedMonthIdx = parseInt(idx); renderHoursDetail(); }
 
     function renderHoursTodayStatus(driverIdx) {
-        const days = buildDaysIndex();
+        const days = hsDaysIndex();   // 15/12/2026: anche le settimane dell'anno dopo
         let refDate = refDateForBalance();
         let elapsed = days.filter(dd => dd.date <= refDate);
         let statusEl = document.getElementById('hc-today-status');
@@ -16787,7 +17004,7 @@ body.dark-mode #xl-view { background: #fff; }
     function renderMonthCalendarGrid(monthIdx, driverIdx) {
         const el = document.getElementById('hc-calendar-grid');
         if(hoursPeriod !== 'mese') { el.style.display='none'; el.innerHTML=''; return; }
-        const days = buildDaysIndex().filter(dd=>dd.monthIdx===monthIdx);
+        const days = hsDaysIndex().filter(dd=>dd.mk===monthIdx);
         if(!days.length) { el.innerHTML = ''; el.style.display='none'; return; }
         el.style.display = 'block';
         let firstDow = (days[0].date.getDay()+6)%7;
@@ -16812,7 +17029,7 @@ body.dark-mode #xl-view { background: #fff; }
     function renderHoursDetail() {
         if(hoursSelectedDriver === null || hoursSelectedDriver === undefined) return;
         renderHoursTodayStatus(hoursSelectedDriver);
-        const days = buildDaysIndex();
+        const days = hsDaysIndex();   // 15/12/2026: settimane e mesi anche dell'anno dopo (il saldo continua)
         const subnav = document.getElementById('hc-subnav');
         const CH = getContractHours(hoursSelectedDriver);
         let periodDays = [], targetHoursTotal = 0, chartLabels = [], chartData = [], chartTargetLine = null, breakdownRows = [];
@@ -16836,9 +17053,9 @@ body.dark-mode #xl-view { background: #fff; }
             chartTargetLine = CH/CONTRACT_WORKDAYS;
         } else if(hoursPeriod === "mese") {
             let monthNamesArr = Object.keys(MONTH_MAP);
-            let optsHtml = monthNamesArr.map((mn,i)=>`<option value="${i}" ${i===hoursSelectedMonthIdx?"selected":""}>${mn.charAt(0)+mn.slice(1).toLowerCase()}</option>`).join('');
+            let optsHtml = [...new Set(days.map(dd => dd.mk))].map(i => { const mn = monthNamesArr[i % 12]; return `<option value="${i}" ${i===hoursSelectedMonthIdx?"selected":""}>${mn.charAt(0)+mn.slice(1).toLowerCase()}${i >= 12 ? ' ' + (SHIFT_YEAR + 1) : ''}</option>`; }).join('');
             subnav.innerHTML = `<select onchange="hoursSetMonth(this.value)">${optsHtml}</select>`;
-            periodDays = days.filter(dd => dd.monthIdx === hoursSelectedMonthIdx);
+            periodDays = days.filter(dd => dd.mk === hoursSelectedMonthIdx);
             let weeksMap = {};
             periodDays.forEach(dd => { let wk = getISOWeek(dd.date); (weeksMap[wk] = weeksMap[wk]||[]).push(dd); });
             let weekKeys = Object.keys(weeksMap).sort((a,b)=>a-b);
@@ -16851,7 +17068,7 @@ body.dark-mode #xl-view { background: #fff; }
             chartTargetLine = CH;
         } else { // anno
             subnav.innerHTML = `<div class="hc-subnav-label">Anno ${SHIFT_YEAR}</div>`;
-            periodDays = days;
+            periodDays = days.filter(dd => dd.y === SHIFT_YEAR);
             let monthNamesArr = Object.keys(MONTH_MAP);
             let monthsPresent = [...new Set(periodDays.map(dd=>dd.monthIdx))].sort((a,b)=>a-b);
             monthsPresent.forEach(mi => {
@@ -20524,24 +20741,25 @@ body.dark-mode #xl-view { background: #fff; }
     let thViewIso = null, thRenderedKey = null;
     function thViewDate() {
         const d = thViewIso ? repDateObj(thViewIso) : new Date();
-        return d.getFullYear() === SHIFT_YEAR ? d : (d.getFullYear() > SHIFT_YEAR ? new Date(SHIFT_YEAR, 11, 31) : new Date(SHIFT_YEAR, 0, 1));
+        // 15/12/2026 (Mat): anche nei mesi dell'anno dopo (prima si fermava a dicembre)
+        return d.getFullYear() === SHIFT_YEAR || d.getFullYear() === SHIFT_YEAR + 1 ? d : (d.getFullYear() > SHIFT_YEAR ? new Date(SHIFT_YEAR + 1, 11, 31) : new Date(SHIFT_YEAR, 0, 1));
     }
     function thPeriodKey() {
         const d = thViewDate();
-        if(thBalPeriod === 'mese') return 'm' + d.getMonth();
+        if(thBalPeriod === 'mese') return 'm' + d.getFullYear() + '-' + d.getMonth();
         if(thBalPeriod === 'settimana') return 'w' + ymd(getWeekRange(d).start);
         return 'a';
     }
     function thPeriodContext() {
         const d = thViewDate();
-        if(thBalPeriod === 'mese') return MONTH_NAMES_IT[d.getMonth()].slice(0, 3);
+        if(thBalPeriod === 'mese') return MONTH_NAMES_IT[d.getMonth()].slice(0, 3) + (d.getFullYear() !== SHIFT_YEAR ? ' ' + String(d.getFullYear()).slice(2) : '');
         if(thBalPeriod === 'settimana') return 'sett. ' + getISOWeek(d);
         return 'ad oggi';
     }
     function thPeriodDays() {
         if(thBalPeriod === 'anno') return null;
-        const d = thViewDate(), days = buildDaysIndex();
-        if(thBalPeriod === 'mese') return days.filter(dd => dd.monthIdx === d.getMonth());
+        const d = thViewDate(), days = hsDaysIndex();
+        if(thBalPeriod === 'mese') return days.filter(dd => dd.monthIdx === d.getMonth() && dd.y === d.getFullYear());
         const { start, end } = getWeekRange(d);
         return days.filter(dd => dd.date >= start && dd.date <= end);
     }
@@ -20863,6 +21081,7 @@ body.dark-mode #xl-view { background: #fff; }
         if(calOverview) renderOverviewSoon();
         ddSync();
         tmSoon();
+        wkSalPaint(true);
     }
     // ═══ MODALITÀ LEGGERA ════════════════════════════════════════════════
     // Il calendario completo ha ~9.000 caselle: su iPhone Safari non fa in tempo a disegnarle
@@ -21013,6 +21232,7 @@ body.dark-mode #xl-view { background: #fff; }
         }
         fitCalendarCells(touched);
         try { asBuildTicker(); } catch(e) {}
+        wkSalPaint();
     }
     let rtHeadTimer = null;
     function scheduleTableHeadRefresh(delay) {
@@ -22149,7 +22369,9 @@ body.coord-edit-mode #as-ticker, body.cal-overview #as-ticker { display:none !im
     // Le schede "Chi lavora con chi" e "Diurnisti e turnisti" restano come prima.
     const NQ = [
         { k: 'notti', l: 'Notti', s: 'Notti', ic: 'dark_mode', col: '#4f46e5', doers: true },
-        { k: 'we', l: 'Weekend', s: 'Week', sub: 'sabati + domeniche', ic: 'weekend', col: '#0891b2' },
+        // 15/12/2026 (Mat): sabati e domeniche divisi (prima una sola voce "Weekend")
+        { k: 'sab', l: 'Sabati', s: 'Sab', sub: 'sabati lavorati', ic: 'weekend', col: '#0891b2' },
+        { k: 'dom', l: 'Domeniche', s: 'Dom', sub: 'domeniche lavorate', ic: 'wb_sunny', col: '#0d9488' },
         { k: 'fest', l: 'Festivi', s: 'Fest', ic: 'celebration', col: '#db2777' },
         { k: 'repT', l: 'Reperibilità', s: 'Rep', sub: 'turni da titolare', ic: 'phone_in_talk', col: '#16a34a' },
         { k: 'repF', l: 'Rep. festive', s: 'Rep F', sub: 'domeniche e festivi', ic: 'event', col: '#ea580c' },
@@ -22164,10 +22386,26 @@ body.coord-edit-mode #as-ticker, body.cal-overview #as-ticker { display:none !im
     // 09/12/2026 (Mat): toccando una persona nei Festivi si apre l'elenco dei giorni festivi fatti
     let nqFestOpen = null;
     function nqFestToggle(idx) { vibrate(); nqFestOpen = nqFestOpen === idx ? null : idx; renderEquity(); }
+    // 13/12/2026 (Mat): nell'elenco anche i festivi NON lavorati, con il perché
     function nqFestListHtml(r) {
-        const L = r.festList || [];
-        if(!L.length) return `<div class="nq-fl"><div class="nq-fl-e">Nessun festivo lavorato nel periodo.</div></div>`;
-        return `<div class="nq-fl">${L.map(x => `<div class="nq-fl-r"><span class="nq-fl-d">${esc(x.date.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}<small>${esc(x.name || '')}</small></span><span class="nq-fl-w">${esc(x.what)}</span><b>${fmtHM(x.min)} h</b></div>`).join('')}<div class="nq-fl-t">${L.length} ${L.length === 1 ? 'festivo' : 'festivi'} · ${fmtHM(r.festH || 0)} h</div></div>`;
+        const L = r.festList || [], n = L.filter(x => !x.why).length;
+        if(!L.length) return `<div class="nq-fl"><div class="nq-fl-e">Nessun festivo nel periodo.</div></div>`;
+        const row = x => { const W = x.why ? FEST_WHY[x.why] : null;
+            return `<div class="nq-fl-r ${W ? 'no' : ''}"${W ? ` style="--wc:${W.col}"` : ''}><span class="nq-fl-d">${esc(x.date.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}<small>${esc(x.name || '')}</small></span><span class="nq-fl-w">${W ? `<span class="nq-why-t"><span class="material-icons-round">${W.ic}</span>${esc(W.l)}</span>${x.what ? ' · ' + esc(x.what.toLowerCase()) : ''}` : esc(x.what)}</span><b>${W ? '—' : fmtHM(x.min) + ' h'}</b></div>`; };
+        return `<div class="nq-fl">${L.map(row).join('')}<div class="nq-fl-t">${n} ${n === 1 ? 'festivo lavorato' : 'festivi lavorati'} · ${fmtHM(r.festH || 0)} h</div></div>`;
+    }
+    // sotto il nome: perché non ha lavorato gli altri festivi (solo le voci che ci sono)
+    // 13/12/2026 (Mat): anche notti e weekend (k = 'fest', 'we', 'notti')
+    function nqWhyHtml(r, k) {
+        k = k || 'fest';
+        const WE = k === 'we' || k === 'sab' || k === 'dom';
+        const F = (WE ? r[k + 'No'] : k === 'notti' ? r.nottiNo : r.festNo) || {}, ks = Object.keys(FEST_WHY).filter(x => F[x] > 0);
+        const none = k === 'sab' ? 'nessun sabato saltato' : k === 'dom' ? 'nessuna domenica saltata' : k === 'we' ? 'nessun weekend saltato' : k === 'notti' ? 'nessuna notte saltata per assenze' : 'nessun festivo saltato';
+        let em = '';
+        if(k === 'notti') em = r.turnDays ? `<em title="Giorni con un turno da turnista (mattina, pomeriggio, notte, smonto, riposo)">${r.turnDays} giorni da turnista</em>` : '<em>mai turnista nel periodo</em>';
+        else { const n = WE ? r[k] : r.fest, av = n + (F.riposo || 0) + (F.casa || 0);
+            if(av) em = `<em title="Giorni in cui non era a casa per scelta né in malattia">lavorati ${n} su ${av} disponibili</em>`; }
+        return `<div class="nq-why">${ks.length ? ks.map(x => `<span style="--wc:${FEST_WHY[x].col}" title="${esc(FEST_WHY[x].d)}"><span class="material-icons-round">${FEST_WHY[x].ic}</span>${F[x]} ${esc(FEST_WHY[x].s)}</span>`).join('') : `<span class="nq-why-0">${none}</span>`}${em}</div>`;
     }
     function nqSetMetric(k) { vibrate(); nqMetric = k; nqFestOpen = null; renderEquity(); }
 
@@ -22191,7 +22429,10 @@ body.coord-edit-mode #as-ticker, body.cal-overview #as-ticker { display:none !im
         const chips = `<div class="nq-chips">${NQ.map(x => `<button class="${x.k === c.k ? 'on' : ''}" style="--c:${x.col}" onclick="nqSetMetric('${x.k}')"><span class="material-icons-round">${x.ic}</span>${x.l}</button>`).join('')}</div>`;
         const list = rows.slice().sort((a, b) => b[c.k] - a[c.k]);
         const a = avg[c.k], top = list[0], low = c.doers ? list.filter(r => r[c.k] > 0).pop() : list[list.length - 1];
-        const hero = `<div class="nq-hero" style="--c:${c.col}"><span class="material-icons-round">${c.ic}</span><div><small>${c.l}${c.sub ? ' · ' + c.sub : ''}</small><b>${c.signed ? '' : nqTxt(c, a)}</b><em>${c.signed ? 'chi ha ore in più e chi in meno' : 'media della squadra'}</em></div>
+        const fNote = c.k === 'fest' ? `<div class="nq-note fest"><span class="material-icons-round">info</span><div><b>I festivi NON devono essere uguali per tutti.</b> Chi sceglie di stare a casa (ferie o permessi sul festivo o attaccati) ne fa meno per scelta e non li recupera a spese degli altri. L’equità vale solo tra chi era disponibile: per questo accanto a ognuno c’è il motivo dei festivi non lavorati.</div></div>`
+            : c.k === 'sab' || c.k === 'dom' || c.k === 'notti' ? `<div class="nq-note"><span class="material-icons-round">info</span><div>${c.k !== 'notti' ? 'Sotto ogni nome, perché non ha lavorato gli altri ' + (c.k === 'sab' ? 'sabati' : 'domeniche') + ': assenze chieste, riposo (o smonto) del turno, malattia.' : 'Le notti le fa solo chi è turnista. Sotto ogni nome, le notti saltate perché in quel giorno del turno era assente (ferie, permessi, malattia…) e quanti giorni ha fatto da turnista.'} Chi è stato a casa per scelta ne ha meno per scelta: non va compensato.</div></div>`
+            : c.k === 'saldo' ? `<div class="nq-note"><span class="material-icons-round">info</span><div><b>Credito o debito di ore accumulato dall’inizio dell’anno</b>: ore fatte (assenze giustificate comprese) meno ore dovute da contratto, ${eqPeriod === 'oggi' ? 'fino a oggi' : 'su tutto il ' + SHIFT_YEAR + ' (anche i turni già scritti nei mesi che vengono)'}. Non c’è il riporto dell’anno prima. Il saldo settimana per settimana è nella propria pagina, nel riquadro «Il mio saldo ore».</div></div>` : '';
+        const hero = fNote + `<div class="nq-hero" style="--c:${c.col}"><span class="material-icons-round">${c.ic}</span><div><small>${c.l}${c.sub ? ' · ' + c.sub : ''}</small><b>${c.signed ? '' : nqTxt(c, a)}</b><em>${c.signed ? 'chi è in credito (+) e chi in debito (−) di ore da gennaio' : 'media della squadra'}</em></div>
             ${!c.signed && top && low ? `<div class="nq-hl"><span class="hi">▲ ${esc(top.d.name)} <b>${nqTxt(c, top[c.k])}</b></span><span class="lo">▼ ${esc(low.d.name)} <b>${nqTxt(c, low[c.k])}</b></span></div>` : ''}</div>`;
         let bars;
         if(c.signed) {
@@ -22199,13 +22440,13 @@ body.coord-edit-mode #as-ticker, body.cal-overview #as-ticker { display:none !im
             bars = list.map(r => { const v = r[c.k], w = Math.abs(v) / m * 50, lv = nqLvl(c, v);
                 return `<div class="nq-row ${r.isMe ? 'me' : ''}"><span class="nq-n">${esc(r.d.name)}</span><div class="nq-track sym"><i class="${lv}" style="${v < 0 ? `right:50%` : `left:50%`};width:${w}%"></i><u style="left:50%"></u></div><b class="nq-v ${lv}">${nqTxt(c, v)}</b></div>`; }).join('');
         } else {
-            const m = Math.max(1, ...list.map(r => r[c.k])), fh = c.k === 'fest';   // 09/12/2026 (Mat): accanto al numero dei festivi, le ore di festivo
+            const m = Math.max(1, ...list.map(r => r[c.k])), fh = c.k === 'fest', wy = c.k === 'sab' || c.k === 'dom' || c.k === 'notti';   // 09/12/2026 (Mat): accanto al numero dei festivi, le ore di festivo
             bars = list.map(r => { const v = r[c.k], lv = nqLvl(c, v, a);
-                return `<div class="nq-row ${r.isMe ? 'me' : ''} ${fh ? 'fh' : ''} ${fh && nqFestOpen === r.d.idx ? 'open' : ''}"${fh ? ` onclick="nqFestToggle(${r.d.idx})" role="button" title="Tocca per vedere quando"` : ''}><span class="nq-n">${esc(r.d.name)}</span><div class="nq-track"><i class="${lv}" style="width:${v / m * 100}%;--c:${c.col}"></i><u style="left:${a / m * 100}%"></u></div><b class="nq-v ${lv}">${nqTxt(c, v)}</b>${fh ? `<span class="nq-fh" title="Ore lavorate dentro i giorni festivi">${fmtHM(r.festH || 0)} h</span>` : ''}</div>${fh && nqFestOpen === r.d.idx ? nqFestListHtml(r) : ''}`; }).join('');
+                return `<div class="nq-row ${r.isMe ? 'me' : ''} ${fh ? 'fh' : ''} ${fh && nqFestOpen === r.d.idx ? 'open' : ''}"${fh ? ` onclick="nqFestToggle(${r.d.idx})" role="button" title="Tocca per vedere quando"` : ''}><span class="nq-n">${esc(r.d.name)}</span><div class="nq-track"><i class="${lv}" style="width:${v / m * 100}%;--c:${c.col}"></i><u style="left:${a / m * 100}%"></u></div><b class="nq-v ${lv}">${nqTxt(c, v)}</b>${fh ? `<span class="nq-fh" title="Ore lavorate dentro i giorni festivi">${fmtHM(r.festH || 0)} h</span>` + nqWhyHtml(r) : ''}${wy ? nqWhyHtml(r, c.k) : ''}</div>${fh && nqFestOpen === r.d.idx ? nqFestListHtml(r) : ''}`; }).join('');
         }
         const fhAvg = c.k === 'fest' && rows.length ? rows.reduce((t, r) => t + (r.festH || 0), 0) / rows.length : 0;
-        const fhLeg = c.k === 'fest' ? `<span>Tocca una persona per vedere quando ha fatto i festivi.</span><span><span class="nq-fh">h</span> ore di festivo: solo quelle dentro il giorno festivo (notte del festivo 19:45-24, smonto 00-07:20 se cade sul festivo; diurnisti e ore a mano come nella casella) · media ${fmtHM(fhAvg)} h</span>` : '';
-        return chips + hero + `<div class="nq-bars">${bars}<div class="nq-leg"><u></u> ${c.signed ? 'pari: né ore in più né in meno' : 'linea della media'}${fhLeg}</div></div>`;
+        const fhLeg = (c.k === 'sab' || c.k === 'dom' || c.k === 'notti') ? `<span class="nq-why-leg">${Object.keys(FEST_WHY).filter(k => c.k !== 'notti' ? k !== 'casa' : k !== 'riposo').map(k => `<span style="--wc:${FEST_WHY[k].col}"><span class="material-icons-round">${FEST_WHY[k].ic}</span><b>${esc(k === 'riposo' ? 'riposo o smonto' : FEST_WHY[k].l)}</b>: ${esc(k === 'riposo' ? 'il riposo o lo smonto del suo turno capitava di sabato o domenica' : k === 'casa' ? 'festivo non goduto o non lavorato, da solo' : FEST_WHY[k].d)}</span>`).join('')}</span>` : c.k === 'fest' ? `<span>Tocca una persona per vedere tutti i festivi: quelli fatti e, per gli altri, il perché.</span><span class="nq-why-leg">${Object.keys(FEST_WHY).map(k => `<span style="--wc:${FEST_WHY[k].col}"><span class="material-icons-round">${FEST_WHY[k].ic}</span><b>${esc(FEST_WHY[k].l)}</b>: ${esc(FEST_WHY[k].d)}</span>`).join('')}</span><span><span class="nq-fh">h</span> ore di festivo: solo quelle dentro il giorno festivo (notte del festivo 19:45-24, smonto 00-07:20 se cade sul festivo; diurnisti e ore a mano come nella casella) · media ${fmtHM(fhAvg)} h</span>` : '';
+        return chips + hero + `<div class="nq-bars">${bars}<div class="nq-leg"><u></u> ${c.signed ? 'pari: né in credito né in debito' : 'linea della media'}${fhLeg}</div></div>`;
     }
 </script>
 <script>
@@ -26217,6 +26458,49 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
         document.addEventListener('pointercancel', e => { if(sfSel && e.pointerId === sfSel.id) { sfSel = null; sfSelPaint(); } });
     })();
 
+</script>
+<script>
+// ═══ SALDO ORE NELLA BARRA FRA LE SETTIMANE (15/12/2026, richiesta di Mat) ═══════════════
+// In Modifica turni, nella fascia blu sotto ogni domenica, per ogni operatore: il saldo ore a
+// fine settimana (come il "saldo del lunedì" del file Excel: parte dal riporto dell'anno prima)
+// e, se c'è posto, quanto ha fatto quella settimana rispetto al contratto. Stesso calcolo del
+// Foglio del Conteggio orario (hsPersonCalc): prosegue nei mesi dell'anno dopo senza azzerarsi.
+let wkSalCache = { key: null, data: null, by: {} };
+function wkSalData(fresh) {
+    const key = [serviceSpanVer, hoursCarry && hoursCarry.year, drivers.length, SHIFT_YEAR].join('|');
+    if(!fresh && wkSalCache.key === key && wkSalCache.data === finalData) return wkSalCache.by;
+    const all = hsDaysIndex(), by = {};
+    drivers.forEach(d => {
+        if(d.hidden) return;
+        let p; try { p = hsPersonCalc(d, all); } catch(e) { console.warn('Saldo settimana:', e); return; }
+        if(!p.inYear) return;
+        const m = {}; p.weeks.forEach(w => { if(w.inS && w.to.getDay() === 0) m[ymd(w.to)] = { bal: w.bal, wk: w.bal - w.start }; });
+        by[d.idx] = m;
+    });
+    wkSalCache = { key, data: finalData, by };
+    return by;
+}
+function wkSalPaint(fresh) {
+    const tb = document.getElementById('table-body'); if(!tb) return;
+    if(!coordEditModeActive || !finalData.length) { tb.querySelectorAll('.wk-sal').forEach(e => e.remove()); return; }
+    let by; try { by = wkSalData(fresh); } catch(e) { console.warn('Saldo settimana:', e); return; }
+    const cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell-w')) || 120;
+    const lvl = cw >= 150 ? 2 : cw >= 96 ? 1 : 0;   // colonne strette: solo il numero
+    const sg = m => Math.abs(m) < 1 ? '0:00' : (m > 0 ? '+' : '') + hsHM(m);
+    const cl = m => Math.abs(m) < 1 ? '' : (m < 0 ? 'neg' : 'pos');
+    tb.querySelectorAll('tr.week-end[data-row]').forEach(tr => {
+        const iso = repRowDate(+tr.dataset.row);
+        tr.querySelectorAll('td[data-col]').forEach(td => {
+            const x = iso && by[+td.dataset.col] && by[+td.dataset.col][iso];
+            let s = td.querySelector(':scope > .wk-sal');
+            if(!x) { if(s) s.remove(); return; }
+            if(!s) { s = document.createElement('span'); s.className = 'wk-sal'; td.appendChild(s); }
+            const html = `${lvl ? `<i>SALDO${lvl > 1 ? ' ORE' : ''}</i>` : ''}<b class="${cl(x.bal)}">${sg(x.bal)}</b>${lvl > 1 ? `<small>sett. ${sg(x.wk)}</small>` : ''}<u>⇧</u>`;
+            if(s.dataset.h !== html) { s.innerHTML = html; s.dataset.h = html; }
+            s.title = `Saldo ore a fine settimana: ${sg(x.bal)} (in questa settimana ${sg(x.wk)} rispetto al contratto)`;
+        });
+    });
+}
 </script>
 </body>
 </html>
