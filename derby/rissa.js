@@ -30,6 +30,7 @@ const MVE = {
 // Giorgia Castellani: la super è il lancio di un bilanciere super carico (danno altissimo)
 const isGio = f => !!(f && f.ch && (f.ch.id === 'f23' || /^castellani/i.test(String(f.ch.n || ''))));
 const MVW = Object.assign({}, MV.sp, { dmg: 34, kb: 430, hs: 900, nm: 'BILANCIERE!' });
+const MVWE = Object.assign({}, MVW, { dmg: 44, kb: 480 });   // da evoluta il bilanciere fa ancora più danno
 // Bianchi (SteBBia): la super sono palle di ghiaccio dalla bocca; chi è colpito resta GELATO 2 secondi (può essere colpito)
 const isBia = f => !!(f && f.ch && (f.ch.id === 'f14' || /^bianchi/i.test(String(f.ch.n || ''))));
 const MVI = Object.assign({}, MV.sp, { dmg: 9, kb: 60, hs: 300, nm: 'GELO!', frz: 2 });
@@ -37,8 +38,8 @@ const MVIE = Object.assign({}, MVI, { dmg: 12 });
 // Gattino: la super sono artigliate profonde (corpo a corpo); dopo i colpi il sangue cola dai bordi dello schermo
 const isGat = f => !!(f && f.ch && (f.ch.id === 'f26' || /^gatti\b/i.test(String(f.ch.n || ''))));
 const MVG = Object.assign({}, MV.sp, { st: 240, ac: 200, rc: 420, dmg: 34, rng: 215, kb: 420, hs: 900, nm: 'ARTIGLIATE PROFONDE!', melee: 1, blood: 1 });
-const mvf = (f, a) => { if(a === 'sp') { if(isGio(f)) return MVW; if(isBia(f)) return f.evo ? MVIE : MVI; if(isGat(f)) return MVG; } return f && f.evo && MVE[a] || MV[a]; };
-const EVO_IDS = ['f26', 'f14'], EVO_T = 4;   // chi può evolversi, durata della trasformazione (s)
+const mvf = (f, a) => { if(a === 'sp') { if(isGio(f)) return f.evo ? MVWE : MVW; if(isBia(f)) return f.evo ? MVIE : MVI; if(isGat(f)) return MVG; } return f && f.evo && MVE[a] || MV[a]; };
+const EVO_IDS = ['f26', 'f14', 'f23'], EVO_T = 4;   // chi può evolversi, durata della trasformazione (s)
 const canEvo = f => !!(f && EVO_IDS.includes(f.ch.id) && BODY[f.ch.id] && BODY[f.ch.id + 'e'] && !f.evo && !f.ko && f.hp <= 50 && f.hp > 0 && R && R.ph === 'fight' && !R.cut);
 const ATK = a => !!MV[a];
 const OUTFIT = [   // divise: maglia, pantaloni, strisce
@@ -224,7 +225,7 @@ function press(f, k) {
     if(k === 'j') { if(onGround(f) && !ATK(f.act) && f.act !== 'block') { f.vy = -JUMP * Math.sqrt(SC); f.act = 'jump'; const d = (f.in.r ? 1 : 0) - (f.in.l ? 1 : 0); f.vx = d * WALK * 1.3; dust(f.x, FLOOR, 5); beep(600, .05, 'square', .03, 900); } return; }   // salto in avanti / indietro se si tiene premuta la direzione
     if(ATK(f.act)) { if(k === 'p' && (f.act === 'p1' || f.act === 'p2') && f.at > mvf(f, f.act).st) f.q = 'p'; return; }
     if(!onGround(f)) { if(k === 'p' || k === 'k') startAct(f, 'jk'); return; }
-    if(k === 'p' && f.evo && ((f.in.r ? 1 : 0) - (f.in.l ? 1 : 0)) === f.face) startAct(f, 'cl');   // evoluto: pugno + avanti = artigliata in scivolata
+    if(k === 'p' && f.evo && !isGio(f) && ((f.in.r ? 1 : 0) - (f.in.l ? 1 : 0)) === f.face) startAct(f, 'cl');   // evoluto: pugno + avanti = artigliata in scivolata
     else if(k === 'p') startAct(f, 'p1'); else if(k === 'k') startAct(f, 'k'); else if(k === 's') { if(f.en >= 100) startAct(f, 'sp'); else { txt(R, f.x, FLOOR - 250, 'SUPER NON CARICA', '#94a3b8', 14); beep(150, .1, 'square', .04); } }
 }
 function foeOf(f) { return f === R.f[0] ? R.f[1] : R.f[0]; }
@@ -949,7 +950,7 @@ function draw(dt) {
     drawBlood(ctx, dt);
     if(R.cut) {   // bande da film e didascalia
         const t = R.cut.t, e = Math.min(1, t / .5, (EVO_T - t) / .4), bh = H * .13 * Math.max(0, e); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, bh); ctx.fillRect(0, H - bh, VW, bh);
-        const cap = t < 1.6 ? 'QUALCOSA STA CAMBIANDO…' : t < 2.9 ? 'EVOLUZIONE!' : (R.cut.f.ch.nick || '') + (isBia(R.cut.f) ? ' RETTILE!' : ' DEMONE!');
+        const cap = t < 1.6 ? 'QUALCOSA STA CAMBIANDO…' : t < 2.9 ? 'EVOLUZIONE!' : (R.cut.f.ch.nick || '') + (isBia(R.cut.f) ? ' RETTILE!' : isGio(R.cut.f) ? ' SUPER FORZA!' : ' DEMONE!');
         ctx.font = '14px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 6; ctx.strokeStyle = '#000'; ctx.strokeText(cap, VW / 2, H - bh - 16); ctx.fillStyle = t < 1.6 ? '#fca5a5' : '#ef4444'; ctx.fillText(cap, VW / 2, H - bh - 16);
     }
     const sb = $r('rxSup'); if(sb) sb.classList.toggle('full', R.me.en >= 100);
