@@ -18796,6 +18796,26 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         });
         return { units, rows, label, discrepancy, unknown, dayCount: periodDays.length };
     }
+    // 15/12/2026 (Mat): nel Conteggio ore del coordinatore si vede l'orario dei diurnisti periodo per periodo
+    // (autisti: 7 h 12 su 5 giorni, dal 5/10/2026 6 h su 6 giorni, dal 1/2/2027 di nuovo 7 h 12 su 5 giorni
+    // con gli orari di prima; infermieri: 6 h su 6 giorni dal 1/10/2026 in poi). Le ore dovute seguono questi periodi.
+    function ccDiurniInfoHtml() {
+        try {
+            const fmtD = iso => { const p = iso.split('-'); return +p[2] + '/' + +p[1] + '/' + p[0]; };
+            const prevDay = iso => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - 1); return ymd(d); };
+            const six = iso => typeof DIURNI6_FROM !== 'undefined' ? (iso >= DIURNI6_FROM && (typeof DIURNI6_TO === 'undefined' || iso < DIURNI6_TO)) : iso >= DIURNI_FROM[0].from;
+            const per = [{ from: null, m: SCHEDULE_DIURNI.m, p: SCHEDULE_DIURNI.p }].concat(DIURNI_FROM.map(x => ({ from: x.from, m: x.m || SCHEDULE_DIURNI.m, p: x.p || SCHEDULE_DIURNI.p })));
+            const today = ymd(new Date());
+            let cur = 0; per.forEach((x, i) => { if(x.from && today >= x.from) cur = i; });
+            const rows = per.map((x, i) => {
+                const iso = x.from || (per[1] ? prevDay(per[1].from) : today), g = six(iso) ? 6 : 5, h = minutesFromRange(x.m);
+                const when = !x.from ? 'fino al ' + fmtD(prevDay(per[1].from)) : 'dal ' + fmtD(x.from);
+                const tag = i === cur ? ' <span class="cc-tag">ora</span>' : (i > cur ? ' <span class="cc-tag">prossimo</span>' : '');
+                return `<li style="${i < cur ? 'opacity:.55;' : ''}margin:2px 0"><b>${when}</b>${tag}: ${fmtHM(h)} al giorno, ${g} giorni su 7 (${g === 6 ? '1 riposo' : '2 riposi'}) · mattina ${esc(x.m.replace(/ /g, ''))}, pomeriggio ${esc(x.p.replace(/ /g, ''))}</li>`;
+            }).join('');
+            return `<div class="cc-panel" style="margin-bottom:12px"><div class="cc-panel-body"><div style="font-weight:600;margin-bottom:4px"><span class="msym" style="vertical-align:-5px">schedule</span> Orario dei diurnisti</div><ul style="margin:0;padding-left:18px">${rows}</ul>${typeof DIURNI6_FROM !== 'undefined' ? '<p class="cc-note" style="margin-top:6px">Le ore dovute di ogni diurnista seguono il periodo del giorno: con 6 giorni conta anche il sabato.</p>' : ''}</div></div>`;
+        } catch(e) { return ''; }
+    }
     function renderCcHours() {
         const main = document.getElementById('cc-main');
         const M = computeHoursMatrix();
@@ -18849,7 +18869,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const check = (M.discrepancy > 1 || M.unknown.size)
             ? `<div class="cc-check warn"><span class="msym">warning</span>${M.discrepancy>1?`I due metodi di calcolo differiscono di ${fmtHM(M.discrepancy)}. `:''}${M.unknown.size?`Codici non riconosciuti, esclusi dal conteggio: ${esc([...M.unknown].join(', '))}.`:''}</div>`
             : `<div class="cc-check ok"><span class="msym">verified</span>Calcolo verificato con doppio controllo su ${M.dayCount} giorni.</div>`;
-        main.innerHTML = `
+        main.innerHTML = `${ccDiurniInfoHtml()}
             <div class="cc-toolbar">
                 <div class="cc-seg" role="tablist">
                     <button class="${ccHoursPeriod==='settimana'?'active':''}" onclick="ccHoursSetPeriod('settimana')">Settimana</button>
