@@ -36,7 +36,7 @@ jobs:
             exit 0
           fi
           OWNER=centrale118rsm-code
-          APPS="Turni-Infermieri-2026 Turni-Autisti-2026-Rsm Richieste-A.S.-118 Richieste-INF.-118 Turni-Infermieri-PROVA PROVA-MODIFICHE-TURNI gestionale-turni-118-rsm"
+          APPS="Turni-Infermieri-2026 Turni-Autisti-2026-Rsm Richieste-A.S.-118 Richieste-INF.-118 Turni-Infermieri-PROVA PROVA-MODIFICHE-TURNI Gestionale-Turni-118-rsm"
           mkdir -p sito
           for R in $APPS; do
             for i in 1 2 3; do git clone -q --depth 1 "https://github.com/$OWNER/$R.git" "sito/$R" && break; rm -rf "sito/$R"; sleep 10; done
@@ -52,7 +52,7 @@ jobs:
             done
           done
           # Portale Admin: indirizzi delle app sulla copia Firebase
-          sed -i "s#^const PAGES = 'https://$OWNER\.github\.io/';#const PAGES = '/';#" sito/gestionale-turni-118-rsm/js/config.js
+          sed -i "s#^const PAGES = 'https://$OWNER\.github\.io/';#const PAGES = '/';#" sito/Gestionale-Turni-118-rsm/js/config.js
           cat > sito/index.html <<'HTML'
           <!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
           <title>118 RSM - Turni</title>
@@ -72,7 +72,7 @@ jobs:
               "ignore": ["firebase.json", "**/.*"],
               "trailingSlash": true,
               "redirects": [
-                { "source": "/Gestionale-Turni-118-rsm{,/**}", "destination": "/gestionale-turni-118-rsm/", "type": 301 }
+                { "source": "/gestionale-turni-118-rsm{,/**}", "destination": "/Gestionale-Turni-118-rsm/", "type": 301 }
               ],
               "headers": [
                 { "source": "**/*.@(html|js|mjs|css|json|webmanifest|xlsx|xlsm)", "headers": [ { "key": "Cache-Control", "value": "no-cache" } ] },
