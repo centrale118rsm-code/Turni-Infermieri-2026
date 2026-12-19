@@ -55,7 +55,7 @@ const ROSTER = () => {
 const charOf = id => { const r = ROSTER(); return r.find(c => c.id === id) || r[0]; };
 const IMG = {};
 function img(src) { if(!IMG[src]) { const i = new Image(); i.src = src; IMG[src] = i; } return IMG[src]; }
-const BG = new Image(); BG.src = 'arena.webp';
+let BG = new Image(); BG.src = 'arena.webp';   // lo sfondo del combattimento (cambia con setArena)
 
 // ── CORPI DISEGNATI (richiesta di Mat 14/12: "crea un corpo ad ognuno") ──────────────────────
 // Le immagini NON stanno nel repo (è pubblico): derby118/corpi3 = { v, list: { f15: v, … } } e
@@ -180,7 +180,7 @@ function ui() {
     document.addEventListener('visibilitychange', () => { if(document.hidden && R && R.ph !== 'over') { if(R.net) netSend({ bye: 1 }, true); quit(true); } });
     return el;
 }
-const SEL = { me: '', foe: '' };
+const SEL = { me: '', foe: '', arena: (() => { try { return localStorage.getItem('derby118_ar') || 'rnd'; } catch(e) { return 'rnd'; } })() };
 function selHtml(title, sub, pick, extra) {
     const ro = ROSTER();
     return `<div class="rx-h"><button class="rx-back" onclick="RISSA.close()">◀ MENU</button><b>MORTAL PS</b><span></span></div>
@@ -194,10 +194,10 @@ function showSel(step) {
     if(step === 'me') {
         if(!SEL.me) { const k = ME && faceKeyOf(ME.n); SEL.me = k || ''; }
         S.innerHTML = selHtml('SCEGLI IL LOTTATORE', 'tocca una faccia', SEL.me,
-            `<div class="rx-mode"><button class="rx-go" ${SEL.me ? '' : 'disabled'} onclick="RISSA.mode('cpu')">CONTRO IL COMPUTER</button><button class="rx-go on2" ${SEL.me ? '' : 'disabled'} onclick="RISSA.mode('online')">SFIDA ONLINE</button></div>`);
+            `<div class="rx-mode"><button class="rx-go" ${SEL.me ? '' : 'disabled'} onclick="RISSA.mode('cpu')">CONTRO IL COMPUTER</button><button class="rx-go on2" ${SEL.me ? '' : 'disabled'} onclick="RISSA.mode('online')">SFIDA ONLINE</button><button class="rx-go sec" onclick="RISSA.rank()">🏆 CLASSIFICA DEI PIÙ FORTI</button></div>`);
     } else if(step === 'foe') {
         S.innerHTML = selHtml('SCEGLI L’AVVERSARIO', 'il computer lo fa combattere', SEL.foe,
-            `<div class="rx-mode"><button class="rx-go" onclick="RISSA.rand()">A CASO</button><button class="rx-go on2" ${SEL.foe ? '' : 'disabled'} onclick="RISSA.fightCpu()">COMBATTI!</button></div>`);
+            `<div class="rx-ar"><small>SFONDO</small>${[{ id: 'rnd', nm: 'A CASO' }].concat(ARENAS).map(a => `<button class="${SEL.arena === a.id ? 'on' : ''}" onclick="RISSA.arena('${a.id}')">${a.nm}</button>`).join('')}</div><div class="rx-mode"><button class="rx-go" onclick="RISSA.rand()">A CASO</button><button class="rx-go on2" ${SEL.foe ? '' : 'disabled'} onclick="RISSA.fightCpu()">COMBATTI!</button></div>`);
     }
     S.querySelector('.rx-c.on') && S.querySelector('.rx-c.on').scrollIntoView({ block: 'nearest' });
 }
@@ -689,8 +689,18 @@ function drawHud(ctx) {
 // ═══════════════════════════════════════════════════════════════════════════
 // Vetri dello sfondo (le grandi pareti scure del garage) fatti di tanti pezzi triangolari: dove si colpisce si frantumano,
 // i pezzi vicini si crepano, quelli rotti cadono e restano i buchi scuri. Il pavimento è fatto di piastrelle che saltano via.
-const PANES = [[122, 125, 358, 390], [402, 118, 670, 392], [718, 118, 935, 385], [0, 150, 88, 382]];   // nella foto del garage (960×720)
-const BGW = 960, BGH = 720, FLOOR_ROWS = [430, 456, 486, 520, 560, 606, 660, 720];
+let PANES = [[122, 125, 358, 390], [402, 118, 670, 392], [718, 118, 935, 385], [0, 150, 88, 382]];   // nella foto del garage (960×720)
+const BGW = 960, BGH = 720; let FLOOR_ROWS = [430, 456, 486, 520, 560, 606, 660, 720];
+// SFONDI (richiesta di Mat 19/12): foto 960×720 con i vetri/pareti che si rompono (panes) e le righe del pavimento (rows)
+const ARENAS = [
+    { id: 'garage', nm: 'GARAGE', src: 'arena.webp', img: BG, panes: PANES, rows: FLOOR_ROWS, tr: ['', 'IL GARAGE TREMA!', 'L’ARENA CEDE!', 'CROLLA TUTTO!'] },
+    { id: 'relax', nm: 'SALA RELAX', src: 'arena-relax.webp', panes: [[194, 104, 393, 164], [442, 104, 640, 164], [179, 170, 675, 387]], rows: [420, 444, 472, 505, 545, 592, 650, 720], tr: ['', 'LA SALA TREMA!', 'LA SALA CEDE!', 'CROLLA TUTTO!'] },
+    { id: 'amb', nm: 'AMBULATORIO', src: 'arena-amb.webp', panes: [[268, 184, 457, 278], [494, 184, 675, 278], [683, 144, 810, 422]], rows: [476, 498, 524, 556, 594, 638, 684, 720], tr: ['', 'L’AMBULATORIO TREMA!', 'L’AMBULATORIO CEDE!', 'CROLLA TUTTO!'] }
+];
+let AR = ARENAS[0];
+function arImg(a) { if(!a.img) { a.img = new Image(); a.img.src = a.src; } return a.img; }
+function setArena(a) { AR = a || ARENAS[0]; BG = arImg(AR); PANES = AR.panes; FLOOR_ROWS = AR.rows; }
+function pickArena() { const p = SEL.arena || 'rnd'; return p === 'rnd' ? ARENAS[Math.floor(Math.random() * ARENAS.length)] : ARENAS.find(a => a.id === p) || ARENAS[0]; }
 function bgMap() { const k = Math.max((W + 20) / BGW, (H + 20) / BGH), bw = BGW * k, bh = BGH * k; return { k, ox: (W - bw) / 2, oy: H + 10 - bh }; }
 function mkArena() {
     const A = { glass: [], tiles: [], frags: [], rubble: [], deb: [], fires: [], stage: 0, beam: 0, dark: 0, snd: 0, bits: [] };
@@ -772,7 +782,7 @@ function arenaStep(dt) {
     const st = L >= .78 ? 3 : L >= .5 ? 2 : L >= .25 ? 1 : 0;
     if(st > A.stage) {   // il garage cede: un'intera vetrata esplode e il pavimento salta
         A.stage = st; shake(18, .7); noise(.6, .6); beep(60, .6, 'sawtooth', .12, 30); vib([60, 30, 120]);
-        txt(R, W / 2, 130, ['', 'IL GARAGE TREMA!', 'L’ARENA CEDE!', 'CROLLA TUTTO!'][st], '#f87171', 22);
+        txt(R, W / 2, 130, AR.tr[st], '#f87171', 22);
         const g = A.glass[Math.floor(Math.random() * 3)], gx = (g.x0 + g.x1) / 2 * m.k + m.ox, gy = (g.y0 + g.y1) / 2 * m.k + m.oy;
         breakGlass(A, gx, gy, (90 + st * 55) * m.k);
         popTiles(A, W * (.25 + Math.random() * .5), 8 + st * 8, 180);
@@ -1005,7 +1015,7 @@ function begin(opt) {
         superT: 0, flashW: 0, slow: 1, slowT: 0, big: null, last: performance.now(), raf: 0, ai: { t: 0 }, counted: !isOver(), t0: Date.now(), timers: [], hitP: [], remoteCheck: true, dmgBase: 0 };
     if(turnoRule() === 'min') { const sh = myShiftNow(); if(sh) { R.sh = sh; R.lim = Math.max(0, turnoMin() * 60000 - turnoUsed(sh.k)); } }
     if(R.counted) ensureStarted();
-    $r('home').classList.add('hide'); fit(); R.arena = mkArena();
+    $r('home').classList.add('hide'); fit(); setArena(opt.arena || pickArena()); R.arena = mkArena();
     if(FM.ready) {   // prima dello scontro: riconoscimento all'autore del brano (e basta musica di scelta)
         musicStop();
         const c = document.createElement('div'); c.className = 'rx-credit';
@@ -1054,6 +1064,7 @@ function matchEnd() {
     jg(meWon ? 'record' : 'over');
     // punti per il Derby: contro il computer round vinti + vita rimasta; online la vittoria vale di più
     const score = R.net ? (meWon ? 500 : R.me.wins * 100) : R.me.wins * 200 + (meWon ? 300 + Math.round(R.me.hp * 2) : 0);
+    recordForza(R.net ? (R.net.host ? [[a.ch.id, w === a], [b.ch.id, w === b]] : []) : [[R.me.ch.id, meWon]]);   // classifica: online lo scrive chi ha creato la sfida, contro il computer conta solo chi gioca
     later(() => finish(score, meWon), 2600);
 }
 function finish(score, meWon) {
@@ -1068,8 +1079,35 @@ function finish(score, meWon) {
         <button class="btn sec" id="rxCoin">🪙 INSERISCI GETTONE</button>
         <button class="btn" id="rxAgain" style="margin-top:8px">${r.net ? 'TORNA IN SALA' : 'RIVINCITA'}</button><button class="btn sec" id="rxMenu">MENU</button></div>`, () => close());
     $r('rxCoin').onclick = () => insertCoin();
-    $r('rxAgain').onclick = () => { if(!gateOk()) return; if(!CRED) { toast('INSERISCI UN GETTONE'); return; } CRED--; credTxt(); closeSheet(); if(r.net) openSala(); else begin({ c0: r.f[0].ch, c1: r.f[1].ch, cpu: true }); };
+    $r('rxAgain').onclick = () => { if(!gateOk()) return; if(!CRED) { toast('INSERISCI UN GETTONE'); return; } CRED--; credTxt(); closeSheet(); if(r.net) openSala(); else begin({ c0: r.f[0].ch, c1: r.f[1].ch, cpu: true, arena: pickArena() }); };
     $r('rxMenu').onclick = () => { closeSheet(); close(); };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CLASSIFICA DEI PIÙ FORTI (richiesta di Mat 19/12): vittorie e sconfitte per personaggio, salvate in derby118/forza
+// ═══════════════════════════════════════════════════════════════════════════
+const forzaRef = () => REF.parent.doc(DOC_ID === 'sfida' ? 'forza' : DOC_ID + '_forza');
+async function recordForza(list) {
+    const c = {}; let any = false;
+    try {
+        await fb(); const inc = firebase.firestore.FieldValue.increment;
+        list.forEach(([id, won]) => { if(!/^f\w+$/.test(String(id))) return; c[id] = { [won ? 'w' : 'l']: inc(1) }; any = true; });
+        if(any) await forzaRef().set({ c }, { merge: true });
+    } catch(e) { console.warn('Derby: classifica non salvata', e && (e.code || e.message)); }
+}
+async function showRank() {
+    ui(); const S = $r('rxSel'); SEL.step = 'rank';
+    $r('rissa').classList.remove('hide'); $r('rxPlay').classList.add('hide'); S.classList.remove('hide');
+    const head = `<div class="rx-h"><button class="rx-back" onclick="RISSA.back()">◀ INDIETRO</button><b>MORTAL PS</b><span></span></div><div class="rx-t">CLASSIFICA DEI PIÙ FORTI<small>vittorie e sconfitte di ogni personaggio</small></div>`;
+    S.scrollTop = 0; S.innerHTML = head + '<p class="rx-wait">CARICO…</p>';
+    let c = LS.get('derby118_forza', {});
+    try { await fb(); const d = await forzaRef().get(); c = (d.exists && d.data().c) || {}; LS.set('derby118_forza', c); } catch(e) {}
+    if(SEL.step !== 'rank') return;
+    const ro = ROSTER().map(ch => { const s = c[ch.id] || {}, w = s.w || 0, l = s.l || 0; return { ch, w, l, n: w + l, p: (w + 1) / (w + l + 2) }; });
+    const played = ro.filter(x => x.n > 0).sort((a, b) => b.p - a.p || b.w - a.w || a.l - b.l), rest = ro.filter(x => !x.n);
+    const medal = i => ['🥇', '🥈', '🥉'][i] || (i + 1);
+    S.scrollTop = 0; S.innerHTML = head + (played.length ? `<ol class="rx-rk">${played.map((x, i) => `<li class="${i < 3 ? 'top' : ''}"><b>${medal(i)}</b><img src="${esc(x.ch.img)}" alt=""><span>${esc(x.ch.nick)}</span><small>${x.w}V · ${x.l}S<br>${Math.round(x.w * 100 / x.n)}%</small></li>`).join('')}</ol>` : '<p class="rx-wait">ANCORA NESSUN INCONTRO: VINCI IL PRIMO!</p>')
+        + (rest.length ? `<p class="rx-rest">Non ancora in classifica: ${rest.map(x => esc(x.ch.nick)).join(', ')}</p>` : '');
 }
 function stopLoop() {
     if(!R) return; cancelAnimationFrame(R.raf); R.timers.forEach(clearTimeout); R.timers = [];
@@ -1223,7 +1261,7 @@ function startOnline0(id, host, d) {
     salaRef().set({ p: { [myKey()]: { s: 'G', at: Date.now() } } }, { merge: true }).catch(() => {});
     const ca = charOf(d.a.f) || ROSTER()[0], cb = charOf(d.b.f) || ROSTER()[1];
     const c0 = Object.assign({}, ca, { nick: d.a.k || ca.nick }), c1 = Object.assign({}, cb, { nick: d.b.k || cb.nick });
-    begin({ c0, c1, meSide: host ? 0 : 1, net: { id, host } });
+    begin({ c0, c1, meSide: host ? 0 : 1, net: { id, host }, arena: ARENAS[hashStr(String(id)) % ARENAS.length] });
     R.ph = 'wait'; R.timers.forEach(clearTimeout); R.timers = []; bigTxt('COLLEGAMENTO…', '#38bdf8', 'attendi l’avversario', 22);
     NET.last = 0; NET.lastRx = Date.now(); NET.seen = {}; NET.mode = '';
     const ref = matchRef(id), force = new URLSearchParams(location.search).get('net');
@@ -1328,10 +1366,12 @@ function netRx(s) {
 
 // ═══════════════════════════════════════════════════════════════════════════
 window.RISSA = {
-    open() { loadFightMusic(); ui(); SEL.foe = ''; showSel('me'); musicPlay('mpsSel'); loadBodies().then(() => { if(!R && SEL.step && !$r('rxSel').classList.contains('hide') && $r('rxSel').querySelector('.rx-grid')) showSel(SEL.step); }); },
+    open() { loadFightMusic(); ARENAS.forEach(arImg); ui(); SEL.foe = ''; showSel('me'); musicPlay('mpsSel'); loadBodies().then(() => { if(!R && SEL.step && !$r('rxSel').classList.contains('hide') && $r('rxSel').querySelector('.rx-grid')) showSel(SEL.step); }); },
     close, pick,
     mode(m) { if(!SEL.me) return; if(m === 'cpu') { salaClose(); showSel('foe'); } else openSala(); },
     rand() { const ro = ROSTER().filter(c => c.id !== SEL.me); SEL.foe = ro[Math.floor(Math.random() * ro.length)].id; showSel('foe'); later2(() => RISSA.fightCpu(), 500); },
+    arena(id) { SEL.arena = id; try { localStorage.setItem('derby118_ar', id); } catch(e) {} gong(); showSel('foe'); },
+    rank() { gong(); showRank(); }, back() { gong(); showSel('me'); },
     fightCpu() { if(!SEL.foe) return; fmUnlock(); const o = { c0: charOf(SEL.me), c1: charOf(SEL.foe), cpu: true }; gateLand(() => begin(o)); },
     challenge,
     get R() { return R; }
