@@ -44,15 +44,15 @@ jobs:
             rm -rf "sito/$R/.git" "sito/$R/.github" "sito/$R"/*.lnk
           done
           # I collegamenti tra le app (Richieste, Excel, altra app...) restano dentro la copia Firebase:
-          # https://centrale118rsm-code.github.io/<App>/ diventa /<App>/ (solo per le app copiate).
+          # https://centrale118rsm-code.github.io/<App>/ diventa https://creazione-turni-118.web.app/<App>/ (assoluto: il codice usa new URL(...) che non accetta percorsi relativi).
           for R in $APPS; do
             E=$(printf '%s' "$R" | sed 's/[.]/\\./g')
             { grep -rliI --include='*.html' --include='*.js' --include='*.json' --include='*.css' "$OWNER.github.io/$R/" sito || true; } | while read -r f; do
-              sed -i "s#https://$OWNER\.github\.io/$E/#/$R/#gI" "$f"
+              sed -i "s#https://$OWNER\.github\.io/$E/#https://$FIREBASE_PROJECT.web.app/$R/#gI" "$f"
             done
           done
           # Portale Admin: indirizzi delle app sulla copia Firebase
-          sed -i "s#^const PAGES = 'https://$OWNER\.github\.io/';#const PAGES = '/';#" sito/Gestionale-Turni-118-rsm/js/config.js
+          sed -i "s#^const PAGES = 'https://$OWNER\.github\.io/';#const PAGES = 'https://$FIREBASE_PROJECT.web.app/';#" sito/Gestionale-Turni-118-rsm/js/config.js
           cat > sito/index.html <<'HTML'
           <!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
           <title>118 RSM - Turni</title>
