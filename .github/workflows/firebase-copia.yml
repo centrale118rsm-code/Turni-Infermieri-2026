@@ -55,15 +55,23 @@ jobs:
           sed -i "s#^const PAGES = 'https://$OWNER\.github\.io/';#const PAGES = 'https://$FIREBASE_PROJECT.web.app/';#" sito/Gestionale-Turni-118-rsm/js/config.js
           cat > sito/index.html <<'HTML'
           <!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-          <title>118 RSM - Turni</title>
-          <style>body{font-family:system-ui,sans-serif;max-width:480px;margin:40px auto;padding:0 16px}a{display:block;padding:14px;margin:10px 0;border-radius:12px;background:#c62828;color:#fff;text-decoration:none;font-weight:600;text-align:center}</style>
-          </head><body><h2>118 San Marino</h2>
-          <a href="/Turni-Infermieri-2026/">Turni Infermieri</a>
-          <a href="/Turni-Autisti-2026-Rsm/">Turni Autisti</a>
+          <title>118 RSM - Reperibili</title>
+          <style>
+          html,body{height:100%;margin:0;background:#000;font-family:system-ui,sans-serif}
+          body{display:flex;flex-direction:column}
+          iframe{flex:1 1 auto;width:100%;border:0;background:#000}
+          nav{flex:0 0 auto;display:flex;gap:8px;padding:8px;background:#0b1018;border-top:1px solid #1f2532}
+          nav a{flex:1 1 0;padding:10px 6px;border-radius:8px;border:1px solid #1f2532;background:#121a27;color:#d9dee8;text-decoration:none;font-weight:700;font-size:13px;text-align:center;text-transform:uppercase;letter-spacing:.03em}
+          nav a:hover{background:#1a2535}
+          </style>
+          </head><body>
+          <iframe src="/Reperibili-Live/?finestra=1" title="Reperibili Live"></iframe>
+          <nav>
           <a href="/Richieste-INF.-118/">Richieste Infermieri</a>
           <a href="/Richieste-A.S.-118/">Richieste Autisti</a>
-          <a href="/Reperibili-Live/">Reperibili Live</a>
           <a href="/Veicoli-118/">Veicoli 118</a>
+          <a href="/Gestionale-Turni-118-rsm/">Portale Admin</a>
+          </nav>
           </body></html>
           HTML
           sed -i 's/^          //' sito/index.html
