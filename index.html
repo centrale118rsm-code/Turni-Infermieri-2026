@@ -13693,7 +13693,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const rows = []; for(let r = 1; r < finalData.length; r++) { const iso = repRowDate(r); if(iso && iso >= fromIso) rows.push({ r, iso }); }
         rows.forEach(({ r, iso }, i) => {
             dayEvents(r, d).forEach(ev => {
-                if(ev.kind === 'rest') return;
+                if(ev.kind === 'rest') { add(iso + '-' + ev.code, iso.replace(/-/g, ''), repDateAdd(iso, 1).replace(/-/g, ''), 'Riposo', true); return; }   // riposo: tutto il giorno, così il giorno non resta vuoto
                 if(ev.kind === 'abs' || ev.kind === 'note' || !ev.t) { add(iso + '-' + ev.code, iso.replace(/-/g, ''), repDateAdd(iso, 1).replace(/-/g, ''), ev.label, true); return; }
                 if(ev.code === 'SM' || ev.code === 'S') { const prev = rows[i - 1] && dayEvents(rows[i - 1].r, d).some(x => x.code === 'N'); if(prev) return; }   // lo smonto è già nella notte
                 let [s, e] = ev.t, endIso = iso;
