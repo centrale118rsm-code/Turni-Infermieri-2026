@@ -36,7 +36,7 @@ jobs:
             exit 0
           fi
           OWNER=centrale118rsm-code
-          APPS="Turni-Infermieri-2026 Turni-Autisti-2026-Rsm Richieste-A.S.-118 Richieste-INF.-118 Turni-Infermieri-PROVA PROVA-MODIFICHE-TURNI Gestionale-Turni-118-rsm"
+          APPS="Turni-Infermieri-2026 Turni-Autisti-2026-Rsm Richieste-A.S.-118 Richieste-INF.-118 Turni-Infermieri-PROVA PROVA-MODIFICHE-TURNI Gestionale-Turni-118-rsm Reperibili-Live"
           mkdir -p sito
           for R in $APPS; do
             for i in 1 2 3; do git clone -q --depth 1 "https://github.com/$OWNER/$R.git" "sito/$R" && break; rm -rf "sito/$R"; sleep 10; done
@@ -62,6 +62,7 @@ jobs:
           <a href="/Turni-Autisti-2026-Rsm/">Turni Autisti</a>
           <a href="/Richieste-INF.-118/">Richieste Infermieri</a>
           <a href="/Richieste-A.S.-118/">Richieste Autisti</a>
+          <a href="/Reperibili-Live/">Reperibili Live</a>
           </body></html>
           HTML
           sed -i 's/^          //' sito/index.html
