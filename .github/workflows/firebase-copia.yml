@@ -55,23 +55,30 @@ jobs:
           sed -i "s#^const PAGES = 'https://$OWNER\.github\.io/';#const PAGES = 'https://$FIREBASE_PROJECT.web.app/';#" sito/Gestionale-Turni-118-rsm/js/config.js
           cat > sito/index.html <<'HTML'
           <!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-          <title>118 RSM - Reperibili</title>
+          <title>118 RSM - Turni e Reperibili</title>
           <style>
           html,body{height:100%;margin:0;background:#000;font-family:system-ui,sans-serif}
-          body{display:flex;flex-direction:column}
-          iframe{flex:1 1 auto;width:100%;border:0;background:#000}
-          nav{flex:0 0 auto;display:flex;gap:8px;padding:8px;background:#0b1018;border-top:1px solid #1f2532}
-          nav a{flex:1 1 0;padding:10px 6px;border-radius:8px;border:1px solid #1f2532;background:#121a27;color:#d9dee8;text-decoration:none;font-weight:700;font-size:13px;text-align:center;text-transform:uppercase;letter-spacing:.03em}
-          nav a:hover{background:#1a2535}
+          body{display:flex}
+          nav{flex:0 0 240px;display:flex;flex-direction:column;gap:10px;padding:16px 14px;background:#0b1018;border-right:1px solid #1f2532;overflow:auto}
+          nav h1{margin:0 0 6px;font-size:15px;color:#9aa4b8;letter-spacing:.12em;text-transform:uppercase}
+          nav a{display:block;padding:14px 12px;border-radius:10px;background:#c62828;color:#fff;text-decoration:none;font-weight:700;text-align:center}
+          nav a.s{background:#121a27;border:1px solid #1f2532;color:#d9dee8}
+          nav a:hover{filter:brightness(1.12)}
+          iframe{flex:1 1 auto;min-width:0;border:0;background:#000}
+          @media (max-width:800px){body{flex-direction:column}nav{flex:0 0 auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #1f2532}nav h1{width:100%}nav a{flex:1 1 40%}iframe{flex:1 1 70vh;min-height:70vh}}
           </style>
           </head><body>
-          <iframe src="/Reperibili-Live/?finestra=1" title="Reperibili Live"></iframe>
           <nav>
+          <h1>118 San Marino</h1>
+          <a href="/Turni-Infermieri-2026/">Turni Infermieri</a>
+          <a href="/Turni-Autisti-2026-Rsm/">Turni Autisti</a>
           <a href="/Richieste-INF.-118/">Richieste Infermieri</a>
           <a href="/Richieste-A.S.-118/">Richieste Autisti</a>
-          <a href="/Veicoli-118/">Veicoli 118</a>
-          <a href="/Gestionale-Turni-118-rsm/">Portale Admin</a>
+          <a class="s" href="/Veicoli-118/">Veicoli 118</a>
+          <a class="s" href="/Gestionale-Turni-118-rsm/">Portale Admin</a>
+          <a class="s" href="/Reperibili-Live/?finestra=1">Reperibili a tutto schermo</a>
           </nav>
+          <iframe src="/Reperibili-Live/?finestra=1" title="Reperibili Live"></iframe>
           </body></html>
           HTML
           sed -i 's/^          //' sito/index.html
