@@ -16032,7 +16032,9 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
                 const nd = new Date(dd.date); nd.setDate(nd.getDate() + 1);
                 const hasCustom = c.customMinutes !== undefined && c.customMinutes !== null && c.customMinutes !== '';
                 // 1. notte non seguita dallo smonto
-                if(V === 'N' && !chkIsAbs(s) && !hasCustom && nx) {
+                // 15/12/2026 (Mat, Ticchi 27-29/11): la N rimasta il giorno dopo un M+N è lo smonto di quell'M+N, non una notte
+                const afterMNx = !!pv && isMN(chkBase(pv).toUpperCase().replace(/\s+/g, ''));
+                if(V === 'N' && !afterMNx && !chkIsAbs(s) && !hasCustom && nx) {
                     const nV = chkBase(nx).toUpperCase().replace(/\s+/g, ''), ns = chkSub(nx);
                     if(nV !== 'S' && nV !== 'SM') add('night', iso, nV + ns, r + 1, nd, chkIsAbs(ns)
                         ? `Dopo la notte del ${chkDateLbl(dd.date)}, il ${chkDateLbl(nd)} c'è ${chkCellTxt(nx)}: le 7:20 dopo mezzanotte non sono contate. Se la notte è stata fatta, scrivi S il giorno dopo.`
@@ -19147,7 +19149,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const done = absApplyChecked([{ key: keyA, next: valB, row: a.row, col: a.col }, { key: keyB, next: valA, row: b.row, col: b.col }]);
         if(!done) return;
         pushUndo({ entries: done.map(x => ({ key: x.key, prev: x.prev, next: x.next })) });
-        afterCoordChange([keyA, keyB]); vibrate();
+        afterCoordChange(done.map(x => x.key)); vibrate();
     }
     function performCoordFill(source, dest) {
         let lo = Math.min(source.row, dest.row), hi = Math.max(source.row, dest.row);
@@ -19199,6 +19201,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(active) {
             if(!coordUndoStack.length && !pendingChangesCount()) coordEditBaseline = JSON.parse(JSON.stringify(manualOverrides));
             setTimeout(draftOfferRestore, 400);
+            setTimeout(mnCleanLeftovers, 700);   // 15/12/2026: N rimaste dopo un M+N → S (da salvare)
             attachCellEditHandlers();
             setCoordTool('select', null, null, true);
             twExpanded = true; twRender(); requestAnimationFrame(twPlace);   // posizione al prossimo disegno, insieme al resto
@@ -19374,7 +19377,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(!done) { coordPaintTouchedKeys.add(key); return; }
         done.forEach(x => { if(!coordPaintTouchedKeys.has(x.key)) { coordPaintBatchEntries.push({ key: x.key, prev: x.prev, next: x.next }); coordPaintTouchedKeys.add(x.key); } });
         serviceSpanVer++;   // 15/12/2026: anche il pennello cambia le ore (saldo nella barra, periodo in servizio)
-        if(finalData[row] && rawFinalData[row]) { renderTableRows(tail ? [row, row + 1] : [row]); scheduleTableHeadRefresh(600); }
+        if(finalData[row] && rawFinalData[row]) { renderTableRows([...new Set([row].concat(done.map(x => x.row)))]); scheduleTableHeadRefresh(600); }
         else { applyManualOverrides(); renderTable(); }
         updateCoordToolbarState();
     }
@@ -19734,9 +19737,56 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     // Applica le caselle [{ key, next, row, col }] (alle modifiche in sospeso). Se così qualcuno
     // supera le sue spettanze rimette tutto com'era, avvisa e restituisce null; altrimenti le
     // voci con il valore di prima, per l'annullamento.
+    // 15/12/2026 (Mat): caselle già salvate con una N (o un altro turno) il giorno dopo un M+N, rimaste da prima:
+    // entrando in Modifica turni diventano S come modifiche da salvare (con Annulla). Si salvano solo con Salva.
+    let mnCleanDone = false;
+    function mnCleanLeftovers() {
+        if(mnCleanDone || !coordEditModeActive || !finalData.length || (typeof isViewingArchive === 'function' && isViewingArchive())) return;
+        mnCleanDone = true;
+        const norm = v => String(v || '').split('/')[0].trim().toUpperCase().replace(/\s+/g, '');
+        const absSub = s => { s = String(s || '').trim().toLowerCase(); return !!s && SPECIAL_SUBCODES[s] !== undefined; };
+        const list = [];
+        for(let r = 2; r < finalData.length; r++) {
+            if(!finalData[r] || !finalData[r - 1] || !finalData[r][1]) continue;
+            drivers.forEach(d => {
+                const p = finalData[r - 1][d.idx] || {}, c = finalData[r][d.idx] || {};
+                if(!isMN(norm(p.v)) || ['S', 'SM'].includes(norm(c.v)) || absSub(c.subV)) return;
+                if(!norm(c.v) || norm(c.v) === '-' || norm(c.v) === 'R') return;   // vuota o riposo: il calendario la mostra già smonto
+                list.push({ key: cellKey(r, d.idx), next: Object.assign({}, manualOverrides[cellKey(r, d.idx)] || {}, { v: 'S', subV: c.subV || '' }), row: r, col: d.idx });
+            });
+        }
+        if(!list.length) return;
+        const done = list.map(x => Object.assign({}, x, { prev: setOverride(x.key, x.next) }));
+        done.forEach(x => applyOverrideAt(x.row, x.col, x.key));
+        pushUndo({ entries: done.map(x => ({ key: x.key, prev: x.prev, next: x.next })) });
+        afterCoordChange(done.map(x => x.key));
+        try { ccToast(`Il giorno dopo un M+N è sempre smonto: ${done.length === 1 ? '1 casella aveva' : done.length + ' caselle avevano'} ancora un turno (di solito N) e ora è S. Controlla e premi Salva.`); } catch(e) {}
+    }
+    // 15/12/2026 (Mat): "se c'è M+N il giorno successivo c'è sempre smonto, mai N". Ogni modifica del coordinatore
+    // (ruota, elenco, scambio, sequenze) passa da qui: con un M+N il giorno dopo si salva S (se non c'è già
+    // uno smonto o un'assenza), e sul giorno dopo un M+N non si può scrivere un turno: diventa S.
+    function mnFixList(list) {
+        const norm = v => String(v || '').split('/')[0].trim().toUpperCase().replace(/\s+/g, '');
+        const absSub = s => { s = String(s || '').trim().toLowerCase(); return !!s && SPECIAL_SUBCODES[s] !== undefined; };
+        const smonto = c => !c || ['S', 'SM'].includes(norm(c.v)) || absSub(c.subV);
+        const at = (r, c) => { const x = list.find(y => y.row === r && y.col === c); return x ? x.next : ((finalData[r] || [])[c] || {}); };
+        const keys = new Set(list.map(x => x.key)), out = []; let forced = 0;
+        list.forEach(x => {
+            let nx = x.next;
+            if(nx && x.row > 1 && isMN(norm(at(x.row - 1, x.col).v)) && !smonto(nx)) { nx = Object.assign({}, nx, { v: 'S' }); forced++; }
+            out.push(nx === x.next ? x : Object.assign({}, x, { next: nx }));
+            const r2 = x.row + 1;
+            if(nx && isMN(norm(nx.v)) && finalData[r2] && finalData[r2][1]) {
+                const k2 = cellKey(r2, x.col), c2 = finalData[r2][x.col] || {};
+                if(!keys.has(k2) && !smonto(c2)) { out.push({ key: k2, next: { v: 'S', subV: '' }, row: r2, col: x.col }); keys.add(k2); }
+            }
+        });
+        if(forced) try { ccToast('Il giorno dopo un M+N è sempre smonto: ho scritto S.'); } catch(e) {}
+        return out;
+    }
     function absApplyChecked(list) {
         const sub = x => String((x && x.subV) || '').trim().toLowerCase();
-        list = list.map(coNextToResidue);
+        list = mnFixList(list.map(coNextToResidue));
         const check = list.some(x => ABS_LIMITED[sub(x.next)]);
         const cols = check ? [...new Set(list.map(x => x.col))] : [], before = {};
         cols.forEach(c => before[c] = absUse(c));
@@ -23632,7 +23682,7 @@ function moChatThanks(holder, k, kind) {
 // Prima di aprirla l'app le lascia il mese attuale dei turni, già disegnato come nel
 // calendario (localStorage 'derby118_snap', stesso sito github.io): il gioco non legge
 // niente da Firebase per i turni. Stesso codice nell'app autisti (js/29-derby.js, DERBY_TEAM 'A').
-const DERBY_URL = 'derby/';   // copia del Derby dentro questa stessa app (stessa pagina in autisti e infermieri)
+const DERBY_URL = 'https://centrale118rsm-code.github.io/Giochi-ps/derby/';   // il Derby è nel repository Giochi-ps (19/12/2026), le app restano solo per i turni
 const DERBY_TEAM = 'I';
 function derbySnapshot() {
     const now = new Date(), snap = { v: 1, team: DERBY_TEAM, at: Date.now(), y: now.getFullYear(), m: now.getMonth(), me: '', cols: [], days: [], back: location.href.split('#')[0] };
@@ -23669,7 +23719,11 @@ function derbySnapshot() {
 function openDerby() {
     try { localStorage.setItem('derby118_snap', JSON.stringify(derbySnapshot())); } catch(e) {}
     try { if(typeof setCurrentView === 'function') setCurrentView('Derby del 118'); } catch(e) {}
-    location.href = DERBY_URL;
+    // 19/12/2026 (Mat): il Derby vive nel repository Giochi-ps. Stesso sito github.io = stessa memoria del telefono;
+    // dalla copia su Firebase (altro sito) il mese viaggia nell'indirizzo, dopo il # (non arriva a nessun server).
+    let u = DERBY_URL;
+    try { if (location.origin !== new URL(DERBY_URL).origin) u += '#s=' + btoa(unescape(encodeURIComponent(localStorage.getItem('derby118_snap') || ''))); } catch (e) {}
+    location.href = u;
 }
 </script>
 <link rel="stylesheet" href="gioco/gioco.css?v=1">

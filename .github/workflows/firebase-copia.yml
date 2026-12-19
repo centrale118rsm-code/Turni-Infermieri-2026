@@ -1,0 +1,117 @@
+# Copia delle app su Firebase Hosting (seconda strada, oltre a GitHub Pages).
+# A ogni modifica sul ramo main prende l'ultima versione di TUTTE le app
+# (stessa disposizione di centrale118rsm-code.github.io) e la pubblica su
+# https://creazione-turni-118.web.app/
+# Serve il secret FIREBASE_SERVICE_ACCOUNT (chiave JSON di un account di
+# servizio con ruolo "Amministratore Firebase Hosting"): senza, il giro si
+# ferma subito senza errori. Le app e i dati Firebase non cambiano.
+name: Copia su Firebase
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['push/**', 'cal/**', '.github/motore/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-copia
+  cancel-in-progress: true
+
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FIREBASE_PROJECT: creazione-turni-118
+      SA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - name: Prepara il sito (tutte le app)
+        run: |
+          set -euo pipefail
+          if [ -z "$SA_JSON" ]; then
+            echo "::notice::Manca il secret FIREBASE_SERVICE_ACCOUNT: copia su Firebase saltata."
+            exit 0
+          fi
+          OWNER=centrale118rsm-code
+          APPS="Turni-Infermieri-2026 Turni-Autisti-2026-Rsm Richieste-A.S.-118 Richieste-INF.-118 Turni-Infermieri-PROVA PROVA-MODIFICHE-TURNI Gestionale-Turni-118-rsm Reperibili-Live Veicoli-118"
+          mkdir -p sito
+          for R in $APPS; do
+            for i in 1 2 3; do git clone -q --depth 1 "https://github.com/$OWNER/$R.git" "sito/$R" && break; rm -rf "sito/$R"; sleep 10; done
+            [ -d "sito/$R" ] || { echo "::error::Non riesco a scaricare $R"; exit 1; }
+            rm -rf "sito/$R/.git" "sito/$R/.github" "sito/$R"/*.lnk
+          done
+          # I collegamenti tra le app (Richieste, Excel, altra app...) restano dentro la copia Firebase:
+          # https://centrale118rsm-code.github.io/<App>/ diventa https://creazione-turni-118.web.app/<App>/ (assoluto: il codice usa new URL(...) che non accetta percorsi relativi).
+          for R in $APPS; do
+            E=$(printf '%s' "$R" | sed 's/[.]/\\./g')
+            { grep -rliI --include='*.html' --include='*.js' --include='*.json' --include='*.css' "$OWNER.github.io/$R/" sito || true; } | while read -r f; do
+              sed -i "s#https://$OWNER\.github\.io/$E/#https://$FIREBASE_PROJECT.web.app/$R/#gI" "$f"
+            done
+          done
+          # Portale Admin: indirizzi delle app sulla copia Firebase
+          sed -i "s#^const PAGES = 'https://$OWNER\.github\.io/';#const PAGES = 'https://$FIREBASE_PROJECT.web.app/';#" sito/Gestionale-Turni-118-rsm/js/config.js
+          cat > sito/index.html <<'HTML'
+          <!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>118 RSM - Turni e Reperibili</title>
+          <style>
+          html,body{height:100%;margin:0;background:#000;font-family:system-ui,sans-serif}
+          body{display:flex}
+          nav{flex:0 0 240px;display:flex;flex-direction:column;gap:10px;padding:16px 14px;background:#0b1018;border-right:1px solid #1f2532;overflow:auto}
+          nav h1{margin:0 0 6px;font-size:15px;color:#9aa4b8;letter-spacing:.12em;text-transform:uppercase}
+          nav a{display:block;padding:14px 12px;border-radius:10px;background:#c62828;color:#fff;text-decoration:none;font-weight:700;text-align:center}
+          nav a.s{background:#121a27;border:1px solid #1f2532;color:#d9dee8}
+          nav a:hover{filter:brightness(1.12)}
+          iframe{flex:1 1 auto;min-width:0;border:0;background:#000}
+          @media (max-width:800px){body{flex-direction:column}nav{flex:0 0 auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #1f2532}nav h1{width:100%}nav a{flex:1 1 40%}iframe{flex:1 1 70vh;min-height:70vh}}
+          </style>
+          </head><body>
+          <nav>
+          <h1>118 San Marino</h1>
+          <a href="/Turni-Infermieri-2026/">Turni Infermieri</a>
+          <a href="/Turni-Autisti-2026-Rsm/">Turni Autisti</a>
+          <a href="/Richieste-INF.-118/">Richieste Infermieri</a>
+          <a href="/Richieste-A.S.-118/">Richieste Autisti</a>
+          <a class="s" href="/Veicoli-118/">Veicoli 118</a>
+          <a class="s" href="/Gestionale-Turni-118-rsm/">Portale Admin</a>
+          <a class="s" href="/Reperibili-Live/?finestra=1">Reperibili a tutto schermo</a>
+          </nav>
+          <iframe src="/Reperibili-Live/?finestra=1" title="Reperibili Live"></iframe>
+          </body></html>
+          HTML
+          sed -i 's/^          //' sito/index.html
+          cat > firebase.json <<'JSON'
+          {
+            "hosting": {
+              "public": "sito",
+              "ignore": ["firebase.json", "**/.*"],
+              "trailingSlash": true,
+              "redirects": [
+                { "source": "/gestionale-turni-118-rsm{,/**}", "destination": "/Gestionale-Turni-118-rsm/", "type": 301 }
+              ],
+              "headers": [
+                { "source": "**/*.@(html|js|mjs|css|json|webmanifest|xlsx|xlsm)", "headers": [ { "key": "Cache-Control", "value": "no-cache" } ] },
+                { "source": "**/", "headers": [ { "key": "Cache-Control", "value": "no-cache" } ] }
+              ]
+            }
+          }
+          JSON
+          printf '%s' "$SA_JSON" > "$RUNNER_TEMP/sa.json"
+          echo "PRONTO=1" >> "$GITHUB_ENV"
+          du -sh sito
+
+      - name: Pubblica su Firebase Hosting
+        if: env.PRONTO == '1'
+        run: |
+          set -euo pipefail
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          for i in 1 2 3; do
+            npx --yes firebase-tools@15 deploy --only hosting --project "$FIREBASE_PROJECT" --non-interactive \
+              --message "${GITHUB_REPOSITORY#*/} ${GITHUB_SHA::7}" && ok=1 && break
+            sleep 30
+          done
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+          [ "${ok:-}" = 1 ] || { echo "::error::Pubblicazione su Firebase non riuscita"; exit 1; }
+          echo "Copia pubblicata: https://$FIREBASE_PROJECT.web.app/"
