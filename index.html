@@ -25735,7 +25735,9 @@ function ccNavMore(force) {
     }
     function auDriverOf(name) {
         const N = x => { const u = repNormName(x); return u.startsWith('MICHELOT') ? 'MICHELOTTI' : u; }, u = N(name); if(!u) return null;
-        return drivers.find(d => !d.virtual && N(d.originalName) === u) || drivers.find(d => !d.virtual && N(d.name) === u) || null;
+        return drivers.find(d => !d.virtual && N(d.originalName) === u) || drivers.find(d => !d.virtual && N(d.name) === u)
+            // 20/12/2026 (Mat): anche gli operatori aggiunti a mano (es. PIERGALLINI, CESARINI): prima le loro richieste si bloccavano con "Non trovo …"
+            || drivers.find(d => d.virtual && !d.test && N(d.originalName) === u) || drivers.find(d => d.virtual && !d.test && N(d.name) === u) || null;
     }
     function auBase(cell) { let v = String((cell && cell.v) || '').trim(); if(isRepStr(v)) v = v.slice(0, v.indexOf('/')).trim(); return v; }
     function auHasAbs(cell) { const s = String((cell && cell.subV) || '').trim().toLowerCase(); return !!s && !/^\d+([.,]\d+)?$/.test(s); }
