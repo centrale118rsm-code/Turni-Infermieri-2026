@@ -5299,7 +5299,7 @@
    "2027-01-08": "N",
    "2027-01-09": "S",
    "2027-01-10": "R",
-   "2027-01-11": "P",
+   "2027-01-11": "M",
    "2027-01-12": "M",
    "2027-01-13": "N",
    "2027-01-14": "S",
@@ -6430,7 +6430,7 @@
    "2027-01-08": "SM",
    "2027-01-09": "R",
    "2027-01-10": "P",
-   "2027-01-11": "M",
+   "2027-01-11": "P",
    "2027-01-12": "N",
    "2027-01-13": "SM",
    "2027-01-14": "R",
@@ -7919,6 +7919,7 @@
   }
  },
  "reqIds": [
+  "sC8FviPdUPMu4GopLlh7",
   "Ee7TOFhubY2ybPUGi2Bq",
   "MppceUGKDE9OZR51pAYN",
   "XuH4V0T8eVMSQmXhLUWY",
@@ -7998,12 +7999,11 @@
   "JA7UYwT0rwyumV5HzTrD",
   "Q5JuU7oifl0Lgmw5vaSV",
   "53Tz0GNuab7B5jBiFFcO",
-  "TmhBuP07cah8u8syRoBb",
-  "nota-nmw2a820pj1ql-2026-11-04T15:39:09.241Z",
-  "nota-nmw12qeotrhqn-2026-11-03T19:21:42.365Z",
+  "nota-nmw12q31u6q1l-2026-11-03T19:21:27.282Z",
   "nota-nmw2a8nkqfxdm-2026-11-04T15:39:37.178Z",
+  "nota-nmw2a820pj1ql-2026-11-04T15:39:09.241Z",
   "nota-nmxcukg8tqxos-2026-12-07T05:46:03.965Z",
-  "nota-nmw12q31u6q1l-2026-11-03T19:21:27.282Z"
+  "nota-nmw12qeotrhqn-2026-11-03T19:21:42.365Z"
  ],
  "sent": {
   "rep|2026-12-20|PODESCHI": 1797678018835,
@@ -8014,7 +8014,8 @@
   "rep|2026-12-21|LEPRI": 1797774808553,
   "rep|2026-12-22|CAPICCHIONI": 1797850819096,
   "rep|2026-12-23|BEDETTI": 1797937217659,
-  "rep|2026-12-23|CASTELLANI": 1797937217659
+  "rep|2026-12-23|CASTELLANI": 1797937217659,
+  "au-sC8FviPdUPMu4GopLlh7-auto": 1797958535232
  },
  "msgInit": 1
 }
