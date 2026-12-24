@@ -1,11 +1,11 @@
 // Service worker dell'app infermieri UFFICIALE: notifiche sul telefono e MODALITÀ OFFLINE.
 // Senza rete l'app si apre lo stesso con l'ultimo calendario scaricato (sola lettura):
-// pagina, librerie, caratteri ed Excel restano in una copia sul dispositivo.
-// Con la rete si scarica sempre la versione nuova (pagina ed Excel: prima Internet, poi la copia).
+// pagina, librerie, caratteri e immagini restano in una copia sul dispositivo.
+// Con la rete si scarica sempre la versione nuova (pagina: prima Internet, poi la copia).
 // Il nome della cache è solo di questa app: le altre app dello stesso sito (autisti, infermieri
 // ufficiale) hanno le loro cache e non si toccano. Per buttare la copia vecchia basta cambiare v1.
 const CACHE_PREFIX = 'ufficiale-infermieri-';
-const CACHE_NAME = CACHE_PREFIX + 'v96';
+const CACHE_NAME = CACHE_PREFIX + 'v98';
 const OLD_CACHES = [];
 
 const urlsToCache = [
@@ -64,7 +64,7 @@ self.addEventListener('fetch', (event) => {
   // Firebase (turni, accessi), GitHub e il resto vanno sempre in rete: i turni offline li tiene Firestore
   if (!sameSite && !CDN_HOSTS.includes(url.hostname)) return;
   if (url.hostname === 'www.gstatic.com' && !url.pathname.startsWith('/firebasejs/')) return;
-  if (req.mode === 'navigate' || /\.(xlsx|xlsm|html?)$/i.test(url.pathname)) { event.respondWith(networkFirst(event, bareKey(req.url))); return; }
+  if (req.mode === 'navigate' || /\.(html?)$/i.test(url.pathname)) { event.respondWith(networkFirst(event, bareKey(req.url))); return; }
   if (sameSite && !/(\.(png|jpe?g|gif|svg|webp|ico|mp3)|\/manifest\.json)$/i.test(url.pathname)) { event.respondWith(networkFirst(event, bareKey(req.url))); return; }
   event.respondWith(cacheFirst(event));
 });

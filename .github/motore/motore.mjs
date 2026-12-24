@@ -65,6 +65,7 @@ function buildMessages(X, old) {
   const sent = old.sent || {};
   const people = X.people;
   const prefsOf = orig => Object.assign({}, PREF_DEFAULTS, X.prefs[String(orig).toUpperCase()] || {});
+  const noRes = c => String(c || '').replace('A-v', 'A-f');   // a Capodanno le ferie dell'anno chiuso diventano residue: il giorno è lo stesso, niente avviso
   const labelOf = code => code.split('+').map(c => X.labels[c] || c).join(' + ');
 
   // 1. cambi ai turni (solo giorni già noti al giro precedente)
@@ -73,7 +74,7 @@ function buildMessages(X, old) {
       const prev = old.schedule[p.orig]; if (!prev) continue;
       const now = X.schedule[p.orig] || {};
       if (!prefsOf(p.orig).notifyChanges) continue;
-      const days = Object.keys(now).filter(d => d >= X.today && d in prev && prev[d] !== now[d]).sort();
+      const days = Object.keys(now).filter(d => d >= X.today && d in prev && noRes(prev[d]) !== noRes(now[d])).sort();
       const added = days.filter(d => !prev[d]), diffs = days.filter(d => prev[d]);
       if (added.length > 4) {   // mese nuovo pubblicato: un avviso solo
         out.push({ owner: p.orig, title: 'Nuovi turni', body: `Inseriti ${added.length} giorni, dal ${dayLabel(added[0])} al ${dayLabel(added[added.length - 1])}.`, tag: 'nuovi' });
