@@ -27745,7 +27745,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
     if(typeof menuTree === 'function') {
         const _bmt = menuTree;
         menuTree = function() { const t = _bmt.apply(this, arguments);
-            try { (function walk(list) { list.forEach(n => { if(n && n.children) { const i = n.children.findIndex(c => c && c.id === 'riserv'); if(i >= 0 && !n.children.some(c => c && c.id === 'adm2')) n.children.splice(i + 1, 0, { id: 'adm2', icon: 'admin_panel_settings', label: 'Area admin', desc: 'Creazione automatica dei turni, Bibbia e richieste automatiche', color: n.children[i].color, run: () => adm2Open() }); walk(n.children); } }); })(t); } catch(e) {}
+            try { (function walk(list) { list.forEach(n => { if(n && n.children) { const i = n.children.findIndex(c => c && c.id === 'riserv'); if(i >= 0 && !n.children.some(c => c && c.id === 'adm2')) n.children.splice(i + 1, 0, { id: 'adm2', icon: 'admin_panel_settings', label: 'Area admin', desc: '', color: n.children[i].color, run: () => adm2Open() }); walk(n.children); } }); })(t); } catch(e) {}
             return t; };
     }
     setTimeout(adm2NavInject, 0); document.addEventListener('DOMContentLoaded', adm2NavInject);
