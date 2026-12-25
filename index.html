@@ -5366,7 +5366,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             <svg class="spl-ecg" viewBox="-562.5 0 1500 380" preserveAspectRatio="none" aria-hidden="true"><path class="g" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="l" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="h" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/></svg>
         </div>
         <div class="spl-team">Infermieri</div>
-        <div class="spl-ver" id="splash-ver">Versione 2026.12.24</div>
+        <div class="spl-ver" id="splash-ver">Versione 2026.12.25</div>
     </div>
     <div id="manual-upload"></div>
 </div>
@@ -13668,6 +13668,12 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             const q = await db.collection('richieste_infermieri').orderBy('timestamp', 'desc').limit(80).get();
             requests = q.docs.map(x => { const r = x.data(); return { id: x.id, name: r.name || '', type: (RICHIESTE_TYPE_LABELS && RICHIESTE_TYPE_LABELS[r.type]) || String(r.type || '').replace(/_/g, ' '), kind: r.type || '', timeSlot: r.timeSlot || '', auto: reqIsAutoCessione(r), autoCell: typeof auSkipArrival === 'function' && auSkipArrival(Object.assign({ id: x.id }, r)), dateFrom: r.dateFrom || '', dateTo: r.dateTo || '', swapWith: r.swapWith || '', inserted: !!r.insertedInShifts, needsAccept: r.needsAccept === true, shiftMove: !!r.shiftMove, myShift: r.myShift || '', otherShift: r.otherShift || '', nightSwap: !!r.nightSwap, otherDate: r.otherDate || '', obscured: !!r.obscured }; });
         } catch(e) {}
+        // 25/12/2026 (Mat): richieste con il «no» della caposala: il motore avvisa chi le ha fatte (null = lettura non riuscita)
+        let refused = null;
+        try {
+            const q = await db.collection(typeof asProdCessioni === 'undefined' ? 'richieste_infermieri' : 'richieste_turni').where('headNurseApproval', 'in', ['no', 'rifiutata']).get();
+            refused = q.docs.map(x => Object.assign({ id: x.id }, x.data())).filter(r => !r.obscured && r.name).map(r => ({ id: r.id, name: r.name, type: (RICHIESTE_TYPE_LABELS && RICHIESTE_TYPE_LABELS[r.type]) || String(r.type || '').replace(/_/g, ' '), dateFrom: r.dateFrom || '', dateTo: r.dateTo || '' }));
+        } catch(e) { console.warn('Richieste non autorizzate (motore):', e); }
         // note degli operatori ancora da gestire: al coordinatore arrivano come le richieste (id nuovo se la nota cambia)
         const notes = (prefsDoc && prefsDoc[NOTE_FIELD]) || {};
         Object.keys(notes).forEach(k => { const n = notes[k] || {}; if(!n.date || !n.author || n.status === 'fatta' || (n.to && n.to !== 'COORD')) return;
@@ -13692,7 +13698,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const coordinators = [COORD_ID, coordinatorName, cd && cd.name, cd && cd.originalName].concat(typeof AS_OPERATORI !== 'undefined' ? AS_OPERATORI : []).filter(Boolean).map(x => String(x).toUpperCase());
         await consFlush(4000);   // il motore chiude subito dopo: salva prima il contatore dei consumi
         return { team: document.title, url: appBaseUrl(), today: todayIso, tomorrow, people: people.map(d => ({ orig: d.originalName, name: d.name, slug: calSlug(d.originalName) })),
-            ics, schedule, labels, repTomorrow, prefs: prefsDoc, subs, requests, coordinators, noteMsgs, autoMsgs: typeof auServerMsgs === 'function' ? auServerMsgs() : [] };
+            ics, schedule, labels, repTomorrow, prefs: prefsDoc, subs, requests, refused, coordinators, noteMsgs, autoMsgs: typeof auServerMsgs === 'function' ? auServerMsgs() : [] };
     }
     async function serverRemoveSubs(ids) {
         if(!ids || !ids.length) return 0;
@@ -24469,6 +24475,8 @@ function openDerby() {
 .av-snip { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13.5px; color:var(--text-sec); margin-top:1px; padding-right:30px; }
 .av-row.unread .av-from, .av-row.unread .av-subj { font-weight:800; }
 .av-row.unread .av-when { color:var(--primary); font-weight:800; }
+.av-row.av-no { background:linear-gradient(rgba(220,38,38,.10), rgba(220,38,38,.10)), var(--bg-card); box-shadow:inset 4px 0 0 #dc2626; } .av-row.av-no .av-subj { color:#dc2626; }
+body.dark-mode .av-row.av-no .av-subj { color:#fca5a5; }
 .av-star { position:absolute; right:6px; bottom:4px; }
 .av-star.on .material-icons-round { color:#f59e0b; }
 .av-dot { width:8px; height:8px; border-radius:50%; background:var(--primary); flex:0 0 8px; align-self:center; }
@@ -24557,7 +24565,7 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
     function avRowHtml(n) {
         const K = avK(n), id = esc(avId(n.id)), sel = AV.sel.has(avId(n.id));
         const from = avFrom(n);
-        return `<div class="av-rw ${n.archived ? 'restore' : ''}" data-id="${id}"><div class="av-row ${n.read ? '' : 'unread'} ${sel ? 'sel' : ''}" data-id="${id}" onclick="avOpen(this.dataset.id)">
+        return `<div class="av-rw ${n.archived ? 'restore' : ''}" data-id="${id}"><div class="av-row ${n.read ? '' : 'unread'} ${n.alert ? 'av-no' : ''} ${sel ? 'sel' : ''}" data-id="${id}" onclick="avOpen(this.dataset.id)">
             <button class="av-ava" style="background:${K.color}" onclick="event.stopPropagation();avSel(this.closest('.av-row').dataset.id)"><span class="material-icons-round">${sel ? 'check' : K.icon}</span></button>
             <div class="av-b">
                 <div class="av-l1"><span class="av-from">${esc(from)}</span><span class="av-when">${avWhen(avTs(n))}</span></div>
@@ -24843,9 +24851,74 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
         document.querySelectorAll('#av-ask button, #av-det .av-btn').forEach(b => b.disabled = false);
         avAskShow(); if (AV.open) avDetail(); avRender();
     };
+    // ── 25/12/2026 (Mat): richiesta NON autorizzata = avviso rosso all'interessato ──
+    // Le richieste con il «no» si leggono con una domanda a parte (sono poche): così l'avviso arriva anche se la
+    // richiesta è vecchia e non è più fra le ultime 60. Sul telefono resta l'elenco dei «no» già avvisati;
+    // la prima volta si segnano quelli di prima senza avvisare (niente arretrati).
+    const AV_NO_VALUES = ['no', 'rifiutata'];
+    const AV_REQ_OLD = {};   // esiti che il telefono conosceva all'apertura dell'app
+    const avNoKey = me => 'av_no_seen_v1_' + me;
+    function avNoSeen(me) { try { return JSON.parse(localStorage.getItem(avNoKey(me)) || 'null'); } catch (e) { return null; } }
+    function avNoAdd(id, r, me) {
+        const nid = 'esito_' + id + '_no', fd = x => new Date(x + 'T12:00').toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const tipo = (typeof RICHIESTE_TYPE_LABELS !== 'undefined' && RICHIESTE_TYPE_LABELS[r.type]) || String(r.type || 'Richiesta').replace(/_/g, ' ');
+        const per = !r.dateFrom ? '' : r.dateTo && r.dateTo !== r.dateFrom ? ` dal ${fd(r.dateFrom)} al ${fd(r.dateTo)}` : ` del ${fd(r.dateFrom)}`;
+        const title = 'Richiesta non autorizzata', what = tipo + per;
+        const detail = `La tua richiesta «${what}» non è stata autorizzata. Per chiarimenti fai riferimento al coordinatore.`;
+        notifHistory = notifHistory.filter(n => String(n.id) !== nid);   // rifiutata di nuovo dopo un ripensamento: vale l'ultima
+        notifHistory.unshift({ id: nid, ts: Date.now(), kind: 'esito_no', alert: 1, what, title, detail, text: `<b>${esc(title)}</b> — ${esc(detail)}`, read: false, archived: false, date: new Date().toLocaleString(), type: 'turno', owner: me, reqId: id });
+    }
+    function avNoOnSnap(docs) {
+        const me = (typeof prefOwner === 'function') ? prefOwner() : 'OSPITE'; if (me === 'OSPITE') return;
+        const mine = docs.map(d => ({ id: d.id, r: d.data() || {} })).filter(x => !x.r.obscured && avReqNorm(x.r.name) === avReqNorm(me));
+        const list = avNoSeen(me), old = AV_REQ_OLD[me] || avReqSeen(me) || {};
+        let n = 0;
+        mine.forEach(({ id, r }) => {
+            // primo giro con questa funzione: si avvisa solo se il telefono conosceva già la richiesta con un esito diverso
+            const fresh = list ? !list.includes(id) : (typeof old[id] === 'string' && !old[id].startsWith('no'));
+            if (fresh) { avNoAdd(id, r, me); n++; }
+        });
+        try { localStorage.setItem(avNoKey(me), JSON.stringify(mine.map(x => x.id))); } catch (e) {}
+        if (n) { saveNotifications(); updateBadge(); try { const m = document.getElementById('notif-center-modal'); if (m && m.classList.contains('open')) avRender(); } catch (e) {} }
+        avNoShow();
+    }
+    // finestra rossa: resta finché la persona non tocca «Ho capito», anche riaprendo l'app
+    const avNoOpen = () => { const me = prefOwner(); return notifHistory.filter(n => n.alert && !n.ack && !n.archived && n.owner === me); };
+    function avNoShow() {
+        const list = avNoOpen(); let el = document.getElementById('av-no');
+        if (!list.length) { if (el) el.classList.remove('open'); return; }
+        if (!document.getElementById('av-no-css')) {
+            const st = document.createElement('style'); st.id = 'av-no-css';
+            st.textContent = `#av-no{position:fixed;inset:0;z-index:100060;background:rgba(69,10,10,.72);display:none;align-items:center;justify-content:center;padding:18px;font-family:'Plus Jakarta Sans',system-ui,sans-serif}
+    #av-no.open{display:flex}
+    #av-no .an-card{background:var(--bg-card,#fff);color:var(--text-main,#0f172a);border-radius:20px;max-width:380px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 0 0 3px #dc2626,0 20px 50px rgba(0,0,0,.45);text-align:center}
+    #av-no .an-top{background:#dc2626;color:#fff;padding:20px 18px 16px}
+    #av-no .an-top .material-icons-round{font-size:46px;display:block;margin-bottom:6px}
+    #av-no h3{margin:0;font-size:1.2rem;font-weight:800;color:#fff}
+    #av-no .an-b{padding:16px 18px 18px}
+    #av-no .an-r{border:1px solid #ef4444;background:rgba(220,38,38,.08);border-radius:12px;padding:11px 12px;margin-bottom:8px;font-weight:800;font-size:.95rem;line-height:1.4}
+    #av-no p{margin:12px 0 0;font-size:.95rem;line-height:1.5}
+    #av-no button{width:100%;margin-top:16px;border:none;border-radius:12px;padding:14px;background:#dc2626;color:#fff;font:800 1rem 'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer}`;
+            document.head.appendChild(st);
+        }
+        if (!el) { el = document.createElement('div'); el.id = 'av-no'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-labelledby', 'av-no-t'); document.body.appendChild(el); }
+        const one = list.length === 1;
+        el.innerHTML = `<div class="an-card"><div class="an-top"><span class="material-icons-round">report</span><h3 id="av-no-t">${one ? 'Richiesta non autorizzata' : list.length + ' richieste non autorizzate'}</h3></div>
+            <div class="an-b">${list.map(n => `<div class="an-r">${esc(n.what)}</div>`).join('')}
+            <p>${one ? 'La tua richiesta non è stata autorizzata.' : 'Le tue richieste non sono state autorizzate.'} Per chiarimenti fai riferimento al coordinatore.</p>
+            <button onclick="avNoOk()">Ho capito</button></div></div>`;
+        const was = el.classList.contains('open'); el.classList.add('open');
+        if (!was) try { vibrate && vibrate(); } catch (e) {}
+    }
+    window.avNoOk = function () {
+        avNoOpen().forEach(n => { n.ack = 1; n.read = true; }); saveNotifications(); updateBadge(); avNoShow();
+        try { const m = document.getElementById('notif-center-modal'); if (m && m.classList.contains('open')) avRender(); } catch (e) {}
+    };
+    window.avNoOnSnap = avNoOnSnap;
     function avReqOnSnap(docs) {
         const me = (typeof prefOwner === 'function') ? prefOwner() : 'OSPITE'; if (me === 'OSPITE') return;
-        const old = avReqSeen(me), first = !old, seen = old || {}, popups = avAskScan(docs, me, seen, first);
+        const old = avReqSeen(me), first = !old, seen = old || {}; if (!AV_REQ_OLD[me]) AV_REQ_OLD[me] = { ...seen };
+        const popups = avAskScan(docs, me, seen, first);
         docs.forEach(d => {
             const r = d.data() || {}, id = d.id; if (r.obscured || avReqNorm(r.name) !== avReqNorm(me)) return;
             const v = avReqVerdict(r), ins = r.insertedInShifts ? 1 : 0, st = v + '|' + ins, was = seen[id];
@@ -24861,7 +24934,6 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
             };
             const what = tipo + (per ? ' · ' + per : '');
             if (v === 'ok' && wv !== 'ok') add('esito_ok', 'esito_' + id + '_ok', 'La tua richiesta è stata approvata', what, '✅');
-            if (v === 'no' && wv !== 'no') add('esito_no', 'esito_' + id + '_no', 'La tua richiesta è stata rifiutata', what, '❌');
             if (ins && wins !== '1') {
                 let done = false; try { done = !!localStorage.getItem('req_inserted_' + id); localStorage.setItem('req_inserted_' + id, '1'); } catch (e) {}
                 if (!done) add('esito_ok', 'ins_' + id, 'Richiesta inserita nei turni', what, '📅');
@@ -24876,17 +24948,24 @@ body.dark-mode .av-row.sel { background:rgba(96,165,250,.16); }
         try { showChangeAlert(popups); } catch (e) {}
     }
     window.avReqOnSnap = avReqOnSnap;
-    let avReqOn = false;
+    let avReqOn = false, avNoOn = false;
     function avReqListen() {
         if (avReqOn || typeof db === 'undefined' || typeof fbReady === 'undefined' || !fbReady || (typeof SERVER_MODE !== 'undefined' && SERVER_MODE)) return;
         if (typeof prefOwner !== 'function' || prefOwner() === 'OSPITE') return;
         avReqOn = true;
         const coll = typeof asProdCessioni === 'undefined' ? 'richieste_infermieri' : 'richieste_turni';
+        // il «no» si ascolta una volta sola; la copia offline può essere incompleta: conta solo la risposta di Firebase
+        if (!avNoOn) { avNoOn = true; avNoShow();
+            try { db.collection(coll).where('headNurseApproval', 'in', AV_NO_VALUES).onSnapshot({ includeMetadataChanges: true },
+                s => { if (!s.metadata.fromCache) avNoOnSnap(s.docs); }, e => { console.warn('Richieste non autorizzate non leggibili:', e); avNoOn = false; }); }
+            catch (e) { avNoOn = false; } }
         try { db.collection(coll).orderBy('timestamp', 'desc').limit(60).onSnapshot(   // stessa domanda di Automatiche e avvisi: Firebase la legge una volta sola
             snap => avReqOnSnap(snap.docs), e => { console.warn('Esiti richieste non leggibili:', e); avReqOn = false; }); }
         catch (e) { avReqOn = false; }
     }
-    setInterval(avReqListen, 5000); setTimeout(avReqListen, 3000);
+    // lo storico degli avvisi si carica durante l'avvio: la finestra rossa si riprova finché non compare
+    const avNoRetry = () => { const el = document.getElementById('av-no'); if (avNoOn && !(el && el.classList.contains('open')) && avNoOpen().length) avNoShow(); };
+    setInterval(() => { avReqListen(); avNoRetry(); }, 5000); setTimeout(avReqListen, 3000);
 
     // indietro del telefono / Esc: prima chiude il dettaglio o la selezione
     document.addEventListener('keydown', e => {

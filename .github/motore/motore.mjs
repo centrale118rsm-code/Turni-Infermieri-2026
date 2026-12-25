@@ -121,6 +121,14 @@ function buildMessages(X, old) {
       else out.push({ owner: '*coord*', title: 'Nuova richiesta dal portale', body: `${r.name || '—'}: ${r.type}${r.swapWith ? ' con ' + r.swapWith : ''}${when}`, tag: 'req-' + r.id });
     }
   }
+  // 3b. 25/12/2026 (Mat): la caposala ha detto no → avviso rosso a chi ha fatto la richiesta
+  if (old.refused && X.refused) {
+    const known = new Set(old.refused);
+    for (const r of X.refused.filter(r => !known.has(r.id))) {
+      const when = r.dateFrom ? (r.dateTo && r.dateTo !== r.dateFrom ? ` dal ${dayLabel(r.dateFrom)} al ${dayLabel(r.dateTo)}` : ` del ${dayLabel(r.dateFrom)}`) : '';
+      out.push({ owner: String(r.name).toUpperCase(), title: '🔴 Richiesta NON autorizzata', body: `${r.type}${when}: la tua richiesta non è stata autorizzata. Per chiarimenti fai riferimento al coordinatore.`, tag: 'no-' + r.id, alert: true });
+    }
+  }
   // 4. messaggi preparati dall'app (Mi offro, note e risposte): chiave = una volta sola,
   // "*all*" = tutti, "*coord*" = i coordinatori, exclude = chi l'ha scritto; quelli dello
   // stesso gruppo per la stessa persona arrivano insieme. Solo degli ultimi 3 giorni; al primo
@@ -166,7 +174,7 @@ async function sendAll(X, messages, state) {
     for (const [id, s] of targets) {
       if (dead.has(id)) continue;
       try {
-        await webpush.sendNotification(s.sub, JSON.stringify({ title: m.title, body: m.body, tag: m.tag, url: m.url || X.url }), { TTL: 6 * 3600, urgency: 'normal' });
+        await webpush.sendNotification(s.sub, JSON.stringify({ title: m.title, body: m.body, tag: m.tag, url: m.url || X.url, alert: m.alert || undefined }), { TTL: (m.alert ? 72 : 6) * 3600, urgency: m.alert ? 'high' : 'normal' });
         ok++;
       } catch (e) {
         if (e.statusCode === 404 || e.statusCode === 410) dead.add(id);
@@ -186,16 +194,17 @@ async function sendAll(X, messages, state) {
 // (serverExport() non va bene: rilegge richieste e impostazioni a ogni chiamata e lancia le Automatiche)
 const WATCH_INSTALL = () => {
   if (window.__mw) return;
-  const W = window.__mw = { req: '', prefs: '' };
+  const W = window.__mw = { req: '', no: '', prefs: '' };
   try {
     const coll = typeof AU_COLL !== 'undefined' ? AU_COLL : 'richieste_turni';
     db.collection(coll).orderBy('timestamp', 'desc').limit(60).onSnapshot(s => { W.req = s.docs.map(d => d.id).join(','); }, () => {});
+    db.collection(coll).where('headNurseApproval', 'in', ['no', 'rifiutata']).onSnapshot(s => { W.no = s.docs.map(d => d.id).sort().join(','); }, () => {});
   } catch (e) {}
   try { cfgRef('prefs').onSnapshot(d => { W.prefs = JSON.stringify(d.exists ? d.data() : {}); }, () => {}); } catch (e) {}
 };
 const FINGERPRINT = () => {
   const W = window.__mw || {};
-  return JSON.stringify([new Date().toDateString(), typeof finalData !== 'undefined' ? finalData : null, W.req, W.prefs]);
+  return JSON.stringify([new Date().toDateString(), typeof finalData !== 'undefined' ? finalData : null, W.req, W.no, W.prefs]);
 };
 
 async function watch(page) {
@@ -234,6 +243,8 @@ async function main() {
     log(`${X.team}: ${X.people.length} persone, oggi ${X.today}`);
     writeCalendars(X);
     const state = { schedule: X.schedule, reqIds: X.requests.map(r => r.id), sent: {}, msgInit: 1 };
+    const refused = X.refused ? X.refused.map(r => r.id) : old.refused;   // lettura non riuscita: resta l'elenco di prima
+    if (refused) state.refused = refused;
     const limit = Date.now() - 4 * 86400000;
     Object.entries(old.sent || {}).forEach(([k, t]) => { if (t > limit) state.sent[k] = t; });
     let dead = [];
