@@ -2983,6 +2983,11 @@
         .wh-result span { display:block; font-size:0.8rem; font-weight:700; opacity:0.92; margin-top:3px; }
         .wh-result.auto { background:linear-gradient(135deg,#2563eb,#7c3aed); box-shadow:0 14px 30px -14px rgba(37,99,235,0.8); }
         @keyframes whPop { from { transform:scale(0.85); opacity:0; } to { transform:none; opacity:1; } }
+        .wh-eq { width:100%; max-width:420px; margin:6px 0 10px; } .wh-eq:empty { display:none; }
+        .wh-eq table { width:100%; border-collapse:collapse; font-size:0.8rem; font-weight:700; color:var(--text-main); }
+        .wh-eq th { font-size:0.68rem; font-weight:800; color:var(--text-sec); } .wh-eq th, .wh-eq td { padding:6px 4px; height:auto; text-align:center; border:0; border-bottom:1px solid var(--border); }
+        .wh-eq th:first-child, .wh-eq td:first-child { text-align:left; } .wh-eq .cur { background:rgba(249,115,22,0.12); }
+        .wh-eq tr.out { opacity:0.5; } .wh-eq p { margin:8px 0 0; font-size:0.74rem; font-weight:600; color:var(--text-sec); text-align:center; }
         .wh-confetti { position:absolute; inset:-20px; pointer-events:none; overflow:visible; z-index:7; }
         .wh-confetti i { position:absolute; top:40%; width:8px; height:12px; border-radius:2px; opacity:0; animation:whFall 1.9s cubic-bezier(0.2,0.7,0.4,1) forwards; }
         @keyframes whFall { 0% { opacity:1; transform:translate(0,0) rotate(0); } 100% { opacity:0; transform:translate(var(--dx), var(--dy)) rotate(var(--rot)); } }
@@ -6001,7 +6006,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
                         <div class="wm-icon"><span class="material-icons-round">schedule</span></div>
                         <div>
                             <div class="wm-title">Smista le fasce orarie</div>
-                            <div class="wm-desc">Inserisci solo l'orario di inizio (la fine è sempre le 06:30): la ruota divide il turno in 3 fasce e assegna a caso chi tocca per ognuna.</div>
+                            <div class="wm-desc">Inserisci solo l'orario di inizio (la fine è sempre le 06:30): la ruota divide il turno in 3 fasce e le assegna, con più probabilità a chi quella fascia l'ha fatta di meno.</div>
                         </div>
                     </div>
                     <div class="wheel-mode-card mode-b" onclick="chooseWheelMode('random')">
@@ -6043,6 +6048,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
                         <button class="wh-hub" id="wh-hub" onclick="doSpin()" aria-label="Gira la ruota"><span class="material-icons-round">casino</span><b>GIRA</b></button>
                     </div>
                     <div class="wh-result" id="wh-result"></div>
+                    <div class="wh-eq" id="wh-eq"></div>
                 </div>
                 <button class="btn-spin" id="wheel-spin-btn" onclick="doSpin()">GIRA LA RUOTA!</button>
                 <div id="wheel-assign-list" class="wheel-assign-list"></div>
@@ -21354,6 +21360,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         vibrate(); wheelMode = mode; hideAllWheelSteps();
         if(mode === 'slots') {
             document.getElementById('wheel-step-3-slots').style.display = 'block';
+            whHistP = whLoadHist();   // si legge mentre si sceglie l'orario
         } else {
             whFreshRun();
             wheelNamesOnWheel = wheelSelectedNurses.slice();
@@ -21389,6 +21396,12 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     }
     async function startSlotWheel() {
         vibrate();
+        const go = document.getElementById('wheel-slots-start-btn'); if(go.disabled) return;
+        go.disabled = true;
+        whHist = await Promise.race([whHistP, new Promise(r => setTimeout(() => r(null), 3000))]);
+        go.disabled = false;
+        if(wheelMode !== 'slots' || document.getElementById('wheel-step-3-slots').style.display === 'none') return;   // nel frattempo è tornato indietro
+        whPlan = whHist ? whMakePlan(wheelSelectedNurses, whHist, wheelSlots.length) : null;
         whFreshRun();
         wheelSlotPool = shuffleArr(wheelSelectedNurses); wheelAssignments = []; wheelCurrentSlotIdx = 0;
         wheelNamesOnWheel = wheelSlotPool.slice();
@@ -21399,13 +21412,97 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         renderWheelGraphic(wheelNamesOnWheel);
     }
 
-    let wheelExpandedSegments = [];
+    // ── EQUITÀ DELLE FASCE (26/12/2026, Mat) ────────────────────────────────
+    // La ruota ricorda quante volte ognuno ha già avuto la prima fascia, la mezza e l'ultima (campo
+    // "wheelLog" delle sessioni) e dà spicchi più larghi a chi quella fascia l'ha fatta di meno.
+    // Si pesa l'ordine completo delle tre fasce, così è giusta anche l'ultima, che va a chi rimane.
+    const WH_EQ_FORZA = 0.5;   // quanto conta una fascia fatta in più o in meno (0 = puro caso)
+    const WH_EQ_CASO = 0.1;    // parte sempre a caso: nessuno è mai escluso né sicuro
+    let whHist = null, whHistP = null, whPlan = null;
+    const whKey = n => String(n || '').trim().toUpperCase();
+    // posizione della fascia dagli orari ("00:30 - 02:30"): 0 prima, 1 mezza, 2 ultima (finisce sempre 06:30)
+    function whBandOf(slot) {
+        const m = /(\d\d):(\d\d)\s*-\s*(\d\d):(\d\d)/.exec(slot || ''); if(!m) return -1;
+        const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4], len = (b - a + 1440) % 1440;
+        let left = (390 - b + 1440) % 1440; if(left > 1430) left = 0;
+        const i = len ? Math.max(0, Math.min(2, 2 - Math.round(left / len))) : -1;
+        const start = (a - Math.max(0, i) * len + 2880) % 1440;
+        return start > 395 && start < 1110 ? -1 : i;   // inizio di giorno (es. le 13:00 già scritte): prova, non una notte
+    }
+    const whNight = t => new Date(t - 432e5).toDateString();   // la notte va da mezzogiorno a mezzogiorno
+    // logs = un wheelLog per sessione → { NOME: [prime, mezze, ultime] }. Se nella stessa notte la ruota è
+    // stata rigirata vale solo l'ultima estrazione completa; quella di stanotte del gruppo non conta ancora.
+    function whCount(logs, group, now) {
+        const draws = [], nights = {}, out = {}, mine = new Set((group || []).map(whKey)), tonight = whNight(now);
+        logs.forEach(log => { let cur = null;
+            (log || []).filter(w => w && w.winner && w.mode === 'slots').sort((a, b) => a.t - b.t).forEach(w => {
+                const i = whBandOf(w.slot); if(i < 0) { cur = null; return; }
+                if(!cur || i === 0 || cur.b[i] || w.t - cur.t > 6e5) draws.push(cur = { t: w.t, b: [null, null, null] });
+                cur.b[i] = whKey(w.winner); cur.t = w.t;
+            });
+        });
+        const full = d => d.b.every(Boolean);
+        draws.sort((a, b) => a.t - b.t).forEach(d => {
+            const k = whNight(d.t), L = nights[k] = nights[k] || [], same = L.filter(e => e.b.some(n => n && d.b.includes(n)));
+            if(!full(d) && same.some(full)) return;
+            nights[k] = L.filter(e => !same.includes(e)).concat(d);
+        });
+        Object.keys(nights).forEach(k => nights[k].forEach(d => {
+            if(k === tonight && d.b.some(n => mine.has(n))) return;
+            d.b.forEach((n, i) => { if(n) (out[n] = out[n] || [0, 0, 0])[i]++; });
+        }));
+        return out;
+    }
+    // storia delle estrazioni; null = non disponibile (senza rete): la ruota gira a caso e lo dice
+    async function whLoadHist() {
+        try {
+            if(!fbReady) return null;
+            const col = typeof asSessRef === 'function' ? asSessRef() : db.collection('infermieri26_accessi');
+            const q = await col.where('wheelSpins', '>', 0).get();
+            if(q.metadata && q.metadata.fromCache) return null;
+            return whCount(q.docs.map(d => d.data()).filter(s => !/Headless/i.test(s.userAgent || '')).map(s => s.wheelLog), wheelSelectedNurses, Date.now());
+        } catch(e) { console.warn('Storia della ruota:', e && e.code); return null; }
+    }
+    // tutti gli ordini possibili delle fasce, ognuno con la sua probabilità
+    function whMakePlan(people, hist, bands) {
+        const over = {}, plan = [];
+        people.forEach(n => { const c = hist[whKey(n)] || [0, 0, 0], avg = (c[0] + c[1] + c[2]) / 3; over[n] = c.map(x => x - avg); });
+        const walk = (seq, pool, e) => {
+            if(seq.length === bands) { plan.push({ seq, w: Math.exp(-WH_EQ_FORZA * e) }); return; }
+            (pool.length ? pool : people).forEach(n => walk(seq.concat(n), (pool.length ? pool : people).filter(x => x !== n), e + over[n][seq.length]));
+        };
+        walk([], people, 0);
+        const sum = plan.reduce((a, x) => a + x.w, 0);
+        plan.forEach(x => { x.p = (1 - WH_EQ_CASO) * x.w / sum + WH_EQ_CASO / plan.length; });
+        return plan;
+    }
+    // probabilità di ognuno per la fascia in corso, visto chi è già uscito
+    function whProbs(names) {
+        const even = names.map(() => 1 / names.length);
+        if(wheelMode !== 'slots' || !whPlan) return even;
+        const k = wheelCurrentSlotIdx, left = whPlan.filter(x => wheelAssignments.every((a, i) => x.seq[i] === a.name));
+        const p = names.map(n => left.reduce((s, x) => s + (x.seq[k] === n ? x.p : 0), 0)), tot = p.reduce((a, b) => a + b, 0);
+        return tot > 0 ? p.map(x => x / tot) : even;
+    }
+    // tabella sotto la ruota: quante volte ognuno ha fatto ogni fascia e che probabilità ha adesso
+    function whEquityBox(names) {
+        const box = document.getElementById('wh-eq'); if(!box) return;
+        if(wheelMode !== 'slots' || wheelCurrentSlotIdx >= wheelSlots.length) { box.innerHTML = ''; return; }
+        if(!whPlan) { box.innerHTML = '<p>Non riesco a leggere le fasce già fatte: stavolta la ruota gira a caso, uguale per tutti.</p>'; return; }
+        const pr = whProbs(names), k = wheelCurrentSlotIdx, cur = i => i === k ? ' class="cur"' : '';
+        box.innerHTML = `<table><tr><th>Già fatte</th>${['Prima', 'Mezza', 'Ultima'].map((x, i) => `<th${cur(i)}>${x}</th>`).join('')}<th>Adesso</th></tr>
+            ${wheelSelectedNurses.map(n => { const c = whHist[whKey(n)] || [0, 0, 0], j = names.indexOf(n);
+                return `<tr${j < 0 ? ' class="out"' : ''}><td>${esc(n)}</td>${c.map((x, i) => `<td${cur(i)}>${x}</td>`).join('')}<td><b>${j < 0 ? 'fatto' : Math.round(pr[j] * 100) + '%'}</b></td></tr>`; }).join('')}</table>
+            <p>Chi una fascia l'ha fatta di meno ha lo spicchio più largo.</p>`;
+    }
+
+    let wheelExpandedSegments = [], wheelSegEnds = [];   // nome e angolo finale di ogni spicchio
 
     function buildWheelLayout(uniqueNames) {
         if(!uniqueNames || uniqueNames.length === 0) return [];
         const targetTotal = 10;
         let repeat = Math.max(2, Math.round(targetTotal/uniqueNames.length));
-        if(uniqueNames.length > 6) repeat = 2;
+        if(uniqueNames.length > 6 || (wheelMode === 'slots' && whPlan)) repeat = 2;   // con l'equità gli spicchi sono di larghezza diversa: meglio pochi e leggibili
         const segments = [];
         for(let r = 0; r < repeat; r++) { uniqueNames.forEach(nm => segments.push(nm)); }
         return segments;
@@ -21414,10 +21511,12 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     function buildWheelSVG(uniqueNames) {
         const segments = buildWheelLayout(uniqueNames);
         wheelExpandedSegments = segments;
-        const n = segments.length, seg = 360/n, cx=150, cy=150, r=150; let paths = '';
+        const n = segments.length, cx=150, cy=150, r=150; let paths = '', at = 0;
+        const probs = whProbs(uniqueNames), widths = segments.map(nm => 360 * probs[uniqueNames.indexOf(nm)] * uniqueNames.length / n);
+        wheelSegEnds = widths.map(w => at += w); wheelSegEnds[n - 1] = 360;
         const fontSize = n > 14 ? 11 : n > 10 ? 12.5 : n > 6 ? 14.5 : 17;
         segments.forEach((name, i) => {
-            const start = -90 + i*seg, end = -90 + (i+1)*seg;
+            const seg = widths[i], end = -90 + wheelSegEnds[i], start = end - seg;
             const sr = start*Math.PI/180, er = end*Math.PI/180;
             const x1 = cx + r*Math.cos(sr), y1 = cy + r*Math.sin(sr);
             const x2 = cx + r*Math.cos(er), y2 = cy + r*Math.sin(er);
@@ -21427,7 +21526,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             const textRadius = r * 0.66;
             let label = name.length > 14 ? name.substring(0,13) + '…' : name;
             paths += n === 1 ? `<circle class="wh-seg" data-i="0" cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/>` : `<path class="wh-seg" data-i="${i}" d="M${cx},${cy} L${x1.toFixed(2)},${y1.toFixed(2)} A${r},${r} 0 ${largeArc} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${color}" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/>`;
-            paths += `<text x="${textRadius.toFixed(2)}" y="0" transform="translate(${cx},${cy}) rotate(${mid.toFixed(2)})" fill="#fff" font-size="${fontSize}" font-weight="800" text-anchor="middle" dominant-baseline="middle" font-family="'Plus Jakarta Sans',sans-serif" style="letter-spacing:0.3px;paint-order:stroke;stroke:rgba(0,0,0,0.28);stroke-width:2.5px;">${label}</text>`;
+            paths += `<text x="${textRadius.toFixed(2)}" y="0" transform="translate(${cx},${cy}) rotate(${mid.toFixed(2)})" fill="#fff" font-size="${Math.min(fontSize, seg * 1.5, 140 / label.length).toFixed(1)}" font-weight="800" text-anchor="middle" dominant-baseline="middle" font-family="'Plus Jakarta Sans',sans-serif" style="letter-spacing:0.3px;paint-order:stroke;stroke:rgba(0,0,0,0.28);stroke-width:2.5px;">${label}</text>`;
         });
         // luce e ombra sopra gli spicchi: la ruota sembra in rilievo
         const shade = `<defs><radialGradient id="whShade" cx="50%" cy="38%" r="62%"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="0.55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.28"/></radialGradient></defs>`;
@@ -21438,7 +21537,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const holder = document.getElementById('wheel-svg-holder');
         whAngle = 0; holder.style.transform = 'rotate(0deg)';
         holder.innerHTML = buildWheelSVG(names);
-        whLights(); whProgress();
+        whLights(); whProgress(); whEquityBox(names);
         const res = document.getElementById('wh-result'); if(res && !keepResult) { res.className = 'wh-result'; res.innerHTML = ''; }
         const hub = document.getElementById('wh-hub'); if(hub) hub.disabled = false;
     }
@@ -21481,7 +21580,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
 
     // Il giro è animato a mano (requestAnimationFrame): gira anche in modalità leggera e su iPhone,
     // dove le transizioni CSS sono spente. Il puntatore scatta a ogni spicchio, con il suo "tic".
-    function doSpin(forced) {
+    function doSpin() {
         if(wheelSpinning) return;
         const segments = wheelExpandedSegments;
         if(!segments || segments.length === 0) return;
@@ -21492,21 +21591,23 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const res = document.getElementById('wh-result'); if(res) { res.className = 'wh-result'; res.innerHTML = ''; }
         document.querySelectorAll('#wheel-svg-holder .wh-win').forEach(x => x.classList.remove('wh-win'));
         const holder = document.getElementById('wheel-svg-holder'), pointer = document.getElementById('wh-pointer'), wheel = document.getElementById('wh-wheel');
-        const total = segments.length, seg = 360 / total;
-        const forcedIdx = forced === undefined ? [] : segments.map((n, i) => n === forced ? i : -1).filter(i => i >= 0);
-        const winnerIndex = Math.floor(Math.random() * total), winnerName = segments[winnerIndex];
+        // esce lo spicchio dove cade un punto a caso del cerchio: chi ha più spazio ha più probabilità
+        const segAt = deg => { const i = wheelSegEnds.findIndex(e => deg < e); return i < 0 ? segments.length - 1 : i; };
+        const winnerIndex = segAt(Math.random() * 360), winnerName = segments[winnerIndex];
+        const segStart = winnerIndex ? wheelSegEnds[winnerIndex - 1] : 0, seg = wheelSegEnds[winnerIndex] - segStart;
         // si ferma in un punto a caso dentro lo spicchio (non sempre al centro)
         const within = seg * (0.18 + Math.random() * 0.64);
-        const start = whAngle, targetMod = (360 - (winnerIndex * seg + within) % 360) % 360;
+        const start = whAngle, targetMod = (360 - (segStart + within) % 360) % 360;
         const target = start - (start % 360) + 360 * (6 + Math.floor(Math.random() * 3)) + targetMod;
         const dur = 5200 + Math.random() * 900, t0 = performance.now();
         const ease = t => 1 - Math.pow(1 - t, 4);
-        let lastSeg = Math.floor(start / seg), kick = 0;
+        const under = a => segAt((360 - a % 360) % 360);   // spicchio sotto il puntatore
+        let lastSeg = under(start), kick = 0;
         if(wheel) wheel.classList.add('spinning');
         const frame = now => {
             const t = Math.min(1, (now - t0) / dur), a = start + (target - start) * ease(t);
             holder.style.transform = `rotate(${a.toFixed(2)}deg)`;
-            const sNow = Math.floor(a / seg);
+            const sNow = under(a);
             if(sNow !== lastSeg) { lastSeg = sNow; kick = 1; wheelTickSound(); }
             kick *= 0.8; if(pointer) pointer.style.transform = `rotate(${(-22 * kick).toFixed(1)}deg)`;
             if(t < 1) { requestAnimationFrame(frame); return; }
@@ -21532,6 +21633,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             wheelCurrentSlotIdx++;
             whProgress(); renderWheelAssignList();
             if(wheelCurrentSlotIdx >= wheelSlots.length) {
+                whEquityBox([]);
                 document.getElementById('wheel-spin-btn').style.display = 'none';
                 document.getElementById('wheel-current-slot-label').style.display = 'none';
                 document.getElementById('wheel-done-banner').style.display = 'block';
@@ -23967,7 +24069,7 @@ function openDerby() {
         sub:'Estrai a sorte chi tocca.',
         steps:['<b>' + mp('wheel') + '</b>.',
             '<b>Chi partecipa?</b> Spunta almeno 2 colleghi e tocca <b>AVANTI</b>.',
-            'Scegli: <b>Smista le fasce orarie</b> (metti l’ora d’inizio, la fine è sempre alle 06:30: il turno si divide in 3 fasce uguali e la ruota assegna chi tocca) oppure <b>Estrazione a caso, per ridere</b>.',
+            'Scegli: <b>Smista le fasce orarie</b> (metti l’ora d’inizio, la fine è sempre alle 06:30: il turno si divide in 3 fasce uguali e la ruota assegna chi tocca, dando spicchi più larghi a chi quella fascia l’ha fatta di meno) oppure <b>Estrazione a caso, per ridere</b>.',
             'Tocca <b>GIRA</b> e scopri chi ha scelto la sfiga!'],
         anim:[MENU(['svago', 'wheel'], 0), SCR({ title:'La ruota della sfiga', icon:'casino', col:'#db2777', st:1, say:'Chi partecipa?', body:[{ opts:['ANNA', 'LUCA', 'SARA', 'MARCO'], on:[0, 1, 3], sq:true }, { btn:'AVANTI', ic:'arrow_forward', hit:true }] }),
             SCR({ title:'La ruota della sfiga', icon:'casino', col:'#db2777', st:2, say:'Fasce orarie o per ridere', body:[row('schedule', 'Smista le fasce orarie', 'Il turno diviso in 3 fasce', '#2563eb'), row('theater_comedy', 'Estrazione a caso, per ridere', 'Con battuta finale', '#db2777', { hit:true })] }),
