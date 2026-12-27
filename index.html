@@ -7039,6 +7039,8 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         }
         if(r.blocked) { acctBad('Account bloccato: chiedi al coordinatore'); return; }
         if(r.h) { if(await acctHash(t, n, pw) === r.h) acctFinish({ team: t, name: n }); else acctBad('Password sbagliata'); return; }
+        // 27/12/2026: perse le password di tutti, la 118 vale solo se il coordinatore la riattiva (Portale Admin › Riporta a 118)
+        if(pw === ACCT_FIRST_PW && !r.resetAt) { acctBad('La password provvisoria non è attiva: chiedi al coordinatore di riattivarla'); return; }
         if(pw === ACCT_FIRST_PW) { vibrate(); acctSetPwMode('new'); setTimeout(() => document.getElementById('acct-pw').focus(), 60); return; }
         acctBad('Password sbagliata');
     }
@@ -7573,7 +7575,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             // senza rete un documento che manca dalla copia sul dispositivo non vuol dire che non esista: niente copia iniziale
             if(!doc.exists) { if(!doc.metadata.fromCache) settingsMissing(); return; }   // mai ricrearle da qui (27/12/2026)
             const data = doc.data();
-            if(!doc.metadata.fromCache) snapSettingsOk = true;
+            if(doc.metadata.fromCache) oldSettingsKeep(data); else { snapSettingsOk = true; oldSettingsSend(); }
             if(!SERVER_MODE) acctApply(data[ACCT_FIELD] || null, doc.metadata.fromCache);
             if(!SERVER_MODE && !doc.metadata.fromCache) gateApply(data[GATE_FIELD] || null);
             else if(!SERVER_MODE && data[GATE_FIELD]) gateApply(data[GATE_FIELD]);
@@ -16812,6 +16814,21 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(SERVER_MODE || appBooted) return;
         try { if(sessionStorage.getItem('settings_missing')) return; sessionStorage.setItem('settings_missing', '1'); } catch(e) { return; }
         setTimeout(() => location.reload(), 1500);
+    }
+    // 27/12/2026: chi non apriva l'app da prima delle 14:51 ha ancora in memoria le impostazioni perse (password, colori, minimi…).
+    // Se ne mette da parte una copia in un documento a parte: le impostazioni vere non si toccano da qui.
+    let oldSettings = null;
+    function oldSettingsKeep(d) {
+        if(SERVER_MODE || oldSettings || !d || d.copiedFromSharedAt === '2026-12-27T13:51:40.128Z') return;
+        if(!/"h":"[0-9a-f]{64}"/.test(JSON.stringify((d[ACCT_FIELD] || {}).inf || {}))) return;
+        oldSettings = JSON.stringify(d);
+    }
+    function oldSettingsSend() {
+        if(!oldSettings || !fbAuth.currentUser) return;
+        try { if(localStorage.getItem('old_settings_2712')) return; } catch(e) {}
+        const data = oldSettings; oldSettings = null;
+        cfgRef('snap_recupero2712_' + fbAuth.currentUser.uid).set({ kind: 'recupero-2712', createdAt: new Date().toISOString(), size: data.length, data })
+            .then(() => { try { localStorage.setItem('old_settings_2712', '1'); } catch(e) {} }).catch(e => console.warn('Copia delle vecchie impostazioni:', e && e.code));
     }
     // La squadra è arrivata davvero? Senza elenco base niente tabella, saldi, copie di sicurezza o anno nuovo.
     function teamLoaded() { return (operatorConfig.baseNames || []).length > 0; }
