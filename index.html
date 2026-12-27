@@ -6898,6 +6898,10 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             .finally(() => { setTimeout(() => { acctSrvP = null; }, 3000); });
         return acctSrvP;
     }
+    // 27/12/2026: i codici familiari sono andati persi per un guasto (14:51). I telefoni entrati PRIMA con un codice valido
+    // restano collegati fino al 10 gennaio anche se il codice registrato è cambiato; bloccati e tolti escono comunque.
+    const FAM_LOST = '2026-12-27T13:51:40Z', FAM_KEEP_UNTIL = '2027-01-11';
+    function famKept(a, r) { return !!a.famAt && a.famAt < FAM_LOST && (!r.fam || r.fam.at > FAM_LOST) && new Date().toISOString() < FAM_KEEP_UNTIL; }
     function acctApply(map, fromCache) {
         if(!ACCT_ENABLED || SERVER_MODE) return;
         acctReg = (map && typeof map === 'object') ? map : {};
@@ -6905,7 +6909,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(!fromCache) {
             acctLoaded = true;
             const a = acctRead(), k = acctKind(a);
-            if(k === 'fam') { const r = acctRec(a.team, a.famOf); if(r.blocked || !r.fam || r.fam.at !== a.famAt) { acctLogout('fam'); return; } }
+            if(k === 'fam') { const r = acctRec(a.team, a.famOf); if(r.blocked || ((!r.fam || r.fam.at !== a.famAt) && !famKept(a, r))) { acctLogout('fam'); return; } }
             else if((k === 'own' || k === 'other') && a.team !== 'all') { if(acctRec(a.team, a.name).blocked) { acctLogout('blocked'); return; } }
             acctRosterSync(); acctLinkPrep(); acctTryHandoff(); acctRegisterDevice(); famEnsureMine();
         }
@@ -7143,11 +7147,12 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         await acctRegRef().update(...args);
     }
     let famEnsureBusy = false;
+    const oldFam = {};   // 27/12/2026: codici di prima del guasto, se questo telefono li ha ancora in memoria: si rimettono quelli
     // ogni operatore deve avere il suo codice: chi non ce l'ha lo riceve (lo fa l'app dell'operatore stesso o l'area admin)
     async function famEnsure(names) {
         if(famEnsureBusy || !acctLoaded || !acctRegOk()) return 0;
         const used = famAllCodes(), todo = [];
-        names.forEach(n => { if(!n || ACCT_PW_NAMES.includes(n) || ACCT_EXTRA_NAMES.includes(n) || famCodeOf(ACCT_TEAM, n) || acctRec(ACCT_TEAM, n).blocked) return; const c = famNewCode(used); used.push(c); todo.push([ACCT_TEAM, n, c, false]); });
+        names.forEach(n => { if(!n || ACCT_PW_NAMES.includes(n) || ACCT_EXTRA_NAMES.includes(n) || famCodeOf(ACCT_TEAM, n) || acctRec(ACCT_TEAM, n).blocked) return; const c = oldFam[n] && !used.includes(oldFam[n]) ? oldFam[n] : famNewCode(used); used.push(c); todo.push([ACCT_TEAM, n, c, false]); });
         if(!todo.length) return 0;
         famEnsureBusy = true;
         try { await famSaveMany(todo); return todo.length; } finally { famEnsureBusy = false; }
@@ -16822,6 +16827,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(SERVER_MODE || oldSettings || !d || d.copiedFromSharedAt === '2026-12-27T13:51:40.128Z') return;
         if(!/"h":"[0-9a-f]{64}"/.test(JSON.stringify((d[ACCT_FIELD] || {}).inf || {}))) return;
         oldSettings = JSON.stringify(d);
+        const m = d[ACCT_FIELD].inf; Object.keys(m).forEach(n => { const c = m[n] && m[n].fam && m[n].fam.c; if(/^\d{6}$/.test(String(c || ''))) oldFam[n] = String(c); });
     }
     function oldSettingsSend() {
         if(!oldSettings || !fbAuth.currentUser) return;
