@@ -5860,6 +5860,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
                 <button class="cc-btn" id="ces-hdr" onclick="edHdrToggle()" title="Nascondi la barra in alto"><span class="msym">expand_less</span><span>Barra in alto</span></button>
             </div>
         </div>
+        <button class="cc-btn" id="ces-later" onclick="sospPut()" title="Metti in sospeso le modifiche e prosegui il lavoro più tardi: le vede solo il coordinatore"><span class="msym">schedule</span><span class="sosp-l">Prosegui più tardi</span><span class="sosp-s">Più tardi</span></button>
         <button class="cc-btn primary" id="ces-save" onclick="coordConfirmChanges()"><span class="msym">save</span>Salva</button>
         <button class="cc-btn" onclick="exitCoordEdit()">Esci</button>
     </div>
@@ -16937,7 +16938,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(!(await coordResolveConflicts())) return false;
         const changes = [...pendingKeySet()].map(k => ({ key: k, prev: (coordEditBaseline || {})[k] || null, next: manualOverrides[k] || null }));
         const rep = repBuildPayload();
-        if(!changes.length && !rep) { ccToast('Non ci sono modifiche da salvare.'); return true; }
+        if(!changes.length && !rep) { if(sospTs) sospClear(); ccToast('Non ci sono modifiche da salvare.'); return true; }
         if(!fbReady) { ccToast('Firebase non disponibile: le modifiche restano su questo dispositivo.', true); return false; }
         if(netBlockWrite('Senza rete i turni non si salvano: le modifiche restano qui, salvale appena torna la connessione.')) { draftSaveNow(); return false; }
         vibrate(); saveInFlight = true; ccToast('Salvataggio in corso…');
@@ -16987,10 +16988,10 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             const pend = [...pendingKeySet()];
             if(!pend.length && !repPendingCount()) { localStorage.removeItem(draftKey()); return; }
             const cells = {}; pend.forEach(k => { cells[k] = manualOverrides[k] || null; });
-            localStorage.setItem(draftKey(), JSON.stringify({ ts: Date.now(), cells, turni: repTurniEdits, cessioni: repCessioniEdits }));
+            localStorage.setItem(draftKey(), JSON.stringify({ ts: Date.now(), cells, turni: repTurniEdits, cessioni: repCessioniEdits, sosp: sospTs }));
         } catch(e) {}
     }
-    function draftClear() { try { localStorage.removeItem(draftKey()); } catch(e) {} }
+    function draftClear() { try { localStorage.removeItem(draftKey()); } catch(e) {} sospClear(); }   // salvato o scartato: via anche il lavoro in sospeso ripreso qui
     function draftRead() { try { return JSON.parse(localStorage.getItem(draftKey()) || 'null'); } catch(e) { return null; } }
     let draftOffered = false;
     async function draftOfferRestore() {
@@ -17009,7 +17010,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(choice !== 'yes') return;
         diff.forEach(k => setOrDel(manualOverrides, k, cells[k]));
         Object.assign(repTurniEdits, d.turni || {}); Object.assign(repCessioniEdits, d.cessioni || {}); repInvalidate();
-        afterCoordChange(); ccToast('Modifiche riprese: controllale e premi Salva.');
+        afterCoordChange(); ccToast('Modifiche riprese: controllale e premi Salva.'); return true;
     }
     window.addEventListener('beforeunload', e => {
         if(typeof pendingChangesCount === 'function' && pendingChangesCount() > 0) { draftSaveNow(); e.preventDefault(); e.returnValue = ''; }
@@ -17672,7 +17673,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     }
     async function coordExitFromHeader() {
         vibrate();
-        if(coordEditModeActive) { if(!(await exitCoordEdit(true))) return; }
+        if(coordEditModeActive || pendingChangesCount()) { if(!(await exitCoordEdit(true))) return; }
         coordSessionSet(false);
         const cc = document.getElementById('coord-console');
         if(cc && cc.classList.contains('open')) closeCoordConsole();
@@ -17807,6 +17808,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         document.getElementById('cc-login').classList.remove('show');
         document.getElementById('cc-app').classList.add('show');
         ccGo(section || 'panoramica');
+        sospRefresh();
         setTimeout(chkMaybeAuto, 600);   // se nei turni c'è qualcosa che non torna, la finestra si apre da sola (una volta per sessione)
     }
     async function coordLogin(e) {
@@ -17825,7 +17827,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     async function coordLogout() {
         const ok = await ccConfirm('Uscire dall\u2019area coordinatore?', 'Per rientrare servirà di nuovo la password.', 'Esci', 'solid-danger');
         if(!ok) return;
-        if(coordEditModeActive) { if(!(await exitCoordEdit(true))) return; }
+        if(coordEditModeActive || pendingChangesCount()) { if(!(await exitCoordEdit(true))) return; }
         coordSessionSet(false);
         showConsoleLogin();
     }
@@ -17892,7 +17894,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     function ccUpdateNavCounts() {
         updateYearUi();
         const s = document.getElementById('cc-count-sync'); if(s) { const n = 0; s.textContent = n ? n : ''; }
-        const p = document.getElementById('cc-count-pending'); if(p) { const n = pendingChangesCount(); p.textContent = n ? n : ''; }
+        const p = document.getElementById('cc-count-pending'); if(p) { const n = pendingChangesCount() || (typeof sospWaiting === 'function' && sospWaiting() ? sospInfo.n : 0); p.textContent = n ? n : ''; }
         const rq = document.getElementById('cc-count-req'); if(rq) { const n = auTodo().length; rq.textContent = n ? n : ''; }
         if(document.getElementById('cc-count-chk')) { clearTimeout(chkCountTimer); chkCountTimer = setTimeout(() => { const run = () => { const k = document.getElementById('cc-count-chk'); if(!k) return; const n = isViewingArchive() ? 0 : chkOpenCount(); k.textContent = n ? n : ''; }; window.requestIdleCallback ? requestIdleCallback(run, { timeout: 2000 }) : run(); }, 300); }
     }
@@ -18106,7 +18108,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const pending = pendingChangesCount();
         const hiddenOps = drivers.filter(d => d.hidden && !d.test);
         const todo = [];
-        if(pending) todo.push(`<li><span class="msym" style="color:var(--cc-warn)">edit_note</span><span class="cc-grow">${pending} ${pending===1?'modifica non salvata':'modifiche non salvate'}<small>Visibili solo su questo dispositivo finché non salvi.</small></span><button class="cc-btn sm primary" onclick="coordConfirmChanges()">Salva</button></li>`);
+        if(pending) todo.push(`<li><span class="msym" style="color:var(--cc-warn)">edit_note</span><span class="cc-grow">${pending} ${pending===1?'modifica non salvata':'modifiche non salvate'}<small>Visibili solo su questo dispositivo finché non salvi.</small></span><button class="cc-btn sm" onclick="sospPut()">Più tardi</button><button class="cc-btn sm primary" onclick="coordConfirmChanges()">Salva</button></li>`);
         const chkN = isViewingArchive() ? 0 : chkOpenCount(), reqN = auTodo().length;
         if(chkN) todo.push(`<li><span class="msym" style="color:var(--cc-warn)">fact_check</span><span class="cc-grow">${chkN} ${chkN===1?'casella da controllare':'caselle da controllare'}<small>Qualcosa nei turni o nei conteggi non torna.</small></span><button class="cc-btn sm" onclick="chkOpen()">Guarda</button></li>`);
         if(reqN) todo.push(`<li><span class="msym" style="color:var(--cc-warn)">task_alt</span><span class="cc-grow">${reqN} ${reqN===1?'richiesta da inserire':'richieste da inserire'}</span><button class="cc-btn sm" onclick="auTab='attesa';ccGo('automatiche')">Apri</button></li>`);
@@ -18117,7 +18119,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         });
         const todoHtml = todo.length ? `<ul class="cc-list">${todo.join('')}</ul>` : `<div class="cc-empty"><span class="msym">done_all</span>Niente in sospeso.</div>`;
 
-        main.innerHTML = `
+        main.innerHTML = `${sospBox()}
             <div class="cc-board-head">
                 <div class="cc-board-date">${rel}<small>${esc(dateTxt)}</small></div>
                 <button class="cc-icon-btn" onclick="ccBoardShift(-1)" title="Giorno precedente" aria-label="Giorno precedente"><span class="msym">chevron_left</span></button>
@@ -18135,12 +18137,12 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     function renderCcEdit() {
         const main = document.getElementById('cc-main');
         const pending = pendingChangesCount();
-        main.innerHTML = `
+        main.innerHTML = `${sospBox()}
             <div class="cc-inline-form" style="margin-bottom:16px"><button class="cc-btn primary" onclick="enterCoordEdit()"><span class="msym">edit_calendar</span>${coordEditModeActive ? 'Torna al calendario in modifica' : 'Apri il calendario in modifica'}</button></div>
             <div class="cc-panel">
                 <div class="cc-panel-head"><h3>Modifiche non salvate</h3><span class="cc-hint cc-num">${pending}</span></div>
                 <div class="cc-panel-body cc-inline-form">
-                    ${pending ? `<button class="cc-btn primary" onclick="coordConfirmChanges()"><span class="msym">save</span>Salva ${pending} ${pending===1?'modifica':'modifiche'}</button><button class="cc-btn danger" onclick="coordResetChanges()"><span class="msym">restart_alt</span>Scarta</button>` : `<p class="cc-note">Nessuna modifica in attesa di salvataggio.</p>`}
+                    ${pending ? `<button class="cc-btn primary" onclick="coordConfirmChanges()"><span class="msym">save</span>Salva ${pending} ${pending===1?'modifica':'modifiche'}</button>${sospBtn()}<button class="cc-btn danger" onclick="coordResetChanges()"><span class="msym">restart_alt</span>Scarta</button>` : `<p class="cc-note">Nessuna modifica in attesa di salvataggio.</p>`}
                 </div>
             </div>
             <div class="cc-panel">
@@ -18722,15 +18724,17 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     async function exitCoordEdit(silent) {
         const n = pendingChangesCount();
         if(n) {
-            const choice = await ccDialog(`Hai ${n} ${n===1?'modifica non salvata':'modifiche non salvate'}`, 'Salvale per renderle visibili a tutti, oppure scartale per tornare alla versione salvata.', [
+            const choice = await ccDialog(`Hai ${n} ${n===1?'modifica non salvata':'modifiche non salvate'}`, 'Salvale per renderle visibili a tutti, oppure mettile in sospeso e prosegui più tardi: le vedrà solo il coordinatore. Se le scarti si torna alla versione salvata.', [
                 { label:'Continua a modificare', kind:'ghost', value:null },
                 { label:'Scarta', kind:'danger', value:'discard' },
+                { label:'Prosegui più tardi', value:'later' },
                 { label:'Salva ed esci', kind:'primary', value:'save' }
             ]);
             if(!choice) return false;
+            if(choice === 'later') return sospPut();
             if(choice === 'save') { const ok = await coordConfirmChanges(true); if(!ok) return false; silent = true; }
             else { manualOverrides = JSON.parse(JSON.stringify(coordEditBaseline)); repDiscardEdits(); coordUndoStack = []; coordRedoStack = []; draftClear(); applyManualOverrides(); renderTable(); }
-        }
+        } else if(sospTs) sospClear();   // ripreso e rimesso tutto com’era
         toggleCoordEditMode(false);
         if(!silent) ccToast('Modalità modifica chiusa');
         return true;
@@ -18744,7 +18748,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         document.getElementById('tool-wheel').classList.toggle('show', active);
         if(active) {
             if(!coordUndoStack.length && !pendingChangesCount()) coordEditBaseline = JSON.parse(JSON.stringify(manualOverrides));
-            setTimeout(draftOfferRestore, 400);
+            setTimeout(sospEnter, 400);   // lavoro in sospeso e bozza del dispositivo
             setTimeout(mnCleanLeftovers, 700);   // 15/12/2026: N rimaste dopo un M+N → S (da salvare)
             attachCellEditHandlers();
             setCoordTool('select', null, null, true);
@@ -18808,6 +18812,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const pEl = document.getElementById('ces-pending');
         if(pEl) { pEl.textContent = n ? `${n} da salvare` : 'Tutto salvato'; pEl.classList.toggle('has', !!n); }
         const sv = document.getElementById('ces-save'); if(sv) sv.disabled = !n;
+        const lt = document.getElementById('ces-later'); if(lt) lt.classList.toggle('has', !!n);
         const b = document.getElementById('tw-badge'); if(b) { b.textContent = n || ''; b.classList.toggle('has', !!n); }
         const u = document.getElementById('tw-sat-undo'); if(u) u.disabled = !coordUndoStack.length;
         if(coordEditModeActive && twExpanded) twRender();
@@ -27786,20 +27791,21 @@ if(typeof module !== 'undefined' && module.exports) module.exports = API;
         if(r && pend) {
             main.innerHTML = `${warn}<div class="cc-panel"><div class="cc-panel-head"><h3>${r.n} caselle${r.nRep ? ` e ${r.nRep} reperibilità` : ''} generate, non ancora salvate</h3></div><div class="cc-panel-body">
                 <p class="cc-note">Dal ${esc(gtNice(r.from))} al ${esc(gtNice(r.to))}. Per ora le vedi solo tu: guardale nel calendario, correggi quello che vuoi, poi salva.</p>${r.nRep ? `<p class="cc-note" style="margin-top:8px">Reperibilità ${esc(r.repTxt)}.</p>` : ''}${r.learn.length ? `<p class="cc-note" style="margin-top:8px">${esc(r.learn.join(', '))}: in affiancamento, non conta nella copertura e non fa notti né reperibilità.</p>` : ''}
-                <div class="cc-inline-form gt-btns"><button class="cc-btn" onclick="gtShow()"><span class="msym">calendar_month</span>Guarda nel calendario</button><button class="cc-btn primary" onclick="gtSave()"><span class="msym">save</span>Salva nei turni</button><button class="cc-btn danger" onclick="gtDrop()"><span class="msym">undo</span>Butta via</button></div></div></div>
+                <div class="cc-inline-form gt-btns"><button class="cc-btn" onclick="gtShow()"><span class="msym">calendar_month</span>Guarda nel calendario</button>${sospBtn()}<button class="cc-btn primary" onclick="gtSave()"><span class="msym">save</span>Salva nei turni</button><button class="cc-btn danger" onclick="gtDrop()"><span class="msym">undo</span>Butta via</button></div></div></div>
                 <div class="cc-panel"><div class="cc-panel-head"><h3>Da sistemare a mano</h3><span class="cc-hint cc-num">${r.todo.length}</span></div>${r.todo.length ? `<ul class="cc-list">${r.todo.slice(0, 60).map(([d, t]) => `<li><span class="hist-time">${esc(gtShort(d))}</span><span class="cc-grow">${esc(t)}</span></li>`).join('')}${r.todo.length > 60 ? `<li>e altri ${r.todo.length - 60}</li>` : ''}</ul>` : '<div class="cc-panel-body"><p class="cc-note">Niente: ogni giorno è coperto.</p></div>'}</div>`;
             return;
         }
         const D = gtData(), S = D && D.S, out = S ? S.ops.filter(o => !o.in) : [];
         const info = !S || !S.from ? `<p class="cc-note">I turni sono già completi fino al ${S ? esc(gtNice(S.last)) : 'termine del calendario'}: non c’è niente da generare.</p>`
             : `<p class="cc-note">Per ogni persona si riparte da dove finiscono i turni già scritti, fino al <b>${esc(gtNice(S.to))}</b>, reperibilità comprese. Il primo giorno da riempire è il <b>${esc(gtNice(S.from))}</b>.</p><p class="cc-note" style="margin-top:8px">I turni, le ferie e le assenze già scritti non cambiano. Prima di salvare li guardi nel calendario.</p>${out.length ? `<p class="cc-note" style="margin-top:8px">Da fare a mano: ${out.map(o => esc(o.name) + ' (' + esc(String(o.why).replace(': si fa a mano', '')) + ')').join(', ')}.</p>` : ''}`;
-        main.innerHTML = `${warn}<div class="cc-panel"><div class="cc-panel-head"><h3>${S && S.from ? 'Genera i turni fino a fine ' + S.to.slice(0, 4) : 'Genera i turni'}</h3></div><div class="cc-panel-body">${info}
-            ${pend ? `<p class="cc-note gt-pend">Hai ${pend} ${pend === 1 ? 'modifica non salvata' : 'modifiche non salvate'}: salvale o scartale prima di generare. <button class="cc-link" onclick="ccGo('modifica')">Vai alle modifiche</button></p>` : ''}
-            <div class="cc-inline-form gt-btns"><button class="cc-btn primary" ${S && S.from && !pend ? '' : 'disabled'} onclick="gtRun()"><span class="msym">auto_fix_high</span>Genera i turni</button></div></div></div>`;
+        main.innerHTML = `${warn}${sospBox()}<div class="cc-panel"><div class="cc-panel-head"><h3>${S && S.from ? 'Genera i turni fino a fine ' + S.to.slice(0, 4) : 'Genera i turni'}</h3></div><div class="cc-panel-body">${info}
+            ${pend ? `<p class="cc-note gt-pend">Hai ${pend} ${pend === 1 ? 'modifica non salvata' : 'modifiche non salvate'}: salvale, mettile in sospeso o scartale prima di generare. <button class="cc-link" onclick="ccGo('modifica')">Vai alle modifiche</button></p>` : ''}
+            <div class="cc-inline-form gt-btns"><button class="cc-btn primary" ${S && S.from && !pend && !sospWaiting() ? '' : 'disabled'} onclick="gtRun()"><span class="msym">auto_fix_high</span>Genera i turni</button></div></div></div>`;
     }
     async function gtRun() {
         if(gtBusy || !gtReady()) return; vibrate();
         if(pendingChangesCount()) { ccToast('Prima salva o scarta le modifiche in sospeso.', true); return; }
+        await sospLoad(); if(sospWaiting()) { ccToast('C’è un lavoro in sospeso: riprendilo o buttalo via prima di generare.', true); ccRenderSection(); return; }
         gtBusy = true; gtLast = null; ccRenderSection(); await new Promise(r => setTimeout(r, 60));
         try {
             const order = await gtRules(), D = gtData(); if(!D || !D.S.from) { ccToast('Non c’è niente da generare.'); return; }
@@ -27856,6 +27862,152 @@ if(typeof module !== 'undefined' && module.exports) module.exports = API;
         if(!cur || r.from < cur) bbRef().set({ gen: { linea: r.from, lineaAt: new Date().toISOString(), lineaBy: whoAmI() } }, { merge: true }).catch(e => console.warn('Linea rossa:', e.code));
     }
     (function() { const s = document.createElement('style'); s.textContent = `.gt-warn { display:flex; gap:12px; padding:14px 16px; margin-bottom:16px; border:2px solid #dc2626; border-radius:12px; background:#fdecec; color:#7f1d1d; } .gt-warn b { font-size:15px; } .gt-warn p { margin:4px 0 0; font-size:14px; line-height:1.45; } .gt-btns { margin-top:16px; flex-wrap:wrap; } .gt-pend { margin-top:12px; color:var(--cc-warn); }`; document.head.appendChild(s); })();
+</script>
+<script>
+// ═══ «PROSEGUI PIÙ TARDI» (27/12/2026) ═══
+// Il coordinatore mette in sospeso le modifiche non salvate e le riprende quando vuole, anche da un altro dispositivo.
+// Stanno in admin_config/<ns>coord_sospeso_<anno> (per gli infermieri le regole di infermieri26_config accettano solo i
+// documenti dei turni) e, per sicurezza, anche su questo dispositivo. I turni pubblicati non si toccano fino a Salva.
+//   data: { cells: { chiave: [valore nuovo, valore salvato in quel momento] }, turni e cessioni (reperibilità) allo stesso modo,
+//           conf: [caselle che un altro coordinatore aveva già cambiato] }
+    let sospInfo = null;    // lavoro in sospeso trovato: { ts, who, n, data, local }
+    let sospTs = 0;         // quello ripreso in questo momento: si toglie quando si salva o si scarta
+    let sospBusy = false;
+    const sospKey = () => 'coord_sospeso_v1_' + DATA_NS + activeYear;
+    const sospRef = () => db.collection('admin_config').doc(DATA_NS + 'coord_sospeso_' + activeYear);
+    const sospWait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code:'tempo scaduto' }), ms))]);
+    const sospWhen = ts => new Date(ts).toLocaleString('it-IT', { weekday:'long', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit' });
+    const sospN = n => `${n} ${n === 1 ? 'modifica' : 'modifiche'}`;
+    const sospSame = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
+    function sospLocal() { try { return JSON.parse(localStorage.getItem(sospKey()) || 'null'); } catch(e) { return null; } }
+    function sospSetLocal(o) { try { if(o) localStorage.setItem(sospKey(), JSON.stringify(o)); else localStorage.removeItem(sospKey()); return true; } catch(e) { return false; } }
+
+    // Legge il lavoro in sospeso. Vale la copia su Firebase; quella del dispositivo solo se di là non era mai arrivata.
+    async function sospLoad() {
+        const loc = sospLocal(); let cur = loc;
+        try {
+            if(fbReady) {
+                const s = await sospWait(sospRef().get(), 6000), x = s.exists ? s.data() : null, rem = x && x.data ? { ts: x.ts, who: x.who, n: x.n, data: x.data } : null;
+                if(!(loc && loc.local && (!rem || loc.ts > rem.ts))) { cur = rem; if(!rem) sospSetLocal(null); }
+            }
+        } catch(e) { console.warn('Lavoro in sospeso non letto:', e.code || e); }
+        sospInfo = cur; return cur;
+    }
+    async function sospRefresh() { if(!isCoordLoggedIn() || isViewingArchive()) return; const was = sospInfo && sospInfo.ts; await sospLoad(); if((sospInfo && sospInfo.ts) !== was) ccRefreshIfOpen(); }
+
+    function sospCollect() {
+        const d = { cells:{}, turni:{}, cessioni:{}, conf: coordConflictKeys() };
+        pendingKeySet().forEach(k => d.cells[k] = [manualOverrides[k] || null, (coordEditBaseline || {})[k] || null]);
+        Object.keys(repTurniEdits).forEach(k => d.turni[k] = [repTurniEdits[k], repTitBase(k)]);
+        Object.keys(repCessioniEdits).forEach(k => d.cessioni[k] = [repCessioniEdits[k], repCesBase(k)]);
+        return d;
+    }
+    const sospCount = d => Object.keys(d.cells).length + Object.keys(d.turni).length + Object.keys(d.cessioni).length;
+
+    // Il pulsante: mette da parte le modifiche, rimette il calendario com'è per tutti e chiude la modifica.
+    async function sospPut() {
+        if(sospBusy || saveInFlight) return false;
+        if(!pendingChangesCount()) { ccToast('Non ci sono modifiche da mettere in sospeso.'); return false; }
+        sospBusy = true; vibrate();
+        try {
+            let d = sospCollect();
+            const old = await sospLoad();
+            if(old && old.ts !== sospTs) {   // c'è altro lavoro in sospeso, non ancora ripreso qui: si tengono tutti e due
+                try { const o = JSON.parse(old.data); d = { cells: Object.assign({}, o.cells, d.cells), turni: Object.assign({}, o.turni, d.turni), cessioni: Object.assign({}, o.cessioni, d.cessioni), conf: [...new Set((o.conf || []).concat(d.conf))] }; } catch(e) {}
+            }
+            const doc = { ts: Date.now(), who: whoAmI(), n: sospCount(d), data: JSON.stringify(d) };
+            let shared = false;
+            const kept = sospSetLocal(Object.assign({ local: true }, doc));
+            try {
+                if(!fbReady || navigator.onLine === false) throw { code:'senza rete' };
+                if(new Blob([doc.data]).size > 950000) throw { code:'troppe modifiche' };
+                await sospWait(sospRef().set(doc), 10000); shared = true; sospSetLocal(doc);
+            } catch(e) { console.warn('Lavoro in sospeso non condiviso:', e.code || e); }
+            if(!shared && !kept) { ccToast('Non riesco a mettere da parte le modifiche: sono ancora qui, non chiudere l’app.', true); return false; }
+            sospInfo = shared ? doc : Object.assign({ local: true }, doc); sospTs = 0;
+            manualOverrides = JSON.parse(JSON.stringify(coordEditBaseline)); repDiscardEdits(); coordConflicts = {};
+            coordUndoStack = []; coordRedoStack = []; clearTimeout(draftTimer); try { localStorage.removeItem(draftKey()); } catch(e) {}
+            gtLast = null; adm2LinePending = ''; adm2LineApply();
+            applyManualOverrides(); if(coordEditModeActive) toggleCoordEditMode(false); else renderTable();
+            updateRepNowPill(); updateCoordToolbarState(); ccRefreshIfOpen();
+            ccToast(shared ? `${sospN(doc.n)} in sospeso: le vede solo il coordinatore. Le ritrovi in Modifica turni.` : `${sospN(doc.n)} in sospeso, ma solo su questo dispositivo: non sono riuscito a metterle in comune.`, !shared);
+            return true;
+        } finally { sospBusy = false; }
+    }
+
+    // Rimette le modifiche nel calendario, ancora da salvare. Le caselle già toccate qui restano come sono.
+    async function sospResume() {
+        const s = sospInfo; if(!s || s.ts === sospTs) return false;
+        for(let i = 0; i < 40 && !(fbMonthsReady() && snapRepOk); i++) await new Promise(r => setTimeout(r, 250));
+        if(!fbMonthsReady() || !snapRepOk) { ccToast('I turni non sono ancora caricati: il lavoro in sospeso resta da parte, riprova tra poco.', true); return false; }
+        if(!coordEditModeActive || sospInfo !== s) return false;
+        let d; try { d = JSON.parse(s.data); } catch(e) { ccToast('Lavoro in sospeso non leggibile.', true); return false; }
+        const pend = pendingKeySet(); let conf = 0, lost = 0, n = 0;
+        Object.keys(d.cells || {}).forEach(k => {
+            const [next, was] = d.cells[k], now = (coordEditBaseline || {})[k];
+            if(pend.has(k) || sospSame(next, now)) return;
+            setOrDel(manualOverrides, k, next); n++;
+            if(!sospSame(was, now) || (d.conf || []).includes(k)) { coordConflicts[k] = now || null; conf++; }   // al Salva si chiede quale tenere
+        });
+        // reperibilità: se nel frattempo qualcuno l'ha cambiata vale quella salvata
+        [['turni', repTurniEdits, repTitBase], ['cessioni', repCessioniEdits, repCesBase]].forEach(([f, map, base]) => Object.keys(d[f] || {}).forEach(k => {
+            if(repHas(map, k)) return;
+            if((base(k) || '') !== (d[f][k][1] || '')) { lost++; return; }
+            map[k] = d[f][k][0]; n++;
+        }));
+        repInvalidate(); sospTs = s.ts;
+        if(!n && !lost) { sospClear(); ccToast('Il lavoro in sospeso era già tutto nei turni salvati.'); return true; }
+        afterCoordChange();
+        const extra = [conf ? `${conf === 1 ? 'Una casella è stata cambiata' : conf + ' caselle sono state cambiate'} da altri nel frattempo: quando salvi ti chiedo quale versione tenere.` : '', lost ? `${lost === 1 ? 'Una reperibilità è stata cambiata' : lost + ' reperibilità sono state cambiate'} da altri nel frattempo: ho lasciato quella salvata.` : ''].filter(Boolean).join(' ');
+        if(extra) ccDialog(`Lavoro ripreso: ${sospN(n)}`, extra, [{ label:'Ho capito', kind:'primary', value:true }]);
+        else ccToast(`Lavoro ripreso: ${sospN(n)} da salvare. Per ora le vede solo il coordinatore.`);
+        return true;
+    }
+    // Entrando in Modifica turni il lavoro in sospeso torna da solo. Prima viene la bozza del dispositivo (app chiusa senza
+    // salvare né mettere in sospeso): si legge subito, perché la prima modifica nuova la sostituisce.
+    async function sospEnter() {
+        if(gtBusy || gtLast) return;
+        const loc = draftRead(), back = loc ? await draftOfferRestore() : false;
+        await sospLoad(); if(!coordEditModeActive || !sospInfo) return;
+        if(back && loc.sosp === sospInfo.ts) { sospTs = loc.sosp; return; }   // la bozza comprendeva già il lavoro in sospeso
+        await sospResume();
+    }
+
+    // Toglie il lavoro in sospeso, se è ancora quello ripreso qui (chiamata da draftClear: salvato o scartato).
+    async function sospClear() {
+        const ts = sospTs; if(!ts) return; sospTs = 0;
+        await sospRemove(ts);
+    }
+    async function sospRemove(ts) {
+        if(sospInfo && sospInfo.ts === ts) sospInfo = null;
+        const loc = sospLocal(); if(loc && loc.ts === ts) sospSetLocal(null);
+        ccRefreshIfOpen();
+        try {
+            if(!fbReady) return true;
+            const s = await sospWait(sospRef().get(), 8000), x = s.exists ? s.data() : null;
+            if(x && x.data && x.ts === ts) await sospWait(sospRef().set({ ts: Date.now(), n: 0, data: '' }), 8000);
+            return true;
+        } catch(e) { console.warn('Lavoro in sospeso non tolto:', e.code || e); return false; }
+    }
+    async function sospDrop() {
+        const s = sospInfo; if(!s) return;
+        if(!(await ccConfirm('Buttare via il lavoro in sospeso?', `${sospN(s.n)}, messe da parte ${sospWhen(s.ts)}. I turni salvati non cambiano.`, 'Butta via', 'solid-danger'))) return;
+        ccToast(await sospRemove(s.ts) ? 'Lavoro in sospeso buttato via.' : 'Non sono riuscito a toglierlo: controlla la rete e riprova.');
+        sospRefresh();
+    }
+    // Riquadro in Panoramica, Modifica turni e Genera turni
+    const sospWaiting = () => !!sospInfo && sospInfo.ts !== sospTs && !isViewingArchive();
+    function sospBox() {
+        if(!sospWaiting()) return '';
+        const s = sospInfo;
+        return `<div class="cc-panel sosp-box"><div class="cc-panel-head"><h3>Lavoro in sospeso</h3><span class="cc-hint cc-num">${s.n}</span></div><div class="cc-panel-body">
+            <p class="cc-note">${sospN(s.n)}, messe da parte ${esc(sospWhen(s.ts))} (${esc(s.who || 'Coordinatore')}). ${s.local ? 'Sono solo su questo dispositivo.' : 'Le vede solo il coordinatore.'} Gli altri le vedranno quando salvi.</p>
+            <div class="cc-inline-form" style="margin-top:12px"><button class="cc-btn primary" onclick="enterCoordEdit()"><span class="msym">edit_calendar</span>Riprendi il lavoro</button><button class="cc-btn danger" onclick="sospDrop()"><span class="msym">delete</span>Butta via</button></div></div></div>`;
+    }
+    const sospBtn = cls => `<button class="cc-btn${cls || ''}" onclick="sospPut()"><span class="msym">schedule</span>Prosegui più tardi</button>`;
+    (function() { const s = document.createElement('style'); s.textContent = `.sosp-box { border-left:4px solid var(--cc-warn); } #ces-later { display:none; } #ces-later.has { display:inline-flex; } #ces-later .sosp-s { display:none; }
+@media (max-width:640px) { #ces-later .sosp-l, #ces-later .msym { display:none; } #ces-later .sosp-s { display:inline; } #coord-edit-strip .cc-btn { padding-left:9px; padding-right:9px; }
+  #coord-edit-strip .ces-in { gap:6px; } #coord-edit-strip .ces-mode, #ces-save .msym { display:none; } #ces-pending { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; } #coord-edit-strip .ces-in > .cc-btn { flex:none; } }`; document.head.appendChild(s); })();
 </script>
 <script>
 // ═══ SALDO ORE NELLA BARRA FRA LE SETTIMANE (15/12/2026, richiesta di Mat) ═══════════════
