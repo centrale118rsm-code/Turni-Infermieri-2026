@@ -7619,7 +7619,8 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
                 checkIfIAmCoordinator();
                 renderCoordinatorTab();
             }
-            resolveConfigReady();
+            // 27/12/2026: il dispositivo può avere in memoria le impostazioni del guasto (senza operatori): si aspettano quelle del server
+            if(teamLoaded() || !doc.metadata.fromCache) resolveConfigReady();
         }, err => { console.error("Errore ascolto config:", err); resolveConfigReady(); });
     }
 
@@ -9527,6 +9528,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             + '<p style="font-size:0.9rem;margin:0 0 14px">La connessione è assente o molto lenta. Controlla la rete e riprova.</p>'
             + '<button type="button" class="file-label" style="border:none;cursor:pointer;font:inherit" onclick="location.reload()"><span class="material-icons-round">refresh</span> RIPROVA</button>';
         m.style.display = 'block';
+        const t = setInterval(() => { if(teamLoaded()) { clearInterval(t); location.reload(); } }, 1500);   // l'elenco è arrivato dopo: si riapre da sola
     }
     window.onload = async () => {
         netUpdateBadge();
