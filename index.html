@@ -6898,6 +6898,10 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             .finally(() => { setTimeout(() => { acctSrvP = null; }, 3000); });
         return acctSrvP;
     }
+    // 27/12/2026: i codici familiari sono andati persi per un guasto (14:51). I telefoni entrati PRIMA con un codice valido
+    // restano collegati fino al 10 gennaio anche se il codice registrato è cambiato; bloccati e tolti escono comunque.
+    const FAM_LOST = '2026-12-27T13:51:40Z', FAM_KEEP_UNTIL = '2027-01-11';
+    function famKept(a, r) { return !!a.famAt && a.famAt < FAM_LOST && (!r.fam || r.fam.at > FAM_LOST) && new Date().toISOString() < FAM_KEEP_UNTIL; }
     function acctApply(map, fromCache) {
         if(!ACCT_ENABLED || SERVER_MODE) return;
         acctReg = (map && typeof map === 'object') ? map : {};
@@ -6905,7 +6909,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(!fromCache) {
             acctLoaded = true;
             const a = acctRead(), k = acctKind(a);
-            if(k === 'fam') { const r = acctRec(a.team, a.famOf); if(r.blocked || !r.fam || r.fam.at !== a.famAt) { acctLogout('fam'); return; } }
+            if(k === 'fam') { const r = acctRec(a.team, a.famOf); if(r.blocked || ((!r.fam || r.fam.at !== a.famAt) && !famKept(a, r))) { acctLogout('fam'); return; } }
             else if((k === 'own' || k === 'other') && a.team !== 'all') { if(acctRec(a.team, a.name).blocked) { acctLogout('blocked'); return; } }
             acctRosterSync(); acctLinkPrep(); acctTryHandoff(); acctRegisterDevice(); famEnsureMine();
         }
@@ -7039,6 +7043,8 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         }
         if(r.blocked) { acctBad('Account bloccato: chiedi al coordinatore'); return; }
         if(r.h) { if(await acctHash(t, n, pw) === r.h) acctFinish({ team: t, name: n }); else acctBad('Password sbagliata'); return; }
+        // 27/12/2026: perse le password di tutti, la 118 vale solo se il coordinatore la riattiva (Portale Admin › Riporta a 118)
+        if(pw === ACCT_FIRST_PW && !r.resetAt) { acctBad('La password provvisoria non è attiva: chiedi al coordinatore di riattivarla'); return; }
         if(pw === ACCT_FIRST_PW) { vibrate(); acctSetPwMode('new'); setTimeout(() => document.getElementById('acct-pw').focus(), 60); return; }
         acctBad('Password sbagliata');
     }
@@ -7141,11 +7147,12 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         await acctRegRef().update(...args);
     }
     let famEnsureBusy = false;
+    const oldFam = {};   // 27/12/2026: codici di prima del guasto, se questo telefono li ha ancora in memoria: si rimettono quelli
     // ogni operatore deve avere il suo codice: chi non ce l'ha lo riceve (lo fa l'app dell'operatore stesso o l'area admin)
     async function famEnsure(names) {
         if(famEnsureBusy || !acctLoaded || !acctRegOk()) return 0;
         const used = famAllCodes(), todo = [];
-        names.forEach(n => { if(!n || ACCT_PW_NAMES.includes(n) || ACCT_EXTRA_NAMES.includes(n) || famCodeOf(ACCT_TEAM, n) || acctRec(ACCT_TEAM, n).blocked) return; const c = famNewCode(used); used.push(c); todo.push([ACCT_TEAM, n, c, false]); });
+        names.forEach(n => { if(!n || ACCT_PW_NAMES.includes(n) || ACCT_EXTRA_NAMES.includes(n) || famCodeOf(ACCT_TEAM, n) || acctRec(ACCT_TEAM, n).blocked) return; const c = oldFam[n] && !used.includes(oldFam[n]) ? oldFam[n] : famNewCode(used); used.push(c); todo.push([ACCT_TEAM, n, c, false]); });
         if(!todo.length) return 0;
         famEnsureBusy = true;
         try { await famSaveMany(todo); return todo.length; } finally { famEnsureBusy = false; }
@@ -7573,7 +7580,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             // senza rete un documento che manca dalla copia sul dispositivo non vuol dire che non esista: niente copia iniziale
             if(!doc.exists) { if(!doc.metadata.fromCache) settingsMissing(); return; }   // mai ricrearle da qui (27/12/2026)
             const data = doc.data();
-            if(!doc.metadata.fromCache) snapSettingsOk = true;
+            if(doc.metadata.fromCache) oldSettingsKeep(data); else { snapSettingsOk = true; oldSettingsSend(); }
             if(!SERVER_MODE) acctApply(data[ACCT_FIELD] || null, doc.metadata.fromCache);
             if(!SERVER_MODE && !doc.metadata.fromCache) gateApply(data[GATE_FIELD] || null);
             else if(!SERVER_MODE && data[GATE_FIELD]) gateApply(data[GATE_FIELD]);
@@ -16812,6 +16819,22 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(SERVER_MODE || appBooted) return;
         try { if(sessionStorage.getItem('settings_missing')) return; sessionStorage.setItem('settings_missing', '1'); } catch(e) { return; }
         setTimeout(() => location.reload(), 1500);
+    }
+    // 27/12/2026: chi non apriva l'app da prima delle 14:51 ha ancora in memoria le impostazioni perse (password, colori, minimi…).
+    // Se ne mette da parte una copia in un documento a parte: le impostazioni vere non si toccano da qui.
+    let oldSettings = null;
+    function oldSettingsKeep(d) {
+        if(SERVER_MODE || oldSettings || !d || d.copiedFromSharedAt === '2026-12-27T13:51:40.128Z') return;
+        if(!/"h":"[0-9a-f]{64}"/.test(JSON.stringify((d[ACCT_FIELD] || {}).inf || {}))) return;
+        oldSettings = JSON.stringify(d);
+        const m = d[ACCT_FIELD].inf; Object.keys(m).forEach(n => { const c = m[n] && m[n].fam && m[n].fam.c; if(/^\d{6}$/.test(String(c || ''))) oldFam[n] = String(c); });
+    }
+    function oldSettingsSend() {
+        if(!oldSettings || !fbAuth.currentUser) return;
+        try { if(localStorage.getItem('old_settings_2712')) return; } catch(e) {}
+        const data = oldSettings; oldSettings = null;
+        cfgRef('snap_recupero2712_' + fbAuth.currentUser.uid).set({ kind: 'recupero-2712', createdAt: new Date().toISOString(), size: data.length, data })
+            .then(() => { try { localStorage.setItem('old_settings_2712', '1'); } catch(e) {} }).catch(e => console.warn('Copia delle vecchie impostazioni:', e && e.code));
     }
     // La squadra è arrivata davvero? Senza elenco base niente tabella, saldi, copie di sicurezza o anno nuovo.
     function teamLoaded() { return (operatorConfig.baseNames || []).length > 0; }
