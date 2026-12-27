@@ -1511,6 +1511,8 @@
         #ov-view { position:fixed; top:var(--header-h); left:0; right:0; bottom:0; z-index:950; background:var(--bg); display:none; flex-direction:column; }
         #ov-view.open { display:flex; }
         body.cal-overview { overflow:hidden; }
+        /* 27/12/2026 (Mat): con le Richieste (o l'esempio) aperte il calendario sotto resta fermo */
+        body.rp-open, body.esempio-open { overflow:hidden; }
         .ov-bar { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--border); background:var(--bg-card); flex-shrink:0; }
         .ov-title { flex:1; min-width:0; text-align:center; }
         .ov-title b { display:block; font-size:0.95rem; font-weight:800; color:var(--text-main); }
@@ -4079,8 +4081,6 @@ body.dark-mode { --wk-gap-a: #1e3a8a; --wk-gap-b: #3b82f6; }
     #des-wheel { bottom: calc(var(--bnav-h) + 8px) !important; }   /* il selettore delle ferie resta sopra la barra in basso */
     #coord-edit-strip { bottom: var(--bnav-h) !important; }
     #acct-ro-bar { bottom: calc(var(--bnav-h) + 10px) !important; }
-    /* revisione 2/12: con le Richieste (o l'esempio) aperte la barra in basso sparisce, se no copre + e INVIA RICHIESTA */
-    body.rp-open #bnav, body:has(#esempio-panel.open) #bnav { display: none; }
     #menu-dropdown { max-height: calc(100vh - var(--header-h) - var(--bnav-h) - 20px) !important; }
     #driver-filter-dropdown, #month-select-dropdown { max-height: calc(100vh - var(--header-h) - var(--bnav-h) - 24px); }
 }
@@ -5365,7 +5365,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             <svg class="spl-ecg" viewBox="-562.5 0 1500 380" preserveAspectRatio="none" aria-hidden="true"><path class="g" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="l" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="h" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/></svg>
         </div>
         <div class="spl-team">Infermieri</div>
-        <div class="spl-ver" id="splash-ver">Versione 2026.12.25</div>
+        <div class="spl-ver" id="splash-ver">Versione 2026.12.27</div>
     </div>
     <div id="manual-upload"></div>
 </div>
@@ -21936,7 +21936,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             panel.style.transform = `translateX(${px}px)`;
             icon.parentElement.classList.toggle('is-open', isOpen);
             panelOpen = isOpen;
-            document.body.classList.toggle('rp-open', isOpen);   // revisione 2/12: la barra in basso non copre + e INVIA delle Richieste
+            document.body.classList.toggle('rp-open', isOpen);   // 27/12/2026: il calendario sotto resta fermo
         }
         function currentTranslate() {
             const m = new DOMMatrixReadOnly(getComputedStyle(panel).transform);
