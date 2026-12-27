@@ -1511,6 +1511,8 @@
         #ov-view { position:fixed; top:var(--header-h); left:0; right:0; bottom:0; z-index:950; background:var(--bg); display:none; flex-direction:column; }
         #ov-view.open { display:flex; }
         body.cal-overview { overflow:hidden; }
+        /* 27/12/2026 (Mat): con le Richieste (o l'esempio) aperte il calendario sotto resta fermo */
+        body.rp-open, body.esempio-open { overflow:hidden; }
         .ov-bar { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--border); background:var(--bg-card); flex-shrink:0; }
         .ov-title { flex:1; min-width:0; text-align:center; }
         .ov-title b { display:block; font-size:0.95rem; font-weight:800; color:var(--text-main); }
@@ -4079,8 +4081,6 @@ body.dark-mode { --wk-gap-a: #1e3a8a; --wk-gap-b: #3b82f6; }
     #des-wheel { bottom: calc(var(--bnav-h) + 8px) !important; }   /* il selettore delle ferie resta sopra la barra in basso */
     #coord-edit-strip { bottom: var(--bnav-h) !important; }
     #acct-ro-bar { bottom: calc(var(--bnav-h) + 10px) !important; }
-    /* revisione 2/12: con le Richieste (o l'esempio) aperte la barra in basso sparisce, se no copre + e INVIA RICHIESTA */
-    body.rp-open #bnav, body:has(#esempio-panel.open) #bnav { display: none; }
     #menu-dropdown { max-height: calc(100vh - var(--header-h) - var(--bnav-h) - 20px) !important; }
     #driver-filter-dropdown, #month-select-dropdown { max-height: calc(100vh - var(--header-h) - var(--bnav-h) - 24px); }
 }
@@ -5365,7 +5365,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             <svg class="spl-ecg" viewBox="-562.5 0 1500 380" preserveAspectRatio="none" aria-hidden="true"><path class="g" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="l" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/><path class="h" pathLength="1000" d="M-600 133 H164 L174 155 L194.5 100 L200 166 L219.7 111 L222.3 163 L228 135 L237 111.5 L241.6 132.5 H1000"/></svg>
         </div>
         <div class="spl-team">Infermieri</div>
-        <div class="spl-ver" id="splash-ver">Versione 2026.12.25</div>
+        <div class="spl-ver" id="splash-ver">Versione 2026.12.27</div>
     </div>
     <div id="manual-upload"></div>
 </div>
@@ -16944,7 +16944,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const batch = db.batch();
         if(changes.length) addCellWrites(batch, changes);
         if(rep) batch.set(repDocRef(), rep.payload, { merge:true });
-        const logged = gtRecord(batch, changes);   // i turni generati hanno il loro elenco a parte (vedi «Genera turni»)
+        const logged = gtRecord(batch, changes, rep);   // i turni generati hanno il loro elenco a parte (vedi «Genera turni»)
         if(logged.length || rep) addLogWrite(batch, logged.map(c => ({ k:'cell', key:c.key, prev:c.prev, next:c.next })).concat(rep ? rep.log : []));
         // se la conferma arriva tardi con un errore, le modifiche tornano "da salvare"
         const lateFail = e => {
@@ -21936,7 +21936,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             panel.style.transform = `translateX(${px}px)`;
             icon.parentElement.classList.toggle('is-open', isOpen);
             panelOpen = isOpen;
-            document.body.classList.toggle('rp-open', isOpen);   // revisione 2/12: la barra in basso non copre + e INVIA delle Richieste
+            document.body.classList.toggle('rp-open', isOpen);   // 27/12/2026: il calendario sotto resta fermo
         }
         function currentTranslate() {
             const m = new DOMMatrixReadOnly(getComputedStyle(panel).transform);
@@ -26175,7 +26175,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
 
 </script>
 <script>
-// Copia del motore GTEngine dall'app Test_Turni (generatore-turni.js, parte MOTORE), 12/12/2026: lo usa l'Area admin › Creazione.
+// Motore GTEngine: nato dall'app Test_Turni (12/12/2026). Copia identica di js/auto/gt-engine.js del Portale Admin: correggerla in tutti e tre i posti.
 /*
  * ══════════════════════════════════════════════════════════════════════════
  *  AREA TEST — GENERAZIONE TURNI AUTOMATICA + RICHIESTE DAL PORTALE (finto)
@@ -26304,7 +26304,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
         ops.forEach(function (o) { meta[o.id] = { from: o.from || '', to: o.to || '', turnFrom: o.turnFrom || '', repFrom: o.repFrom || '' }; });
         function inSvc(id, iso) { var m = meta[id]; return !m || ((!m.from || iso >= m.from) && (!m.to || iso <= m.to)); }
         function canTurn(id, iso) { var m = meta[id]; return inSvc(id, iso) && (!m || !m.turnFrom || iso >= m.turnFrom); }
-        function canRep(id, iso) { var m = meta[id]; return inSvc(id, iso) && (!m || !m.repFrom || iso >= m.repFrom); }
+        function canRep(id, iso) { if (trainee[id]) return false; var m = meta[id]; return inSvc(id, iso) && (!m || !m.repFrom || iso >= m.repFrom); }
 
         // ── griglia dell'anno: le caselle già scritte restano com'erano ──
         var G = {}, issues = [], covers = [];
@@ -26335,6 +26335,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
         function cycleCount(iso) { var n = 0; ids.forEach(function (id) { if (CYCLE_CODES[vOf(iso, id)]) n++; }); return n; }
         var X = first;
         while (X <= last && cycleCount(X) >= 3) X = addDays(X, 1);
+        if (input.from) X = input.from > first ? input.from : first;   // «Genera turni»: i blocchi si leggono dai turni scritti, vedi planBlocks
 
         // ── 2. chi è turnista e in che posizione del ciclo il giorno X ──
         // il ciclo dei giorni già scritti può essere diverso da quello scelto (es. P M N S R nel 2026,
@@ -26400,7 +26401,8 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
 
         // ── 3. turnisti dal giorno X: ciclo di 5 giorni, cambio blocco il lunedì del primo giorno del ciclo dopo 5 settimane ──
         var role = {}, swaps = [], entered = {};
-        days.forEach(function (iso) {
+        if (input.from) planBlocks();
+        else days.forEach(function (iso) {
             role[iso] = {};
             if (iso < X) {   // giorni già compilati: turnista chi ha notti o smonti vicini
                 ids.forEach(function (id) {
@@ -26423,7 +26425,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
             if (R.blocks && dow(iso) === 1) {
                 owner.forEach(function (id, pos) {
                     if (id === null || CYC[(pos + k) % 5] !== CYC[0]) return;
-                    if (diffDays(iso, turnStart[id]) < (opts.minBlock || 28)) return;   // minBlock: «Genera turni» (24/12/2026)
+                    if (diffDays(iso, turnStart[id]) < (opts.minBlock || 28)) return;   // minBlock: portale (24/12/2026), vedi motore.js
                     var q = queue(iso, []); if (!q.length) return;
                     var inId = q[0];
                     lastTurn[id] = addDays(iso, -1); owner[pos] = inId; turnStart[inId] = iso; entered[inId] = iso;
@@ -26446,6 +26448,113 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
                 put(iso, id, code);
             });
         });
+        // ── 3a. blocchi da turnista attorno a quelli già scritti (27/12/2026, Mat: «Volpini e Ghiotti hanno lo stesso identico turno») ──
+        // Ogni notte ha i suoi 5 posti, uno per posizione del ciclo. Prima si mettono nei posti i periodi già scritti, anche
+        // quelli dei mesi dopo; poi si riempiono solo i buchi, a blocchi di 5 settimane, scegliendo chi ha fatto meno giorni in turno
+        // e ha avuto abbastanza settimane di pausa. Così un posto non viene mai dato due volte.
+        function planBlocks() {
+            var A0 = addDays(X, -140), N = diffDays(last, A0) + 1, iF = diffDays(X, A0), i, k, q;
+            var isoAt = function (i) { return addDays(A0, i); }, codeAt = function (ph, i) { return CYC[(ph + i) % 5]; };
+            var iso = [], mon = []; for (i = 0; i < N; i++) { iso.push(isoAt(i)); mon.push(dow(iso[i]) === 1); }
+            var y0 = Math.max(0, diffDays(first, A0)), abs = {}, busy = {}, segs = [], small = [];
+            ids.forEach(function (id) {
+                var cur = null, low = 0; abs[id] = []; busy[id] = [];
+                function close() { if (cur) (cur.b - cur.a >= 9 && cur.n ? segs : small).push(cur); cur = null; low = 0; }
+                for (i = 0; i < N; i++) {
+                    var c = cell(iso[i], id); abs[id].push(!!(c && c.sub)); busy[id].push(!!(c && c.v && !c.sub));
+                    if (!c) { close(); continue; }
+                    if (c.sub) { if (cur) cur.tail = (cur.tail || 0) + 1; continue; }
+                    var p = CYC.indexOf(c.v === 'M+N' ? 'N' : c.v);
+                    if (p < 0) { if (++low > 2) close(); continue; }
+                    var ph = ((p - i) % 5 + 5) % 5; low = 0;
+                    if (cur && cur.ph !== ph) close();
+                    if (!cur) cur = { id: id, ph: ph, a: i, b: i, n: 0 };
+                    cur.b = i; cur.tail = 0; if (c.v === 'N' || c.v === 'S') cur.n++;
+                }
+                close();
+            });
+            // assente alla fine del suo blocco: il posto resta suo fino alle 5 settimane, lo coprono i diurnisti
+            segs.forEach(function (s) { if (s.tail) s.b = Math.max(s.b, Math.min(s.b + s.tail, s.a + 34)); });
+            segs.sort(function (a, b) { return a.a - b.a || a.b - b.b; });
+            var slots = []; for (k = 0; k < K; k++) for (q = 0; q < 5; q++) slots.push({ ph: q, segs: [] });
+            segs.forEach(function (s) {
+                var best = null; slots.forEach(function (sl) { if (sl.ph !== s.ph) return; var l = sl.segs.length ? sl.segs[sl.segs.length - 1].b : -1; if (l < s.a && (!best || l > best.l)) best = { sl: sl, l: l }; });
+                if (best) best.sl.segs.push(s);
+            });
+            // buchi di ogni posto, tagliati il lunedì in cui il ciclo ricomincia
+            var chunks = [];
+            slots.forEach(function (sl) {
+                var i = iF, list = sl.segs;
+                while (i < N) {
+                    var inS = null, nx = N; list.forEach(function (s) { if (s.a <= i && s.b >= i) inS = s; else if (s.a > i && s.a < nx) nx = s.a; });
+                    if (inS) { i = inS.b + 1; continue; }
+                    var prev = null; list.forEach(function (s) { if (s.b < i && s.b >= i - 3) prev = s; });
+                    var isCut = function (x) { return mon[x] && codeAt(sl.ph, x) === CYC[0]; }, cuts = [i], x;
+                    for (x = i + 1; x < nx; x++) if (isCut(x)) cuts.push(x);
+                    if (cuts.length > 1 && !isCut(i) && cuts[1] - i <= 5 && !prev) cuts.splice(1, 1);
+                    if (cuts.length > 1 && nx < N && nx - cuts[cuts.length - 1] <= 5) cuts.pop();
+                    cuts.forEach(function (a, j) {
+                        var b = (j + 1 < cuts.length ? cuts[j + 1] : nx) - 1, ch = { sl: sl, ph: sl.ph, a: a, b: b, before: j ? null : prev, id: null };
+                        // blocco già cominciato dal coordinatore: lo finisce chi c'è dentro
+                        if (!j && prev && !isCut(a) && b - prev.a + 1 <= 42) ch.keep = prev.id;
+                        chunks.push(ch);
+                    });
+                    i = nx;
+                }
+            });
+            chunks.sort(function (a, b) { return a.a - b.a || a.ph - b.ph; });
+            var own = {}; ids.forEach(function (id) { own[id] = segs.concat(small.filter(function (s) { return s.n; })).filter(function (s) { return s.id === id; }); });
+            var able = ids.filter(function (id) { return !(ops[ids.indexOf(id)] || {}).trainee; });
+            function solo(id, ch) {   // quanto è adatto uno a un blocco, senza guardare gli altri blocchi
+                if (ch.keep) return id === ch.keep ? 0 : 5000;
+                if (!canTurn(id, iso[ch.a]) || !inSvc(id, iso[ch.b])) return 1e6;
+                var ab = 0, bs = 0; for (var i = ch.a; i <= ch.b; i++) { if (abs[id][i]) ab++; else if (busy[id][i]) bs++; }
+                return bs * 40 + ab * ab * (opts.absW || 0.25) + (ab * 2 > ch.b - ch.a + 1 ? 400 : 0);
+            }
+            chunks.forEach(function (ch) { ch.c = {}; able.forEach(function (id) { ch.c[id] = solo(id, ch); }); });
+            function load(id) {   // giorni in turno nell'anno e pause fra un blocco e l'altro
+                var L = own[id].concat(chunks.filter(function (c) { return c.id === id; })).sort(function (a, b) { return a.a - b.a; }), t = 0, s = 0, st = 0;
+                for (var j = 0; j < L.length; j++) {
+                    if (!j || L[j].a - L[j - 1].b > 7) st = L[j].a; else if (L[j].c && L[j].b - st > 39) s += (L[j].b - st - 39) * (opts.longW || 20);   // blocchi attaccati: più di 5 settimane di fila
+                    t += Math.max(0, L[j].b - Math.max(L[j].a, y0) + 1); if (L[j].c) s += L[j].c[id];
+                    if (j && (L[j].c || L[j - 1].c)) { var g = L[j].a - L[j - 1].b - 1; if (g < 0) s += 1e5; else if (g < 1 && (L[j].keep || L[j - 1].keep) && L[j].ph === L[j - 1].ph) s += 0; else if (g < 24) s += (24 - g) * (24 - g) + (g < 7 ? (opts.pause === undefined ? 3000 : opts.pause) : 0); }
+                }
+                return s + t * t * 0.02;
+            }
+            chunks.forEach(function (ch) {
+                var best = null; able.forEach(function (id) { var a = load(id); ch.id = id; var d = load(id) - a; ch.id = null; if (best === null || d < best.d - 1e-9) best = { id: id, d: d }; });
+                ch.id = best && best.d < 9e4 ? best.id : null;
+            });
+            for (var pass = 0; pass < 12; pass++) {
+                var moved = false;
+                chunks.forEach(function (ch, ci) {
+                    able.forEach(function (id) { if (id === ch.id) return; var old = ch.id, a = load(id) + (old ? load(old) : 1e5); ch.id = id; var b = load(id) + (old ? load(old) : 0); if (b < a - 1e-6) moved = true; else ch.id = old; });
+                    for (var j = ci + 1; j < chunks.length; j++) { var o = chunks[j], u = ch.id, v = o.id; if (!u || !v || u === v) continue; var a2 = load(u) + load(v); ch.id = v; o.id = u; if (load(u) + load(v) < a2 - 1e-6) moved = true; else { ch.id = u; o.id = v; } }
+                });
+                if (!moved) break;
+            }
+            days.forEach(function (d) {   // gli altri giorni: turnista chi ha notti o smonti vicini
+                role[d] = {}; ids.forEach(function (id) {
+                    if (!inSvc(id, d)) { role[d][id] = 'x'; return; }
+                    var t = false; if (CYCLE_CODES[vOf(d, id)] || isAbs(d, id)) for (var k = -3; k <= 3 && !t; k++) { var v = vOf(addDays(d, k), id); if (v === 'N' || v === 'S') t = true; }
+                    role[d][id] = t ? 't' : 'd';
+                });
+            });
+            segs.concat(chunks).forEach(function (s) {
+                if (!s.id) return;
+                for (var i = Math.max(s.a, y0); i <= s.b; i++) {
+                    var d = iso[i], code = codeAt(s.ph, i); if (!role[d] || !inSvc(s.id, d)) continue; role[d][s.id] = 't';
+                    if (i < iF) continue;
+                    if (isAbs(d, s.id)) { if (code === 'M' || code === 'P' || code === 'N') covers.push({ iso: d, shift: code, absent: s.id }); continue; }
+                    if (!s.c || !empty(d, s.id)) continue;
+                    if (code === 'S' && (isAbs(addDays(d, -1), s.id) || (i === s.a && !s.keep))) { put(d, s.id, 'R', { note: 'entra in turno' }); continue; }
+                    put(d, s.id, code);
+                }
+            });
+            covers.sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0; });
+            slots.forEach(function (sl) { var L = sl.segs.concat(chunks.filter(function (c) { return c.sl === sl && c.id; })).sort(function (a, b) { return a.a - b.a; }); L.forEach(function (s, j) { if (j && s.c && s.id !== L[j - 1].id) swaps.push({ iso: iso[s.a], out: L[j - 1].id, in: s.id, pos: s.ph }); }); });
+            swaps.sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0; });
+        }
         days.forEach(function (iso) { ids.forEach(function (id) { if (role[iso][id] === 't') turnDays[id]++; else if (role[iso][id] === 'd') diurnoDays[id]++; }); });
         // ── 3b. turnisti a 12 h: G › N › S › R › R fa 24 h ogni 5 giorni (33 h 36 a settimana). Per arrivare
         // a 36 h manca un turno di giorno (12 h) ogni 35 giorni in turno: va sul secondo riposo del ciclo
@@ -26476,7 +26585,9 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
         // ── 4. diurnisti, settimana per settimana ──
         var st = {};
         ids.forEach(function (id) { st[id] = { wkRest: 0, festWork: 0, festAv: 0, m: 0, p: 0, extraN: 0, lastExtraN: '0000-01-01', debt: 0, sunFree: 0 }; });
-        function countShift(iso, test) { var n = 0; ids.forEach(function (id) { if (!isAbs(iso, id) && test(vOf(iso, id))) n++; }); return n; }
+        // in affiancamento (o.trainee): non è ancora effettivo, non conta nella copertura, non fa notti, blocchi né reperibilità
+        var trainee = {}; ops.forEach(function (o) { if (o.trainee) trainee[o.id] = true; });
+        function countShift(iso, test) { var n = 0; ids.forEach(function (id) { if (!trainee[id] && !isAbs(iso, id) && test(vOf(iso, id))) n++; }); return n; }
         function credit(iso, id) {
             var c = cell(iso, id); if (!c) return 0;
             if (c.sub) return model.contractDow.indexOf(dow(iso)) >= 0 ? model.dayMin : 0;
@@ -26494,7 +26605,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
                 while (need > 0 && guard++ < 4) {
                     var next = addDays(iso, 1), after = addDays(iso, 2);
                     var cands = ids.filter(function (id) {
-                        if (role[iso][id] !== 'd' || !empty(iso, id)) return false;
+                        if (role[iso][id] !== 'd' || !empty(iso, id) || trainee[id]) return false;
                         if (G[next] && !empty(next, id)) return false;
                         // dopo la notte sempre smonto e riposo: il giorno dopo lo smonto non può essere già di lavoro
                         if (G[after] && !empty(after, id) && WORK[vOf(after, id)] && !isAbs(after, id)) return false;
@@ -26568,7 +26679,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
                     else if (R.eqFest && fest(iso)) s += 3 * Math.max(0.2, 1 + 0.5 * (st[id].festWork - festRate * st[id].festAv));   // 13/12/2026 (Mat): festivi equi solo tra chi è disponibile
                     var pv = vOf(addDays(iso, -1), id); if (pv === 'S') s += 10;
                 });
-                if (set.length >= 2) { for (var a = 1; a < set.length; a++) if (set[a] === set[a - 1] + 1) s += 4; }
+                if (set.length >= 2 && R.attach !== false) { for (var a = 1; a < set.length; a++) if (set[a] === set[a - 1] + 1) s += 4; }   // attach: false = i riposi possono stare divisi (27/12/2026)
                 // massimo 6 giorni di lavoro di fila
                 var run = pp.streak, worst = 0;
                 for (var j = 0; j < 7; j++) {
@@ -26596,7 +26707,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
                 var s = 0, cnt = [];
                 for (var j = 0; j < 7; j++) {
                     var need = needDay[j].m + needDay[j].p, have = 0;
-                    people.forEach(function (pp) { if (pp.free.indexOf(j) >= 0 && pp.pick.set.indexOf(j) < 0) have++; });
+                    people.forEach(function (pp) { if (!trainee[pp.id] && pp.free.indexOf(j) >= 0 && pp.pick.set.indexOf(j) < 0) have++; });
                     s -= 1000 * Math.max(0, need - have);
                     if (G[wk[j]]) cnt.push(have - need);
                 }
@@ -26617,7 +26728,7 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
             }
             // se resta un buco, prova a spostare i riposi di due persone insieme (es. uno lavora il giovedì
             // così l'altro può spostare lì il riposo della domenica): da soli nessuno dei due lo farebbe
-            function missing() { var n = 0; for (var j = 0; j < 7; j++) { var have = 0; people.forEach(function (pp) { if (pp.free.indexOf(j) >= 0 && pp.pick.set.indexOf(j) < 0) have++; }); n += Math.max(0, needDay[j].m + needDay[j].p - have); } return n; }
+            function missing() { var n = 0; for (var j = 0; j < 7; j++) { var have = 0; people.forEach(function (pp) { if (!trainee[pp.id] && pp.free.indexOf(j) >= 0 && pp.pick.set.indexOf(j) < 0) have++; }); n += Math.max(0, needDay[j].m + needDay[j].p - have); } return n; }
             for (var round = 0; round < 3 && missing() > 0; round++) {
                 var improved = false;
                 for (var ia = 0; ia < people.length; ia++) for (var ib = ia + 1; ib < people.length; ib++) {
@@ -26650,6 +26761,8 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
                     if (R.eqOp) s += 0.4 * (st[id].p - st[id].m);
                     pref[id] = s;
                 });
+                W.forEach(function (id) { if (!trainee[id]) return; var c = pref[id] >= 0 ? 'm' : 'p'; put(iso, id, c); st[id][c]++; });
+                W = W.filter(function (id) { return !trainee[id]; }); if (!W.length) return;
                 var sorted = W.slice().sort(function (a, b) { return pref[b] - pref[a]; }), best = 0, bestS = Infinity;
                 for (var t = 0; t <= W.length; t++) {
                     var pen = 1000 * (Math.max(0, needM - t) + Math.max(0, needP - (W.length - t))) + 3 * Math.abs((curM + t) - (curP + W.length - t));
@@ -27143,10 +27256,9 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
     }
 
     var GTEngine = { generate: generate, analyze: analyze, applyRequest: applyRequest, ferieFull: ferieFull, reqDates: reqDates, revertChanges: revertChanges, needPerWeek: needPerWeek, MODELS: MODELS, DEFAULT_OPTS: DEFAULT_OPTS, mergeOpts: mergeOpts, REQ_SUB: REQ_SUB, addDays: addDays, dow: dow, TURNI: TURNI, simAbsences: simAbsences };
-    if (typeof window !== 'undefined') window.GTEngine = GTEngine;
+    if (typeof self !== 'undefined') self.GTEngine = GTEngine;   // self, non window: gira anche nel Worker
     if (typeof module !== 'undefined' && module.exports) module.exports = GTEngine;
 })();
-
 </script>
 <script>
     // ═══ REGOLE DEI TURNI E LINEA ROSSA ═════════════════════════════════════
@@ -27304,6 +27416,7 @@ function diurni(S, iso) { let r = S.diurni[0]; S.diurni.forEach(p => { if(iso >=
  *   ops   [{ id, name, contract, in, since }]  in = partecipa (gli altri contano solo per la copertura); since = primo giorno in servizio, '' se da sempre
  *   cells { iso: { id: { v, subV, customMinutes, perm } } }   tutti i mesi letti
  *   first, last (iso)  primo e ultimo giorno letti;  from, to (iso)  periodo da creare
+ *   rep { iso: id }  reperibilità già scritte: la proposta riempie solo i giorni senza titolare, da repFrom (o from) a to. Senza rep non le fa
  *   cov { M, P, N }, diurni [{from,m,p}], maxFerie, custom, order [{id,on}] (la classifica, dalla più importante) */
 function prepare(S) {
     const days = []; for(let d = S.first; d <= S.last; d = addDays(d, 1)) days.push(d);
@@ -27341,7 +27454,8 @@ function writtenMin(D, o, i) {
 }
 
 // ── classifica: le regole che il ritocco sa migliorare, e quelle che si possono solo controllare ──
-const CHECKS = ['copertura', 'riposo-smonto', 'max7', 'mrp', 'dopo-smonto', 'festivo', 'max2', 'accorpati', 'domeniche', 'riposo-extra', 'mn-ultima'];
+const CHECKS = ['copertura', 'riposo-smonto', 'max7', 'mrp', 'dopo-smonto', 'festivo', 'max2', 'accorpati', 'domeniche', 'riposo-extra', 'mn-ultima', 'fila', 'gemelli'];
+const TWIN = 5;   // turni identici per 5 giorni di fila = «lo stesso turno»
 const IX = {}; CHECKS.forEach((c, i) => IX[c] = i);
 const ruleOn = (S, id) => { const r = S.order.find(x => x.id === id); return !r || r.on !== false; };
 
@@ -27362,9 +27476,9 @@ function model(D, plan, own) {   // own: le domeniche si contano solo nel period
     });
     if(plan) plan.changes.forEach(c => { const k = D.at[c.iso] - i0; if(k >= 0 && k < n && M.wr[c.id][k]) M.fin[c.id][k] = c.v === 'S' ? 'SM' : c.v; });
     M.sun = D.sun.slice(i0, i1 + 1); M.hol = D.hol.slice(i0, i1 + 1);
-    M.oth = M.sun.map((x, k) => { const t = { m: 0, p: 0, n: 0 }; D.oth.forEach(o => { const c = D.code[o.id][i0 + k]; if(isMorn(c)) t.m++; if(isAft(c)) t.p++; if(isNight(c)) t.n++; }); return t; });
+    M.oth = M.sun.map((x, k) => { const t = { m: 0, p: 0, n: 0 }; D.oth.forEach(o => { if(o.learn) return; const c = D.code[o.id][i0 + k]; if(isMorn(c)) t.m++; if(isAft(c)) t.p++; if(isNight(c)) t.n++; }); return t; });
     M.week = M.sun.map((x, k) => { const d = dateOf(D.days[i0 + k]); return addDays(D.days[i0 + k], -((d.getDay() + 6) % 7)); });
-    M.nf = new Set();
+    M.lim = D.dMin.slice(i0, i1 + 1).map(x => x.m > 370 ? 5 : 6);   // giorni di fila: 5 con due riposi a settimana, 6 con uno solo
     return M;
 }
 // notti al giorno: il minimo, o quante se ne fanno più spesso nei 36 giorni prima del periodo (infermieri: 3)
@@ -27388,6 +27502,7 @@ function person(M, id, ex) {
         const p = S[j - 1] || '', p2 = S[j - 2] || '', n = S[j + 1];
         if(p === 'SM' && c && !isRest(c) && c !== 'ABS') add(1, k);
         if(streak > 7) add(2, k);
+        if(streak > M.lim[k]) add(11, k);
         if(c === 'r') { if(isAft(p)) add(3, k); if(n !== undefined && isMorn(n)) add(3, k); if(M.hol[k]) add(5, k); }
         if(p2 === 'SM' && p === 'R' && (c === 'm' || c === 'p')) add(4, k);
         if(mr > 2 || af > 2) add(6, k);
@@ -27399,18 +27514,24 @@ function person(M, id, ex) {
     return v;
 }
 const sundays = (M, id) => { let n = M.base[id]; for(let k = 0; k < M.n; k++) if(M.sun[k] && !M.work(M.fin[id][k])) n++; return n; };
-function count(M, k) { let m = M.oth[k].m, p = M.oth[k].p, n = M.oth[k].n; M.act.forEach(o => { const c = M.fin[o.id][k]; if(isMorn(c)) m++; if(isAft(c)) p++; if(isNight(c)) n++; }); return { m, p, n }; }
+function count(M, k) { let m = M.oth[k].m, p = M.oth[k].p, n = M.oth[k].n; M.act.forEach(o => { if(o.learn) return; const c = M.fin[o.id][k]; if(isMorn(c)) m++; if(isAft(c)) p++; if(isNight(c)) n++; }); return { m, p, n }; }
+// coppie di persone con gli stessi turni nei 5 giorni che finiscono in k (le assenze non contano)
+function twins(M, k, ex) {
+    if(k < TWIN - 1) return 0; const seen = {}; let n = 0;
+    M.act.forEach(o => { const w = M.fin[o.id].slice(k - TWIN + 1, k + 1); if(w.some(c => !c || c === 'ABS')) return; const s = w.join(), l = seen[s] = seen[s] || []; if(ex) l.forEach(b => ex.push([b, o.id, k])); n += l.length; l.push(o.id); });
+    return n;
+}
 const cover = (M, k) => { const c = count(M, k), C = M.D.S.cov; return Math.max(0, C.M - c.m) + Math.max(0, C.P - c.p) + Math.max(0, M.need - c.n); };
 const balance = (M, k) => { const c = count(M, k); return (c.m - c.p) * (c.m - c.p); };
 function total(M, C) {
     const t = new Array(CHECKS.length).fill(0); let s = 0, q = 0;
     M.act.forEach(o => { const v = C.p[o.id]; for(let i = 0; i < v.length; i++) t[i] += v[i]; const x = C.su[o.id]; s += x; q += x * x; });
-    let cov = 0, bal = 0; for(let k = 0; k < M.n; k++) { cov += C.cov[k]; bal += C.bal[k]; }
-    t[0] = cov; t[8] = Math.round((q - s * s / (M.act.length || 1)) * 10); t.push(bal);   // ultimo: mattine e pomeriggi pari, a parità di tutto
+    let cov = 0, bal = 0, tw = 0; for(let k = 0; k < M.n; k++) { cov += C.cov[k]; bal += C.bal[k]; tw += C.tw[k]; }
+    t[0] = cov; t[12] = tw; t[8] = Math.round((q - s * s / (M.act.length || 1)) * 10); t.push(bal);   // ultimo: mattine e pomeriggi pari, a parità di tutto
     return t;
 }
-const makeCache = M => { const C = { p: {}, su: {}, cov: [], bal: [] }; for(let k = 0; k < M.n; k++) { C.cov.push(cover(M, k)); C.bal.push(balance(M, k)); } M.act.forEach(o => { C.p[o.id] = person(M, o.id); C.su[o.id] = sundays(M, o.id); }); return C; };
-const orderOf = S => S.order.filter(x => x.on !== false && IX[x.id] !== undefined).map(x => IX[x.id]);
+const makeCache = M => { const C = { p: {}, su: {}, cov: [], bal: [], tw: [] }; for(let k = 0; k < M.n; k++) { C.cov.push(cover(M, k)); C.bal.push(balance(M, k)); C.tw.push(twins(M, k)); } M.act.forEach(o => { C.p[o.id] = person(M, o.id); C.su[o.id] = sundays(M, o.id); }); return C; };
+const orderOf = S => S.order.filter(x => x.on !== false && IX[x.id] !== undefined && x.id !== 'accorpati').map(x => IX[x.id]);
 function better(a, b, ord) { for(const i of ord) { if(a[i] < b[i]) return true; if(a[i] > b[i]) return false; } const L = CHECKS.length; return a[L] < b[L]; }
 
 // ritocchi: solo mattine, pomeriggi e riposi dei diurnisti appena creati, e solo se la classifica migliora
@@ -27420,11 +27541,11 @@ function improve(M, ms, tick) {
     const ok = (id, k) => M.wr[id][k] && /^[mpr]$/.test(M.fin[id][k]), dz = M.act.filter(o => M.wr[o.id].some((w, k) => w && /^[mpr]$/.test(M.fin[o.id][k])));
     const tryMove = (cells, need) => {
         const old = cells.map(([i, k]) => M.fin[i][k]); cells.forEach(([i, k, c]) => M.fin[i][k] = c);
-        const ps = [...new Set(cells.map(x => x[0]))], ks = [...new Set(cells.map(x => x[1]))], oP = ps.map(i => C.p[i]), oS = ps.map(i => C.su[i]), oC = ks.map(k => C.cov[k]), oB = ks.map(k => C.bal[k]);
-        ps.forEach(i => { C.p[i] = person(M, i); C.su[i] = sundays(M, i); }); ks.forEach(k => { C.cov[k] = cover(M, k); C.bal[k] = balance(M, k); });
+        const ps = [...new Set(cells.map(x => x[0]))], ks = [...new Set(cells.map(x => x[1]))], oP = ps.map(i => C.p[i]), oS = ps.map(i => C.su[i]), oC = ks.map(k => C.cov[k]), oB = ks.map(k => C.bal[k]), kt = [...new Set(ks.flatMap(k => Array.from({ length: TWIN }, (_, j) => k + j)))].filter(k => k < M.n), oT = kt.map(k => C.tw[k]);
+        ps.forEach(i => { C.p[i] = person(M, i); C.su[i] = sundays(M, i); }); ks.forEach(k => { C.cov[k] = cover(M, k); C.bal[k] = balance(M, k); }); kt.forEach(k => C.tw[k] = twins(M, k));
         const v = total(M, C);
         if(need === undefined ? better(v, best, ord) : (v[need] < best[need] && !better(best, v, ord))) { best = v; fixes++; return true; }
-        cells.forEach(([i, k], j) => M.fin[i][k] = old[j]); ps.forEach((i, j) => { C.p[i] = oP[j]; C.su[i] = oS[j]; }); ks.forEach((k, j) => { C.cov[k] = oC[j]; C.bal[k] = oB[j]; });
+        cells.forEach(([i, k], j) => M.fin[i][k] = old[j]); ps.forEach((i, j) => { C.p[i] = oP[j]; C.su[i] = oS[j]; }); ks.forEach((k, j) => { C.cov[k] = oC[j]; C.bal[k] = oB[j]; }); kt.forEach((k, j) => C.tw[k] = oT[j]);
         return false;
     };
     const weeks = {}; for(let k = 0; k < M.n; k++) (weeks[M.week[k]] = weeks[M.week[k]] || []).push(k);
@@ -27460,7 +27581,7 @@ function nightFix(M) {
         let guard = 0;
         while(count(M, k).n < M.need && guard++ < 5) {
             let best = null; const c0 = count(M, k), c1 = k + 1 < L ? count(M, k + 1) : null;
-            M.act.forEach(o => { const F = M.fin[o.id], W = M.wr[o.id], c = F[k]; if(!W[k] || !/^[mprMPR]$/.test(c)) return;
+            M.act.forEach(o => { if(o.learn) return; const F = M.fin[o.id], W = M.wr[o.id], c = F[k]; if(!W[k] || !/^[mprMPR]$/.test(c)) return;
                 const pv = k > 0 ? F[k - 1] : (M.hc[o.id][M.hc[o.id].length - 1] || ''); if(isNight(pv) || pv === 'SM') return;
                 let extra = 0;
                 if(k + 1 < L) { const nx = F[k + 1]; if(!W[k + 1]) return;
@@ -27470,13 +27591,15 @@ function nightFix(M) {
                 if(c === 'R' && !/^[mpr]$/.test(F[k + 1] || 'r')) return;
                 // sette giorni di fila e riposo dopo lo smonto contano più di tutto: chi li romperebbe viene per ultimo
                 let run = 2; for(let j = k - 1; run < 12; j--) { const x = j >= 0 ? F[j] : M.hc[o.id][M.hc[o.id].length + j]; if(!x || !M.work(x)) break; run++; }
-                if(run > 7) extra += 20000; if(k + 2 < L && /^[MPN]/.test(F[k + 2])) extra += 20000;
+                if(run > 7) extra += 20000; else if(run > M.lim[k]) extra += 500;
+                // dopo lo smonto serve un riposo: se quel giorno è già in turno ed è coperto lo stesso, riposa; altrimenti la notte la fa un altro
+                if(k + 2 < L && /^[MPN]/.test(F[k + 2])) { const c2 = count(M, k + 2), x = F[k + 2]; if(!W[k + 2] || !(x === 'M' && c2.m > cov.M || x === 'P' && c2.p > cov.P)) return; extra += 4000; }
                 const cost = extra + (/^[rR]$/.test(c) ? 0 : /^[pP]$/.test(c) ? 100 : 1000 + 2000 * mn[o.id]) + F.filter(isNight).length;
                 if(!best || cost < best.cost) best = { id: o.id, cost, c }; });
             if(!best) break;
             const F = M.fin[best.id], isM = /^[mM]$/.test(best.c); F[k] = isM ? 'M+N' : 'N'; if(isM) mn[best.id]++;
             if(k + 1 < L) F[k + 1] = 'SM';
-            if(k + 2 < L && M.wr[best.id][k + 2] && /^[mp]$/.test(F[k + 2])) F[k + 2] = 'r';
+            if(k + 2 < L && M.wr[best.id][k + 2] && /^[mpMP]$/.test(F[k + 2])) F[k + 2] = 'r';
             fixed++;
         }
     }
@@ -27484,17 +27607,17 @@ function nightFix(M) {
 }
 
 // ── GTEngine sull'anno: si prendono solo le caselle che erano vuote nel periodo scelto ──
-function enginePlan(D) {
+function enginePlan(D, tune) {
     const S = D.S, hist = {}, on = id => ruleOn(S, id);
     D.days.forEach((iso, i) => { const h = {}; D.act.forEach(o => { const c = D.code[o.id][i]; if(!c) return; h[o.id] = c === 'ABS' ? { v: '', sub: subOf(D.cell(o.id, i)) || 'x' } : { v: c === 'SM' ? 'S' : c, sub: '' }; }); hist[iso] = h; });
-    const rules = { blocks: on('blocchi5'), maxFerie: on('max-ferie'), mBeforeRest: on('mrp'), altMP: on('max2'), eqFest: on('domeniche') || on('festivi-media'), eqOp: on('equita365'), weekendRest: on('weekend'), friRest: on('venerdi'), moveRest: S.order.some(x => x.id === 'riposo-spostato' && x.on), balance: on('riposo-extra'), noFestRest: on('festivo'), sunEq: on('domeniche') };
-    const opts = { turni: 'pmnsr', nights: Math.max(1, Math.min(2, S.cov.N || 1)), covM: S.cov.M, covP: S.cov.P, maxFerie: S.maxFerie, maxRun: 7, lookAhead: true, minBlock: S.minBlock || 21, rules };
-    const ops = D.act.map(o => ({ id: o.id, name: o.name, from: o.since || '' })), planOf = {}, plans = [], swaps = [], issues = [], changes = [];
+    const rules = { blocks: on('blocchi5'), maxFerie: on('max-ferie'), mBeforeRest: on('mrp'), altMP: on('max2'), eqFest: on('domeniche') || on('festivi-media'), eqOp: on('equita365'), weekendRest: on('weekend'), friRest: on('venerdi'), moveRest: S.order.some(x => x.id === 'riposo-spostato' && x.on), balance: on('riposo-extra'), noFestRest: on('festivo'), sunEq: on('domeniche'), attach: false };
+    const opts = { turni: 'pmnsr', nights: Math.max(1, Math.min(2, S.cov.N || 1)), covM: S.cov.M, covP: S.cov.P, maxFerie: S.maxFerie, lookAhead: true, cycles: nights(D), rules }; Object.assign(opts, tune);
+    const ops = D.act.map(o => ({ id: o.id, name: o.name, from: o.since || '', trainee: !!o.learn })), planOf = {}, plans = [], swaps = [], issues = [], changes = [];
     const modelAt = iso => diurni(S, iso).m <= 370 ? '6h' : '7h12';
     for(let y = +S.from.slice(0, 4); y <= +S.to.slice(0, 4); y++) {
         const segs = []; for(let d = y + '-01-01'; d <= y + '-12-31'; d = addDays(d, 1)) { const mo = modelAt(d), l = segs[segs.length - 1]; if(!l || l.mo !== mo) segs.push({ mo, a: d, b: d }); else l.b = d; }
         segs.forEach(sg => { if(sg.b < S.from || sg.a > S.to) return;
-            const P = GT.generate({ year: y, ops, hist, histRep: {}, holidays: holidaysFor(y), opts: Object.assign({}, opts, { model: sg.mo }), extraAbs: [] }); plans.push(P);
+            const P = GT.generate({ year: y, ops, hist, histRep: {}, from: S.from > sg.a ? S.from : sg.a, holidays: holidaysFor(y), opts: Object.assign({}, opts, { model: sg.mo, maxRun: !on('fila') ? 7 : sg.mo === '6h' ? 6 : 5 }), extraAbs: [] }); plans.push(P);
             Object.keys(P.cells).forEach(iso => { if(iso < sg.a || iso > sg.b) return; planOf[iso] = P; const H = hist[iso] = hist[iso] || {};
                 Object.keys(P.cells[iso]).forEach(id => { const c = P.cells[iso][id]; if(c && !c.off && (c.v || c.sub) && !H[id]) H[id] = { v: c.v, sub: c.sub, gen: true }; }); }); });
     }
@@ -27506,18 +27629,46 @@ function enginePlan(D) {
     return { changes, swaps, issues };
 }
 
+// ── reperibilità: un titolare al giorno, dalle 13 alle 13 del giorno dopo ──
+// Tocca a chi fa mattina quel giorno e il giorno dopo lavora dal pomeriggio in poi: il turnista che fa la notte (M › N) o il
+// diurnista di pomeriggio. Si pareggiano sull'anno il totale, le domeniche e i festivi, contando anche quelle già scritte.
+const REP_GAP = 4;
+function reps(D, plan, M) {
+    const S = D.S, old = S.rep, P = D.act.filter(o => !o.learn), y = S.from.slice(0, 4), out = {}, todo = [], bad = [];
+    const at = (id, iso) => { const i = D.at[iso]; if(i === undefined) return ''; const k = i - M.i0; return k >= 0 && k < M.n ? M.fin[id][k] : D.code[id][i]; };
+    const big = iso => { const i = D.at[iso]; return D.sun[i] || D.hol[i]; };
+    const mine = {}, n = {}, f = {}, av = {}; P.forEach(o => { mine[o.id] = new Set(); n[o.id] = f[o.id] = av[o.id] = 0; });
+    Object.keys(old).forEach(iso => { const id = old[iso]; if(!mine[id]) return; mine[id].add(iso); if(iso.slice(0, 4) === y && D.at[iso] !== undefined) { n[id]++; if(big(iso)) f[id]++; } });
+    // chi è arrivato dopo, o è assente a lungo, si confronta solo sui giorni in cui c'era
+    D.days.forEach(iso => { if(iso.slice(0, 4) === y && iso <= S.to) P.forEach(o => { const c = at(o.id, iso); if(c && c !== 'ABS') av[o.id]++; }); });
+    const tot = Math.max(1, ...P.map(o => av[o.id])), w = {}; P.forEach(o => w[o.id] = Math.max(0.25, av[o.id] / tot));
+    const tier = (id, iso) => { const c = at(id, iso), x = at(id, addDays(iso, 1)); if(!c || c === 'ABS' || x === 'ABS' || !isMorn(c) || c === 'M+N') return -1; if(isNight(x) || isAft(x)) return 0; return !x ? 1 : isRest(x) ? 2 : 3; };
+    const near = (id, iso) => { let c = 0; for(let j = 1; j < REP_GAP; j++) { if(mine[id].has(addDays(iso, j))) c += REP_GAP - j; if(mine[id].has(addDays(iso, -j))) c += REP_GAP - j; } return c; };
+    const add = (id, iso, s) => { if(s > 0) mine[id].add(iso); else mine[id].delete(iso); n[id] += s; if(big(iso)) f[id] += s; };
+    const cost = (id, iso) => { const t = tier(id, iso); return t * 60 + near(id, iso) * 40 + (2 * n[id] + 1) / w[id] + (big(iso) ? 3 * (2 * f[id] + 1) / w[id] : 0); };   // costo di dargliene una in più
+    for(let iso = S.repFrom || S.from; iso <= S.to; iso = addDays(iso, 1)) if(!old[iso]) todo.push([iso, P.map(o => o.id).filter(id => tier(id, iso) >= 0)]);
+    todo.forEach(([iso, c]) => { const b = c.slice().sort((p, q) => cost(p, iso) - cost(q, iso))[0]; if(b) { out[iso] = b; add(b, iso, 1); } });
+    for(let pass = 0, mv = true; mv && pass < 60; pass++) { mv = false; todo.forEach(([iso, c]) => { const a = out[iso]; if(!a) return; add(a, iso, -1); let b = a, v = cost(a, iso); c.forEach(id => { const z = cost(id, iso); if(z < v - 1e-9) { v = z; b = id; } }); add(b, iso, 1); if(b !== a) { out[iso] = b; mv = true; } }); }
+    todo.forEach(([iso]) => { const id = out[iso]; if(!id) { bad.push([iso, '', 'nessuno può essere reperibile']); return; } const t = tier(id, iso);
+        if(t === 2) bad.push([iso, id, 'è reperibile e il giorno dopo è di riposo']); else if(t === 3) bad.push([iso, id, 'è reperibile e il giorno dopo fa mattina']); });
+    const gap = todo.filter(([iso]) => out[iso] && near(out[iso], iso)).map(([iso]) => [iso, out[iso], 'ha un’altra reperibilità a meno di ' + REP_GAP + ' giorni']);
+    return { rep: out, bad, gap, n, f };
+}
+
 // ── rapporto: ogni regola con quanti casi e quali, poi i numeri di ognuno ──
 function report(M, own) {
     const D = M.D, S = D.S, ex = {}, C = { p: {} }, out = {}, day = k => D.days[M.i0 + k];
     M.act.forEach(o => C.p[o.id] = person(M, o.id, ex));
     const put = (id, n, list, txt) => out[id] = { n, ex: list || [], txt: txt || '' };
-    ['riposo-smonto', 'max7', 'mrp', 'dopo-smonto', 'festivo', 'max2', 'mn-ultima'].forEach(id => { const l = (ex[IX[id]] || []).map(([p, k]) => [day(k), p]).sort((a, b) => a[0] < b[0] ? -1 : 1); put(id, l.length, l); });
-    put('accorpati', M.act.reduce((a, o) => a + C.p[o.id][7], 0));
+    ['riposo-smonto', 'max7', 'mrp', 'dopo-smonto', 'festivo', 'max2', 'mn-ultima', 'fila'].forEach(id => { const l = (ex[IX[id]] || []).map(([p, k]) => [day(k), p]).sort((a, b) => a[0] < b[0] ? -1 : 1); put(id, l.length, l); });
+    // stesso turno: le coppie di giorni consecutivi si uniscono in un caso solo. Con più notti al giorno più persone fanno per forza lo stesso giro.
+    const tl = [], tw = {}; for(let k = 0; k < M.n; k++) twins(M, k, tl); tl.forEach(([a, b, k]) => { const l = tw[a + '|' + b] = tw[a + '|' + b] || [], e = l[l.length - 1]; if(e && e.k === k - 1) { e.k = k; e.d++; } else l.push({ a, b, k0: k - TWIN + 1, k, d: TWIN }); });
+    const turn = (id, a, b) => M.fin[id].slice(a, b + 1).filter(isNight).length >= Math.floor((b - a + 1) / 5), T = Object.values(tw).flat().filter(e => M.need < 2 || !turn(e.a, e.k0, e.k)).map(e => [day(e.k0), e.a, 'uguale a ' + ((S.ops.find(o => o.id === e.b) || {}).name || e.b) + ' per ' + e.d + ' giorni']).sort((a, b) => a[0] < b[0] ? -1 : 1); put('gemelli', T.length, T);
     const holes = []; for(let k = 0; k < M.n; k++) { const c = count(M, k); [['mattina', S.cov.M - c.m], ['pomeriggio', S.cov.P - c.p], ['notte', M.need - c.n]].forEach(([t, d]) => { if(d > 0) holes.push([day(k), '', (d > 1 ? 'mancano ' + d : 'manca 1') + ' di ' + t]); }); }
     put('copertura', holes.length, holes);
     const people = M.act.map(o => { const r = []; saldo(M, o.id, r); const F = M.fin[o.id], x = { id: o.id, nights: 0, sun: sundays(M, o.id), hol: 0, holAv: 0, mn: 0, abs: 0, m: 0, p: 0, rest: 0, end: r.length ? r[r.length - 1] / 60 : 0, out: r.filter(v => Math.abs(v) > 420).length };
-        F.forEach((c, k) => { if(isNight(c)) x.nights++; if(c === 'M+N') x.mn++; if(c === 'ABS') x.abs++; if(isMorn(c)) x.m++; if(isAft(c)) x.p++; if(isRest(c)) x.rest++; if(M.hol[k] && !M.sun[k] && c !== 'ABS') { x.holAv++; if(M.work(c)) x.hol++; } }); return x; });
-    const nm = id => (S.ops.find(o => o.id === id) || {}).name || id, span = (f, u) => { if(!people.length) return ''; const l = people.slice().sort((a, b) => f(a) - f(b)), a = l[0], b = l[l.length - 1]; return `da ${u(f(a))} (${nm(a.id)}) a ${u(f(b))} (${nm(b.id)})`; }, diff = f => people.length ? Math.max(...people.map(f)) - Math.min(...people.map(f)) : 0;
+        x.learn = !!o.learn; F.forEach((c, k) => { if(isNight(c)) x.nights++; if(c === 'M+N') x.mn++; if(c === 'ABS') x.abs++; if(isMorn(c)) x.m++; if(isAft(c)) x.p++; if(isRest(c)) x.rest++; if(M.hol[k] && !M.sun[k] && c !== 'ABS') { x.holAv++; if(M.work(c)) x.hol++; } }); return x; });
+    const nm = id => (S.ops.find(o => o.id === id) || {}).name || id, span = (f, u) => { const q = people.filter(x => !x.learn); if(!q.length) return ''; const l = q.sort((a, b) => f(a) - f(b)), a = l[0], b = l[l.length - 1]; return `da ${u(f(a))} (${nm(a.id)}) a ${u(f(b))} (${nm(b.id)})`; }, diff = f => people.length ? Math.max(...people.map(f)) - Math.min(...people.map(f)) : 0;
     const hh = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1).replace('.', ',') + ' h';
     put('domeniche', diff(x => x.sun) > 2 ? diff(x => x.sun) : 0, [], (diff(x => x.sun) ? span(x => x.sun, x => x) : people.length ? people[0].sun + ' per tutti' : '') + (own ? ' nel periodo' : ' nell’anno'));
     put('riposo-extra', people.reduce((a, x) => a + x.out, 0), [], 'saldo a fine periodo ' + span(x => x.end, hh));
@@ -27536,22 +27687,32 @@ function report(M, own) {
 
 // crea la proposta. S.only: 'turn' = solo turnisti, 'diur' = solo diurnisti, '' = tutto
 function create(S, tick) {
-    const t0 = Date.now(), D = prepare(S), plan = enginePlan(D), M = model(D, plan), before = report(model(D, null));
-    const nf = nightFix(M), fixes = improve(M, S.ms || 12000, tick) + nf, cells = {}; let n = 0;
+    const t0 = Date.now(), D = prepare(S), before = report(model(D, null));
+    // più modi di dividere i blocchi: si tiene quello con meno problemi veri (riposo dopo lo smonto, buchi, mattina + notte), poi si ritocca
+    let best = null; [[3000, .25], [600, .25], [100, .25], [3000, 1], [600, 1], [100, 1]].forEach(([pause, absW]) => {
+        if(best && !best.sc) return; const plan = enginePlan(D, { pause, absW }), M = model(D, plan), nf = nightFix(M), t = total(M, makeCache(M)), long = report(M).rules.blocchi5.n, sc = 3 * t[1] + 3 * t[0] + t[10] + .3 * t[2] + long;
+        if(!best || sc < best.sc) best = { sc, plan, M, nf }; });
+    const plan = best.plan, M = best.M, nf = best.nf, fixes = improve(M, S.ms || 12000, tick) + nf, cells = {}; let n = 0;
     D.act.forEach(o => { const row = {}; M.fin[o.id].forEach((c, k) => { if(!M.wr[o.id][k] || !c || M.cur[o.id][k]) return; row[D.days[M.i0 + k]] = c; n++; }); cells[o.id] = row; });
     // i casi che c'erano già nei turni scritti si tengono separati da quelli nati con la creazione
     const after = report(M); Object.keys(after.rules).forEach(id => { const was = new Set(before.rules[id].ex.map(x => x[0] + x[1] + (x[2] || ''))), R = after.rules[id]; R.old = R.ex.filter(x => was.has(x[0] + x[1] + (x[2] || ''))).length; R.ex = R.ex.filter(x => !was.has(x[0] + x[1] + (x[2] || ''))); });
-    return { from: S.from, to: S.to, n, cells, swaps: plan.swaps, issues: plan.issues, fixes, before, after, ms: Date.now() - t0 };
+    let R = null; if(S.rep) { R = reps(D, plan, M); after.people.forEach(p => { p.rep = R.n[p.id] || 0; p.repF = R.f[p.id] || 0; }); const L = after.people.filter(p => !p.learn).sort((a, b) => a.rep - b.rep), nm = id => S.ops.find(o => o.id === id).name;
+        after.rules['rep-equa'] = { n: R.bad.length, ex: R.bad, old: 0, txt: L.length ? `nell’anno da ${L[0].rep} (${nm(L[0].id)}) a ${L[L.length - 1].rep} (${nm(L[L.length - 1].id)})` : '' }; after.rules['rep-distanza'] = { n: R.gap.length, ex: R.gap, old: 0, txt: '' }; }
+    return { rep: R ? R.rep : {}, from: S.from, to: S.to, n, cells, swaps: plan.swaps, issues: plan.issues, fixes, before, after, ms: Date.now() - t0 };
 }
 function check(S) { return { from: S.from, to: S.to, after: report(model(prepare(S), null, true), true) }; }
 // chi partecipa: chi ha turni scritti nelle settimane intorno a oggi, a tempo pieno (il motore conta 36 ore a settimana).
 // Così entrano anche gli operatori aggiunti a mano (l'app li salta) e chi inizia fra poco, dal suo primo giorno.
+// in affiancamento, non ancora effettivi (Mat, 27/12/2026): fanno mattine e pomeriggi in più, ma non contano nella copertura,
+// non fanno notti né reperibilità. Quando Mat dice che uno è effettivo si toglie da qui, in tutte e tre le copie.
+const LEARN = ['BEINAT'];
 function roster(S, today, choice) {
     const a = addDays(today, -28), b = addDays(today, 28);
     S.ops.forEach(o => {
         let n = 0, first = ''; for(let d = S.first; d <= S.last; d = addDays(d, 1)) { if(isFree((S.cells[d] || {})[o.id])) continue; if(!first) first = d; if(d >= a && d <= b) n++; }
         o.since = first && first > addDays(today, -60) ? first : ''; o.n = n;
         o.why = o.contract !== 36 ? 'contratto da ' + o.contract + ' ore: si fa a mano' : n < 10 ? 'non ha turni in queste settimane' : '';
+        o.learn = LEARN.includes(o.id);
         o.lock = o.contract !== 36 || !first; o.in = o.lock ? false : choice && choice[o.id] !== undefined ? !!choice[o.id] : !o.why;
     });
     return S;
@@ -27567,7 +27728,10 @@ function firstEmpty(S, min) {
     return { from: '', loose };
 }
 
-const API = { create, check, roster, firstEmpty, isFree, rawOf, subOf, codeOf, isHol, addDays, isoOf, dateOf, CHECKS };
+// da dove le reperibilità sono ancora da fare: una settimana di fila senza nessuno. I giorni sparsi rimasti vuoti prima non si toccano
+function firstRep(S, min) { for(let d = min, n = 0; d <= S.last; d = addDays(d, 1)) { n = S.rep[d] ? 0 : n + 1; if(n === 7 || (n && d === S.last)) return addDays(d, 1 - n); } return ''; }
+
+const API = { firstRep, create, check, roster, firstEmpty, isFree, rawOf, subOf, codeOf, isHol, addDays, isoOf, dateOf, CHECKS };
 if(typeof self !== 'undefined') self.AutoMotore = API;
 if(typeof module !== 'undefined' && module.exports) module.exports = API;
 })();
@@ -27580,9 +27744,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = API;
     // I turni generati restano modifiche NON salvate, da guardare nel calendario, finché non si preme Salva.
     // File identico nelle app autisti e infermieri.
     // Ordine consigliato, come AR_CAT del portale (js/auto/regole.js): vale finché Mat non ne salva uno.
-    const GT_ORDER = [['non-toccare', 'oro'], ['riposo-smonto', 'oro'], ['max7', 'oro'], ['copertura', 'oro'], ['mn-ultima', 'oro'], ['blocchi5', 'oro'], ['max-ferie', 'oro'],
-        ['riposo-extra', 'argento'], ['domeniche', 'argento'], ['festivi-media', 'argento'], ['equita365', 'argento'], ['capodanno', 'argento'], ['festivo', 'argento'], ['max2', 'argento'], ['mrp', 'argento'],
-        ['weekend', 'bronzo'], ['venerdi', 'bronzo'], ['accorpati', 'bronzo'], ['dopo-smonto', 'bronzo'], ['riposo-spostato', 'bronzo', false]];
+    const GT_ORDER = [['non-toccare', 'oro'], ['riposo-smonto', 'oro'], ['max7', 'oro'], ['copertura', 'oro'], ['mn-ultima', 'oro'], ['gemelli', 'oro'], ['blocchi5', 'oro'], ['max-ferie', 'oro'],
+        ['fila', 'argento'], ['riposo-extra', 'argento'], ['domeniche', 'argento'], ['festivi-media', 'argento'], ['equita365', 'argento'], ['capodanno', 'argento'], ['festivo', 'argento'], ['max2', 'argento'], ['mrp', 'argento'],
+        ['weekend', 'bronzo'], ['venerdi', 'bronzo'], ['dopo-smonto', 'bronzo'], ['riposo-spostato', 'bronzo', false]];
     let gtBusy = false, gtLast = null;
     const gtNice = iso => adm2Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
     const gtShort = iso => adm2Date(iso).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -27605,14 +27769,14 @@ if(typeof module !== 'undefined' && module.exports) module.exports = API;
         const ppl = gtPeople(), cells = {}, rows = {}, tidy = r => String(r).replace(/\s+/g, '');
         days.forEach(dd => { const iso = ymd(dd.date), c = cells[iso] = {}; rows[iso] = dd.rowIdx; ppl.forEach(d => { const x = (finalData[dd.rowIdx] || [])[d.idx]; if(x) c[d.originalName] = x; }); });
         const S = { ops: ppl.map(d => ({ id: d.originalName, name: d.name, contract: getContractHours(d.idx) })), cells, first: ymd(days[0].date), last: ymd(days[days.length - 1].date),
-            cov: Object.assign({}, coverageMin, DRAFT_IS_AS ? {} : { N: Math.max(3, coverageMin.N) }), maxFerie: DRAFT_IS_AS ? 2 : 3, custom: customCodes,
+            cov: Object.assign({}, coverageMin, DRAFT_IS_AS ? {} : { N: Math.max(3, coverageMin.N) }), rep: Object.assign({}, repData().tit), maxFerie: DRAFT_IS_AS ? 2 : 3, custom: customCodes,
             diurni: [{ from: '', m: SCHEDULE_DIURNI.m, p: SCHEDULE_DIURNI.p }].concat(DIURNI_FROM.map(x => ({ from: x.from, m: x.m || SCHEDULE_DIURNI.m, p: x.p || SCHEDULE_DIURNI.p }))).map(x => ({ from: x.from, m: tidy(x.m), p: tidy(x.p) })) };
         const today = ymd(new Date()); AutoMotore.roster(S, today);
         const from = AutoMotore.firstEmpty(S, AutoMotore.addDays(today, 1)).from; if(!from) return { S, rows };
-        const end = from.slice(0, 4) + '-12-31'; S.from = from; S.to = end < S.last ? end : S.last;
+        const end = from.slice(0, 4) + '-12-31'; S.from = from; S.to = end < S.last ? end : S.last; const rf = AutoMotore.firstRep(S, AutoMotore.addDays(today, 1)); S.repFrom = rf && rf < from ? rf : from;
         return { S, rows };
     }
-    const gtReady = () => typeof AutoMotore !== 'undefined' && typeof GTEngine !== 'undefined' && !isViewingArchive() && fbMonthsReady();
+    const gtReady = () => typeof AutoMotore !== 'undefined' && typeof GTEngine !== 'undefined' && !isViewingArchive() && fbMonthsReady() && snapRepOk;   // reperibilità comprese: senza, sembrerebbero tutte da fare
     function renderCcGenera() {
         const main = document.getElementById('cc-main'), warn = gtLive() ? `<div class="gt-warn"><span class="msym">warning</span><div><b>ATTENZIONE: TURNI UFFICIALI</b><p>Quando premi Salva i turni li vedono tutti subito.</p></div></div>` : '';
         if(isViewingArchive()) { main.innerHTML = '<p class="cc-note">Anno archiviato: si può solo consultare.</p>'; return; }
@@ -27620,15 +27784,15 @@ if(typeof module !== 'undefined' && module.exports) module.exports = API;
         if(gtBusy) { main.innerHTML = '<div class="cc-empty"><span class="msym">hourglass_top</span>Sto generando i turni: può volerci qualche secondo.</div>'; return; }
         const r = gtLast, pend = pendingChangesCount();
         if(r && pend) {
-            main.innerHTML = `${warn}<div class="cc-panel"><div class="cc-panel-head"><h3>${r.n} caselle generate, non ancora salvate</h3></div><div class="cc-panel-body">
-                <p class="cc-note">Dal ${esc(gtNice(r.from))} al ${esc(gtNice(r.to))}. Per ora le vedi solo tu: guardale nel calendario, correggi quello che vuoi, poi salva.</p>
+            main.innerHTML = `${warn}<div class="cc-panel"><div class="cc-panel-head"><h3>${r.n} caselle${r.nRep ? ` e ${r.nRep} reperibilità` : ''} generate, non ancora salvate</h3></div><div class="cc-panel-body">
+                <p class="cc-note">Dal ${esc(gtNice(r.from))} al ${esc(gtNice(r.to))}. Per ora le vedi solo tu: guardale nel calendario, correggi quello che vuoi, poi salva.</p>${r.nRep ? `<p class="cc-note" style="margin-top:8px">Reperibilità ${esc(r.repTxt)}.</p>` : ''}${r.learn.length ? `<p class="cc-note" style="margin-top:8px">${esc(r.learn.join(', '))}: in affiancamento, non conta nella copertura e non fa notti né reperibilità.</p>` : ''}
                 <div class="cc-inline-form gt-btns"><button class="cc-btn" onclick="gtShow()"><span class="msym">calendar_month</span>Guarda nel calendario</button><button class="cc-btn primary" onclick="gtSave()"><span class="msym">save</span>Salva nei turni</button><button class="cc-btn danger" onclick="gtDrop()"><span class="msym">undo</span>Butta via</button></div></div></div>
                 <div class="cc-panel"><div class="cc-panel-head"><h3>Da sistemare a mano</h3><span class="cc-hint cc-num">${r.todo.length}</span></div>${r.todo.length ? `<ul class="cc-list">${r.todo.slice(0, 60).map(([d, t]) => `<li><span class="hist-time">${esc(gtShort(d))}</span><span class="cc-grow">${esc(t)}</span></li>`).join('')}${r.todo.length > 60 ? `<li>e altri ${r.todo.length - 60}</li>` : ''}</ul>` : '<div class="cc-panel-body"><p class="cc-note">Niente: ogni giorno è coperto.</p></div>'}</div>`;
             return;
         }
         const D = gtData(), S = D && D.S, out = S ? S.ops.filter(o => !o.in) : [];
         const info = !S || !S.from ? `<p class="cc-note">I turni sono già completi fino al ${S ? esc(gtNice(S.last)) : 'termine del calendario'}: non c’è niente da generare.</p>`
-            : `<p class="cc-note">Per ogni persona si riparte da dove finiscono i turni già scritti, fino al <b>${esc(gtNice(S.to))}</b>. Il primo giorno da riempire è il <b>${esc(gtNice(S.from))}</b>.</p><p class="cc-note" style="margin-top:8px">I turni, le ferie e le assenze già scritti non cambiano. Prima di salvare li guardi nel calendario.</p>${out.length ? `<p class="cc-note" style="margin-top:8px">Da fare a mano: ${out.map(o => esc(o.name) + ' (' + esc(String(o.why).replace(': si fa a mano', '')) + ')').join(', ')}.</p>` : ''}`;
+            : `<p class="cc-note">Per ogni persona si riparte da dove finiscono i turni già scritti, fino al <b>${esc(gtNice(S.to))}</b>, reperibilità comprese. Il primo giorno da riempire è il <b>${esc(gtNice(S.from))}</b>.</p><p class="cc-note" style="margin-top:8px">I turni, le ferie e le assenze già scritti non cambiano. Prima di salvare li guardi nel calendario.</p>${out.length ? `<p class="cc-note" style="margin-top:8px">Da fare a mano: ${out.map(o => esc(o.name) + ' (' + esc(String(o.why).replace(': si fa a mano', '')) + ')').join(', ')}.</p>` : ''}`;
         main.innerHTML = `${warn}<div class="cc-panel"><div class="cc-panel-head"><h3>${S && S.from ? 'Genera i turni fino a fine ' + S.to.slice(0, 4) : 'Genera i turni'}</h3></div><div class="cc-panel-body">${info}
             ${pend ? `<p class="cc-note gt-pend">Hai ${pend} ${pend === 1 ? 'modifica non salvata' : 'modifiche non salvate'}: salvale o scartale prima di generare. <button class="cc-link" onclick="ccGo('modifica')">Vai alle modifiche</button></p>` : ''}
             <div class="cc-inline-form gt-btns"><button class="cc-btn primary" ${S && S.from && !pend ? '' : 'disabled'} onclick="gtRun()"><span class="msym">auto_fix_high</span>Genera i turni</button></div></div></div>`;
@@ -27644,19 +27808,22 @@ if(typeof module !== 'undefined' && module.exports) module.exports = API;
             Object.keys(res.cells).forEach(id => Object.keys(res.cells[id]).forEach(iso => {
                 const row = rows[iso], d = by[id]; if(row === undefined || !d || !AutoMotore.isFree(finalData[row][d.idx])) return;   // solo caselle ancora vuote
                 const c = res.cells[id][iso], key = cellKey(row, d.idx), next = { v: c === 'SM' ? 'S' : c, subV: '' }, prev = setOverride(key, next); entries.push({ key, prev, next }); keys.push(key); }));
+            const cells = entries.length, reps = Object.keys(res.rep).filter(d => !repData().tit[d]);
+            reps.forEach(d => entries.push(repChange('rep', d, res.rep[d])));
             if(!coordEditModeActive) toggleCoordEditMode(true);
-            pushUndo({ entries }); afterCoordChange(keys);
+            pushUndo({ entries }); afterCoordChange(keys, reps.flatMap(d => repDatesOfKey('rep', d)));
             const R = res.after.rules, nm = id => (S.ops.find(o => o.id === id) || {}).name || id, todo = [], add = (id, f) => ((R[id] || {}).ex || []).forEach(x => todo.push([x[0], f(x)]));
             add('copertura', x => x[2]); add('riposo-smonto', x => nm(x[1]) + ' lavora subito dopo lo smonto'); add('max7', x => nm(x[1]) + ' ha più di 7 giorni senza riposo'); add('blocchi5', x => nm(x[1]) + ' resta turnista per ' + parseInt(x[2]) + ' giorni, più di 5 settimane');
+            add('gemelli', x => nm(x[1]) + ' ha lo stesso turno: ' + x[2]); add('rep-equa', x => x[1] ? nm(x[1]) + ' ' + x[2] : x[2]);
             todo.sort((p, q) => p[0] < q[0] ? -1 : 1);
-            gtLast = { n: entries.length, from: S.from, to: S.to, todo }; adm2LinePending = S.from; adm2LineApply();
+            gtLast = { n: cells, nRep: reps.length, repTxt: (R['rep-equa'] || {}).txt || '', learn: S.ops.filter(o => o.in && o.learn).map(o => o.name), from: S.from, to: S.to, todo }; adm2LinePending = S.from; adm2LineApply();
         } catch(e) { console.error(e); ccToast('Generazione non riuscita: ' + (e.message || e), true); }
         finally { gtBusy = false; if(ccSection === 'genera') ccRenderSection(); }
     }
-    function gtShow() { const r = gtLast; closeCoordConsole(); if(!coordEditModeActive) toggleCoordEditMode(true); setTimeout(() => { const tr = r && document.querySelector(`#table-body tr[data-row="${adm2RowOf(r.from)}"]`); if(tr) tr.scrollIntoView({ block: 'center' }); }, 350); }
+    function gtShow() { const r = gtLast; closeCoordConsole(); if(!coordEditModeActive) toggleCoordEditMode(true); if(r) setTimeout(() => calGoToCell(adm2RowOf(r.from)), 350); }
     async function gtSave() {
         const n = pendingChangesCount(); if(!gtLast || !n) return;
-        if(!(await ccConfirm('Salvare i turni generati?', `${gtLive() ? 'ATTENZIONE: SONO I TURNI UFFICIALI. Li vedono tutti subito. ' : 'Finiscono nell’app di prova. '}${n} caselle, fino al ${gtNice(gtLast.to)}.`, 'Salva nei turni', 'primary'))) return;
+        if(!(await ccConfirm('Salvare i turni generati?', `${gtLive() ? 'ATTENZIONE: SONO I TURNI UFFICIALI. Li vedono tutti subito. ' : 'Finiscono nell’app di prova. '}${gtLast.n} caselle${gtLast.nRep ? ` e ${gtLast.nRep} reperibilità` : ''}${n > gtLast.n + gtLast.nRep ? ', con le tue modifiche' : ''}, fino al ${gtNice(gtLast.to)}.`, 'Salva nei turni', 'primary'))) return;
         if(await saveAllPendingChanges()) { if(coordEditModeActive) toggleCoordEditMode(false); if(ccSection === 'genera') ccRenderSection(); }
     }
     async function gtDrop() {
@@ -27667,17 +27834,19 @@ if(typeof module !== 'undefined' && module.exports) module.exports = API;
     // Salvataggio (chiamata da saveAllPendingChanges): migliaia di caselle generate non stanno nel registro del giorno.
     // Il loro elenco va in un documento a parte, lo stesso del Portale Admin, che così le mostra in «Creazioni fatte» e
     // le può annullare. Restituisce le altre modifiche, da scrivere nel registro come sempre.
-    function gtRecord(batch, changes) {
+    function gtRecord(batch, changes, rep) {
         const isNew = c => c.next && /^(M|P|N|S|R|M\+N|m|p|r)$/.test(c.next.v || '') && !c.next.subV && !c.next.perm && (c.next.customMinutes === undefined || c.next.customMinutes === null || c.next.customMinutes === '') && AutoMotore.isFree(c.prev);
         const gen = changes.filter(isNew); if(gen.length < 200) return changes;
-        const by = {}, dash = [], days = [];
+        // reperibilità nuove, in giorni che non avevano nessuno: anche queste nell’elenco e non nel registro
+        const isRep = x => x.k === 'rep' && !x.prev && x.next, repGen = {}; if(rep && rep.log.filter(isRep).length >= 30) { rep.log.filter(isRep).forEach(x => repGen[x.key] = x.next); rep.log = rep.log.filter(x => !isRep(x)); }
+        const nRep = Object.keys(repGen).length, by = {}, dash = [], days = [];
         gen.forEach(c => { const [k, y] = c.key.split('@'), mi = keyMonthIdx(c.key), ym = (y || activeYear) + '-' + String(mi + 1).padStart(2, '0'); (by[ym] = by[ym] || {})[k] = { v: c.next.v, subV: '' };
             days.push(ym + '-' + k.slice(k.lastIndexOf('-') + 1).padStart(2, '0')); if(c.prev && String(c.prev.v || '').trim() === '-') dash.push(k + '@' + ym); });
         days.sort(); const id = Date.now().toString(36), adm = db.collection('admin_config'), from = days[0], to = days[days.length - 1];
-        const info = { at: new Date().toISOString(), by: whoAmI(), ns: DATA_NS, team: DRAFT_IS_AS ? 'aut' : 'inf', from, to, n: gen.length, gold: 0, state: 'scritta' };
-        batch.set(adm.doc('portale_creazione_' + id), Object.assign({ cells: JSON.stringify(by), dash }, info));
+        const info = { at: new Date().toISOString(), by: whoAmI(), ns: DATA_NS, team: DRAFT_IS_AS ? 'aut' : 'inf', from, to, n: gen.length, nRep, gold: 0, state: 'scritta' };
+        batch.set(adm.doc('portale_creazione_' + id), Object.assign({ cells: JSON.stringify(by), dash, rep: JSON.stringify(repGen) }, info));
         batch.set(adm.doc('portale_creazioni'), { items: { [id]: info } }, { merge: true });
-        addLogWrite(batch, [], `Turni generati in automatico: ${gen.length} caselle vuote riempite, dal ${gtNice(from)} al ${gtNice(to)}`);
+        addLogWrite(batch, [], `Turni generati in automatico: ${gen.length} caselle vuote riempite${nRep ? ` e ${nRep} reperibilità` : ''}, dal ${gtNice(from)} al ${gtNice(to)}`);
         const s = new Set(gen); return changes.filter(c => !s.has(c));
     }
     // dopo il salvataggio la linea rossa segna dove comincia la parte generata
