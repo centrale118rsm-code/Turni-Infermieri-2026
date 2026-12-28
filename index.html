@@ -6399,6 +6399,8 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         return H;
     }
     let HOLIDAYS = holidaysFor(2026);
+    // Festivo di una data, con l'anno della data: nel calendario ci sono anche i mesi dell'anno dopo, dove Pasqua cade in un altro giorno (2027: 28 marzo).
+    function holidayOf(dt) { const y = dt.getFullYear(), C = holidayOf.c || (holidayOf.c = {}); return (C[y] || (C[y] = holidaysFor(y)))[`${dt.getMonth()}-${dt.getDate()}`]; }
     const SCHEDULE = { "M":"06:30 - 13:15","P":"12:45 - 20:10","N":"19:45 - 00:00","SM":"00:00 - 07:20","S":"00:00 - 07:20","R":"RIPOSO" };
     const SCHEDULE_DIURNI = { "m":"06:30 - 13:42","p":"13:15 - 20:27","r":"RIPOSO" };
     const DEFAULT_SCHEDULE = Object.assign({}, SCHEDULE);
@@ -11276,7 +11278,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     function ddDayHtml(r, dt, iso, active, me, R, today) {
         const row = finalData[r], mName = row[0].v, dNum = parseInt(row[1].v);
         const wd = dt.toLocaleDateString('it-IT', { weekday:'long' });
-        const hol = HOLIDAYS[`${dt.getMonth()}-${dt.getDate()}`], red = dt.getDay() === 0 || !!hol || dt.getDay() === 6;
+        const hol = holidayOf(dt), red = dt.getDay() === 0 || !!hol || dt.getDay() === 6;
         const isToday = dt.getTime() === today.getTime();
         const dayWeek = RT_WEEKDAY_FMT.format(dt).toUpperCase();
         const g = { M:[], P:[], N:[] }, abs = [];
@@ -13433,7 +13435,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         // copertura: mattina e pomeriggio richiamando chi è di riposo (solo caselle che la bozza può scrivere)
         const count = (k, what) => active.reduce((a, d) => { const c = fin[d.idx][k]; return a + (what === 'M' ? (c === 'M' || c === 'm' || c === 'M+N') : what === 'P' ? (c === 'P' || c === 'p') : (c === 'N' || c === 'M+N')); }, 0);
         const minRest = DRAFT_IS_AS ? 2 : 1, recalls = [];
-        const weekRests = (idx, k) => { const mon = new Date(target[k].date); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7)); let n = 0; target.forEach((dd, q) => { if(dd.date >= mon && (dd.date - mon) < 7 * 86400000 && /^[rR]$/.test(fin[idx][q])) n++; }); return n; };
+        const weekRests = (idx, k) => { const mon = new Date(target[k].date); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7)); let n = 0; target.forEach((dd, q) => { if(dd.date >= mon && Math.round((dd.date - mon) / 86400000) < 7 && /^[rR]$/.test(fin[idx][q])) n++; }); return n; };
         if(opts.cover) target.forEach((dd, k) => {
             ['M', 'P'].forEach(sh => {
                 while(count(k, sh) < coverageMin[sh]) {
@@ -15585,7 +15587,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         all.slice(0, 80).forEach(x => {
             const dt = chgDate(x.k);
             if(dt.getMonth() !== lastM) { lastM = dt.getMonth(); rows += `<div class="chg-month">${MONTH_NAMES_IT[lastM].charAt(0).toUpperCase() + MONTH_NAMES_IT[lastM].slice(1)} ${SHIFT_YEAR}</div>`; }
-            const red = dt.getDay() === 0 || HOLIDAYS[`${dt.getMonth()}-${dt.getDate()}`];
+            const red = dt.getDay() === 0 || holidayOf(dt);
             rows += `<button class="chg-row ${x.t}" onclick="chgGo('${x.k}')"><span class="chg-date ${red ? 'red' : ''}"><b>${dt.getDate()}</b><small>${wd[dt.getDay()]}</small></span>
                 <span class="chg-pair">${x.t === 'new' ? '<span class="chg-tag new">nuovo</span>' : chip(x.from, x.k)}<span class="material-icons-round chg-arrow">arrow_forward</span>${x.t === 'del' ? '<span class="chg-tag del">tolto</span>' : chip(x.to, x.k)}</span></button>`;
         });
@@ -16102,7 +16104,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             short: meta.short || '', label: label ? label.charAt(0).toUpperCase() + label.slice(1) : '',
             sched: sched && sched !== 'RIPOSO' && meta.kind !== 'abs' ? sched : '',
             rep: R.tit[iso] === me ? 'REP' : (slots.length ? 'REP ' + slots.join(' ') : ''),
-            fest: dd.date.getDay() === 0 || !!HOLIDAYS[`${dd.date.getMonth()}-${dd.date.getDate()}`]
+            fest: dd.date.getDay() === 0 || !!holidayOf(dd.date)
         };
     }
     function myCalData() {
@@ -16309,7 +16311,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             const metas = ops.map(d => days.map(dd => ccCodeMeta(computeDayInfo(dd.rowIdx, d.idx))));
             const body = ops.map((d, i) => [d.name, ...metas[i].map(m => m.short === 'M+N' ? 'MN' : (m.short || ''))]);
             body.push(['Reperibile', ...days.map(dd => { const t = R.tit[ymd(dd.date)]; return t ? repDisplayName(t).slice(0, 5) : ''; })]);
-            const fest = days.map(dd => dd.date.getDay() === 0 || !!HOLIDAYS[`${dd.date.getMonth()}-${dd.date.getDate()}`]);
+            const fest = days.map(dd => dd.date.getDay() === 0 || !!holidayOf(dd.date));
             const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
             doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(`Turni infermieri - ${title}`, 10, 12);
             doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(90);
@@ -16403,7 +16405,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             const info = computeDayInfo(dd.rowIdx, d.idx);
             if(!WORK_SHIFTS.has(info.code) || !info.minutes) return;
             if(dd.date.getDay() === 0) add('dom', dd);
-            if(HOLIDAYS[`${dd.date.getMonth()}-${dd.date.getDate()}`]) add('fest', dd);
+            if(holidayOf(dd.date)) add('fest', dd);
             if(info.code === 'N' || info.code === 'M+N') add('notti', dd);
         });
         // conteggio dell'anno intero: contano su quest'anno le ferie (C.O.) messe a gennaio-marzo
@@ -18412,7 +18414,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             for(let i=0;i<7;i++) {
                 const dt = new Date(start); dt.setDate(start.getDate()+i);
                 const match = periodDays.find(dd => dd.date.toDateString() === dt.toDateString());
-                units.push({ label: wd[i], sub: dt.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}), days: match ? [match] : [], isDay:true, red: (i>=5) || !!HOLIDAYS[`${dt.getMonth()}-${dt.getDate()}`] });
+                units.push({ label: wd[i], sub: dt.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}), days: match ? [match] : [], isDay:true, red: (i>=5) || !!holidayOf(dt) });
             }
             label = `${start.toLocaleDateString('it-IT',{day:'numeric',month:'short'})} \u2013 ${end.toLocaleDateString('it-IT',{day:'numeric',month:'short'})} \u00b7 sett. ${getISOWeek(start)}`;
         } else if(ccHoursPeriod === 'mese') {
@@ -19788,7 +19790,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         return d ? d.originalName : u;
     }
     function repDisplayName(orig) { const d = drivers.find(x => x.originalName === orig); return d ? d.name : (nameOverrides[orig] || orig || ''); }
-    function repIsFestive(iso) { const dt = repDateObj(iso); return dt.getDay() === 0 || !!HOLIDAYS[`${dt.getMonth()}-${dt.getDate()}`]; }
+    function repIsFestive(iso) { const dt = repDateObj(iso); return dt.getDay() === 0 || !!holidayOf(dt); }
 
     // Titolari letti dal file Excel (una cella con "/R" = reperibile dalle 13:00 di quel giorno).
     function repExcelMap() {
@@ -20642,7 +20644,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         let tr = document.createElement('tr'); tr.dataset.row = i;
         let mIdx = MONTH_MAP[mName]; let dateObj = new Date(year, mIdx, dNum);
         let dayWeek = RT_WEEKDAY_FMT.format(dateObj).toUpperCase(); let dayIdx = dateObj.getDay();
-        let holKey = `${mIdx}-${dNum}`; let holidayName = HOLIDAYS[holKey]; let isRed = (dayIdx===0||dayIdx===6||holidayName);
+        let holidayName = holidayOf(dateObj); let isRed = (dayIdx===0||dayIdx===6||holidayName);
         let dateClass = isRed ? "td-date date-red" : "td-date";
         if(mIdx === today.getMonth() && dNum === today.getDate() && today.getFullYear() === year) { tr.className = "today"; tr.id = "today-row"; }
         if(dayIdx === 0) tr.classList.add('week-end');   // domenica: spazio tra le settimane (come nelle autisti PROVA)
@@ -23055,7 +23057,7 @@ function mobRanges(slots) {
     const out = []; slots.slice().sort().forEach(s => { const l = out[out.length - 1]; if(l && l[1] === s - 1) l[1] = s; else out.push([s, s]); });
     return out.map(([a, b]) => String(MOB_H0[a]).padStart(2, '0') + '-' + String(MOB_H1[b]).padStart(2, '0'));
 }
-function mobHoliday(date) { const dt = repDateObj(date); return (typeof HOLIDAYS !== 'undefined' && HOLIDAYS[`${dt.getMonth()}-${dt.getDate()}`]) || ''; }
+function mobHoliday(date) { const dt = repDateObj(date); return holidayOf(dt) || ''; }
 function mobRender(top) {
     const b = document.getElementById('mob-body'); if(!b) return;
     const keepTop = top ? 0 : ((document.querySelector('#mob-body .mob-scroll') || {}).scrollTop || 0);
