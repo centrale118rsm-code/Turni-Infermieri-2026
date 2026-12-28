@@ -8481,7 +8481,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const box = document.getElementById('adm-desiderate'); if(!box) return;
         if(!admData) { box.innerHTML = admLoadingHtml(); return; }
         const y = admDesYear(), by = {}; (admData.des || []).forEach(x => by[admKey(x.name)] = x);
-        const rows = (drivers || []).filter(d => !d.virtual).map(d => { const x = by[admKey(d.originalName || d.name)] || by[admKey(d.name)], c = x ? desCount(x.days || {}, y) : { f: 0, p: 0, auto: 0, s: 0 }, A = desAllow(d);
+        const rows = (drivers || []).filter(d => !d.virtual).map(d => { const x = by[admKey(d.originalName || d.name)] || by[admKey(d.name)], c = x ? desCount(x.days || {}, y) : { f: 0, p: 0, auto: 0, s: 0 }, A = desAllow(d, y);
             return { d, x, c, A, notes: x ? Object.keys(x.notes || {}).length : 0, ok: x ? Object.keys(x.ok || {}).length : 0 }; });
         const started = rows.filter(r => r.c.f || r.c.p || r.c.s), over = rows.filter(r => r.c.f > r.A.co || r.c.p > r.A.sp);
         box.innerHTML = `<div class="adm-kpis">
@@ -12044,7 +12044,9 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
 
     // ── modifica: tocco sulle caselle o periodo "dal… al…" ──
     // Ognuno scrive nella sua colonna; con l'accesso admin (riunione) si scrive in tutte.
-    function desAllow(d) { return typeof absAllowFor === 'function' ? absAllowFor(d) : { co:31, sp:6 }; }
+    // 28/12/2026 (Mat, Beinat): le spettanze ridotte in Area coordinatore › Operatori valgono solo per l'anno aperto;
+    // all'apertura dell'anno nuovo tornano intere, quindi per le desiderate dell'anno dopo si parte già da quelle intere
+    function desAllow(d, y) { if((y || desYear) > SHIFT_YEAR && typeof ABS_ALLOW !== 'undefined') return Object.assign({}, ABS_ALLOW); return typeof absAllowFor === 'function' ? absAllowFor(d) : { co:31, sp:6 }; }
     function desRestOk() { return desAdmin || (typeof isCoordinator !== 'undefined' && !!isCoordinator); }
     function desCanEdit(d) { const me = desMe(); return !!d && (desAll() || (!!me && d === me)); }
     function desDriverByIdx(idx) { return idx == null ? desMe() : drivers.find(x => x.idx === +idx) || null; }
