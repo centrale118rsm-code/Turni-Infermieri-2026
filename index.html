@@ -20302,7 +20302,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     // ── Controllo cessioni (29/12/2026, Mat: sono ore pagate) ─────────────
     // Rilegge dal portale le richieste "Cessione reperibilità" del mese e verifica, fascia per
     // fascia, che nel report risulti chi l'ha presa. Se qualcosa non torna si vede sullo schermo,
-    // nella stampa e nel PDF: una cessione persa non può passare inosservata.
+    // e prima di stampare o scaricare chiede conferma: una cessione persa non può passare inosservata.
     const REP_CHK_SLOT = { '00:00/07:00': 0, '07:00/13:00': 1, '13:00/20:00': 2, '20:00/00:00': 3 };
     let repChkCache = {};   // "AAAA-M" -> { at, reqs }
     const repChkIso = t => typeof t === 'string' ? t : t && typeof t.toDate === 'function' ? t.toDate().toISOString() : '';
@@ -20409,27 +20409,22 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         repCheckShow(ccRepMonth);
     }
     // Documento stampabile, isolato dalla pagina (A4 orizzontale).
-    function repReportHtml(M, K) {
+    function repReportHtml(M) {
         const f = dt => repIsFestive(dt) ? 'f' : '';
         const th = M.dates.map((dt, i) => `<th class="${f(dt)}">${i + 1}<br><small>${REP_WD[repDateObj(dt).getDay()]}</small></th>`).join('');
         const rows = M.rows.map(r => `<tr><td class="n">${esc(r.name)}</td>${M.dates.map((dt, i) => { const m = r.days[i + 1] || 0; return `<td class="${f(dt)} ${m ? 'on' : ''}">${m ? repHours(m) : ''}</td>`; }).join('')}<td class="t">${repHours(r.total)}</td></tr>`).join('');
         return `<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Reperibilità infermieri — ${esc(M.title)}</title><style>
-            @page { size:A4 landscape; margin:10mm; }
-            * { box-sizing:border-box; } body { font:10px/1.3 Arial, Helvetica, sans-serif; color:#111; margin:0; }
+            @page { size:A4 landscape; margin:0; }   /* 29/12/2026 (Mat): sul foglio solo il calendario; margine 0 = niente indirizzo e data del browser */
+            * { box-sizing:border-box; } body { font:10px/1.3 Arial, Helvetica, sans-serif; color:#111; margin:0; padding:10mm; }
             h1 { font-size:16px; margin:0 0 2px; } .sub { color:#555; margin:0 0 10px; }
             table { border-collapse:collapse; width:100%; } th, td { border:1px solid #bbb; padding:4px 2px; text-align:center; }
             th { background:#eef1f5; font-size:9px; } th small { font-weight:normal; color:#666; }
             td.n { text-align:left; font-weight:bold; white-space:nowrap; padding:4px 6px; } td.t { font-weight:bold; background:#eef1f5; font-size:11px; }
             .f { background:#fdecec; } td.on { font-weight:bold; background:#dcfce7; }
-            .legend { margin:8px 0 0; color:#555; }
-            .firma { margin-top:28px; display:flex; justify-content:space-between; } .firma div { width:40%; border-top:1px solid #333; padding-top:4px; text-align:center; }
         </style></head><body>
             <h1>Reperibilità infermieri — ${esc(M.title)}</h1>
             <p class="sub">Ore di reperibilità per giorno · totale reparto ${repHours(M.total)} h · generato il ${new Date().toLocaleString('it-IT')}</p>
             <table><thead><tr><th>Infermiere</th>${th}<th>Totale ore</th></tr></thead><tbody>${rows}</tbody></table>
-            <p class="legend">00-07 = 7 h · 07-13 = 6 h · 13-20 = 7 h · 20-00 = 4 h. Ore attribuite al giorno in cui cadono e a chi ha coperto la fascia (cessioni comprese). Colonne rosate = domeniche e festivi.</p>
-            <p class="legend"${K.err || K.bad.length ? ' style="color:#b91c1c;font-weight:bold"' : ''}>${esc(repCheckText(K))}</p>
-            <div class="firma"><div>Il coordinatore</div><div>Ufficio personale</div></div>
         </body></html>`;
     }
     async function repReportPrint() {
@@ -20440,7 +20435,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         fr.id = 'rep-print-frame'; fr.setAttribute('aria-hidden', 'true');
         fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
         document.body.appendChild(fr);
-        const doc = fr.contentWindow.document; doc.open(); doc.write(repReportHtml(M, K)); doc.close();
+        const doc = fr.contentWindow.document; doc.open(); doc.write(repReportHtml(M)); doc.close();
         setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch(e) { ccToast('Stampa non riuscita.', true); } }, 250);
     }
     function repLoadScript(src) {
@@ -20452,11 +20447,10 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         return window.jspdf.jsPDF;
     }
     // Costruisce il PDF del mese (restituisce il documento jsPDF, senza scaricarlo).
-    async function repBuildPdf(monthIdx, K) {
+    async function repBuildPdf(monthIdx) {
         const jsPDF = await repEnsurePdfLib();
         const M = repMonthReport(monthIdx);
         const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
-        const W = doc.internal.pageSize.getWidth();
         doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
         doc.text(`Reperibilità infermieri - ${M.title}`, 10, 13);
         doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90);
@@ -20478,25 +20472,13 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
                 else if(fest[c - 1]) data.cell.styles.fillColor = [253, 234, 234];
             }
         });
-        let y = doc.lastAutoTable.finalY + 5;
-        doc.setFontSize(8); doc.setTextColor(90);
-        doc.text('00-07 = 7 h, 07-13 = 6 h, 13-20 = 7 h, 20-00 = 4 h. Ore attribuite al giorno in cui cadono e a chi ha coperto la fascia (cessioni comprese). Colonne rosate = domeniche e festivi.', 10, y);
-        const chk = doc.splitTextToSize(repCheckText(K).replace(/→/g, '>'), W - 20);
-        if(K.err || K.bad.length) doc.setTextColor(185, 28, 28);
-        doc.text(chk, 10, y + 4.5); y += chk.length * 3.6;
-        doc.setTextColor(0);
-        y += 20;
-        if(y > doc.internal.pageSize.getHeight() - 12) { doc.addPage(); y = 30; }
-        doc.setFontSize(9);
-        doc.line(20, y, 110, y); doc.line(W - 110, y, W - 20, y);
-        doc.text('Il coordinatore', 65, y + 5, { align:'center' }); doc.text('Ufficio personale', W - 65, y + 5, { align:'center' });
         return { doc, M };
     }
     async function repReportPdf() {
         try {
             ccToast('Preparo il PDF…');
             const mi = ccRepMonth, K = await repCheckBefore(mi); if(!K) return;
-            const { doc, M } = await repBuildPdf(mi, K);
+            const { doc, M } = await repBuildPdf(mi);
             doc.save(`reperibilita-infermieri-${MONTH_NAMES_IT[M.monthIdx]}-${SHIFT_YEAR}.pdf`);
             ccToast('PDF scaricato');
         } catch(e) { console.error(e); ccToast('PDF non creato: controlla la connessione.', true); }
