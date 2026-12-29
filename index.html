@@ -26642,9 +26642,21 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
                 if (ch.keep) return id === ch.keep ? 0 : 5000;
                 if (!canTurn(id, iso[ch.a]) || !inSvc(id, iso[ch.b])) return 1e6;
                 var ab = 0, bs = 0; for (var i = ch.a; i <= ch.b; i++) { if (abs[id][i]) ab++; else if (busy[id][i]) bs++; }
-                return bs * 40 + ab * ab * (opts.absW || 0.25) + (ab * 2 > ch.b - ch.a + 1 ? 400 : 0);
+                // notte di Capodanno: tocca prima a chi non la fa da più tempo (opts.capo = posto in fila di ognuno)
+                var cp = 0; if (opts.capo) for (i = ch.a; i <= ch.b; i++) if (iso[i].slice(5) === '12-31' && codeAt(ch.ph, i) === 'N') cp = (opts.capo[id] || 0) * (opts.capoW || 400);
+                return cp + bs * 40 + ab * ab * (opts.absW || 0.25) + (ab * 2 > ch.b - ch.a + 1 ? 400 : 0);
             }
             chunks.forEach(function (ch) { ch.c = {}; able.forEach(function (id) { ch.c[id] = solo(id, ch); }); });
+            // festivi infrasettimanali: lavorati (w) e possibili (a) di ognuno, con i turni scritti, i blocchi e, da diurnista, 5 su 6
+            var fi = []; if (R.eqFest) for (i = y0; i < N; i++) if (fest(iso[i]) && dow(iso[i]) !== 0 && iso[i].slice(0, 4) === iso[iF].slice(0, 4)) fi.push(i);
+            function festGap(id, L) {
+                var w = 0, a = 0; fi.forEach(function (i) {
+                    if (abs[id][i] || !inSvc(id, iso[i])) return; a++;
+                    if (busy[id][i]) { if (WORK[vOf(iso[i], id)]) w++; return; }
+                    var c = null; L.forEach(function (s) { if (s.a <= i && s.b >= i) c = s; }); w += c ? (codeAt(c.ph, i) === 'R' ? 0 : 1) : 5 / 6;
+                });
+                return w - a * 0.82;
+            }
             function load(id) {   // giorni in turno nell'anno e pause fra un blocco e l'altro
                 var L = own[id].concat(chunks.filter(function (c) { return c.id === id; })).sort(function (a, b) { return a.a - b.a; }), t = 0, s = 0, st = 0;
                 for (var j = 0; j < L.length; j++) {
@@ -26652,7 +26664,8 @@ const STORICO_SERVIZIO = {"2022":{"ANGELINI":["0101","1231"],"CAPICCHIONI":["010
                     t += Math.max(0, L[j].b - Math.max(L[j].a, y0) + 1); if (L[j].c) s += L[j].c[id];
                     if (j && (L[j].c || L[j - 1].c)) { var g = L[j].a - L[j - 1].b - 1; if (g < 0) s += 1e5; else if (g < 1 && (L[j].keep || L[j - 1].keep) && L[j].ph === L[j - 1].ph) s += 0; else if (g < 24) s += (24 - g) * (24 - g) + (g < 7 ? (opts.pause === undefined ? 3000 : opts.pause) : 0); }
                 }
-                return s + t * t * 0.02;
+                var fg = fi.length ? festGap(id, L) : 0;
+                return s + t * t * 0.02 + fg * fg * (opts.festW === undefined ? 100 : opts.festW);
             }
             chunks.forEach(function (ch) {
                 var best = null; able.forEach(function (id) { var a = load(id); ch.id = id; var d = load(id) - a; ch.id = null; if (best === null || d < best.d - 1e-9) best = { id: id, d: d }; });
@@ -27540,7 +27553,9 @@ function codeOf(S, c, prev) {
     return UP_MIN[u] !== undefined ? u : 'ABS';
 }
 const isWorkIn = S => c => ['M', 'P', 'N', 'SM', 'M+N', 'm', 'p'].includes(c) || (!!c && !!customOf(S, c) && customOf(S, c).kind === 'work');
-const isMorn = c => c === 'M' || c === 'm' || c === 'M+N', isAft = c => c === 'P' || c === 'p', isRest = c => c === 'R' || c === 'r', isNight = c => c === 'N' || c === 'M+N';
+// diurnista a casa nel festivo infrasettimanale (Mat, 29/12/2026): nei turni è la casella FESTIVO (sigla ng), vale 6 ore
+const HOME = 'F';
+const isMorn = c => c === 'M' || c === 'm' || c === 'M+N', isAft = c => c === 'P' || c === 'p', isRest = c => c === 'R' || c === 'r' || c === HOME, isNight = c => c === 'N' || c === 'M+N';
 
 // orario dei diurnisti di quel giorno (cambia con le date: S.diurni, vedi AUTO_TEAM in regole.js)
 function diurni(S, iso) { let r = S.diurni[0]; S.diurni.forEach(p => { if(iso >= p.from) r = p; }); return { m: rangeMin(r.m), p: rangeMin(r.p) }; }
@@ -27579,7 +27594,7 @@ function absMin(D, o, i) {
     if(turnCode(c) === 'R') return 0;
     return D.sun[i] ? 0 : wd;
 }
-function codeMin(D, i, c) { if(c === 'm' || c === 'p') return D.dMin[i][c]; if(UP_MIN[c] !== undefined) return UP_MIN[c]; const k = customOf(D.S, c); return k && k.kind === 'work' && k.from && k.to ? rangeMin(k.from + '-' + k.to) : 0; }
+function codeMin(D, i, c) { if(c === HOME) return 360; if(c === 'm' || c === 'p') return D.dMin[i][c]; if(UP_MIN[c] !== undefined) return UP_MIN[c]; const k = customOf(D.S, c); return k && k.kind === 'work' && k.from && k.to ? rangeMin(k.from + '-' + k.to) : 0; }
 function writtenMin(D, o, i) {
     const c = D.cell(o.id, i); if(!c) return 0;
     if(c.customMinutes !== undefined && c.customMinutes !== null && c.customMinutes !== '') return Math.round(+c.customMinutes * 60) || 0;
@@ -27587,11 +27602,13 @@ function writtenMin(D, o, i) {
 }
 
 // ── classifica: le regole che il ritocco sa migliorare, e quelle che si possono solo controllare ──
-const CHECKS = ['copertura', 'riposo-smonto', 'max7', 'mrp', 'dopo-smonto', 'festivo', 'max2', 'accorpati', 'domeniche', 'riposo-extra', 'mn-ultima', 'fila', 'gemelli'];
+const CHECKS = ['copertura', 'riposo-smonto', 'max7', 'mrp', 'dopo-smonto', 'festivo', 'max2', 'accorpati', 'domeniche', 'riposo-extra', 'mn-ultima', 'fila', 'gemelli', 'festivi-media', 'weekend-liberi', 'festivo-coppia', 'due-riposi'];
 const TWIN = 5;   // turni identici per 5 giorni di fila = «lo stesso turno»
 const IX = {}; CHECKS.forEach((c, i) => IX[c] = i);
 const ruleOn = (S, id) => { const r = S.order.find(x => x.id === id); return !r || r.on !== false; };
 
+// festivo già scritto a chi quel giorno è stato lasciato a casa dal servizio: ng o nl che non sta attaccato ad altre assenze
+const leftHome = (D, id, i) => ['ng', 'nl'].includes(subOf(D.cell(id, i))) && D.code[id][i - 1] !== 'ABS' && D.code[id][i + 1] !== 'ABS';
 // ── modello: act, days (periodo), hist (14 giorni prima), fin (com'è la proposta), wr (si può scrivere) ──
 function model(D, plan, own) {   // own: le domeniche si contano solo nel periodo (controllo dei turni scritti)
     const S = D.S, i0 = D.at[S.from], i1 = D.at[S.to], n = i1 - i0 + 1, work = workOf(D);
@@ -27609,8 +27626,14 @@ function model(D, plan, own) {   // own: le domeniche si contano solo nel period
     });
     if(plan) plan.changes.forEach(c => { const k = D.at[c.iso] - i0; if(k >= 0 && k < n && M.wr[c.id][k]) M.fin[c.id][k] = c.v === 'S' ? 'SM' : c.v; });
     M.sun = D.sun.slice(i0, i1 + 1); M.hol = D.hol.slice(i0, i1 + 1);
+    // festivi e fine settimana liberi si pareggiano sull'anno: qui la parte già passata. sat = sabati con la domenica nel periodo
+    M.fb = {}; M.wb = {}; M.fk = []; M.sat = []; for(let k = 0; k < n; k++) { if(M.hol[k] && !M.sun[k]) M.fk.push(k); if(k && M.sun[k]) M.sat.push(k - 1); }
+    D.act.forEach(o => { const C = D.code[o.id], f = M.fb[o.id] = { w: 0, a: 0, h: 0, d: 0 }; let wk = 0; if(!own) for(let i = y0; i < i0; i++) {
+        if(D.hol[i] && !D.sun[i] && C[i] && (C[i] !== 'ABS' || leftHome(D, o.id, i))) { f.a++; if(work(C[i])) f.w++; else if(C[i] === 'ABS') f.h++; if(C[i] === 'ABS' || /^[mpr]$/.test(C[i])) f.d++; }
+        if(D.sun[i] && i > y0 && C[i] && C[i - 1] && !work(C[i]) && !work(C[i - 1])) wk++; } M.wb[o.id] = wk; });
     M.oth = M.sun.map((x, k) => { const t = { m: 0, p: 0, n: 0 }; D.oth.forEach(o => { if(o.learn) return; const c = D.code[o.id][i0 + k]; if(isMorn(c)) t.m++; if(isAft(c)) t.p++; if(isNight(c)) t.n++; }); return t; });
     M.week = M.sun.map((x, k) => { const d = dateOf(D.days[i0 + k]); return addDays(D.days[i0 + k], -((d.getDay() + 6) % 7)); });
+    M.wk = []; M.week.forEach((w, k) => { if(!k || w !== M.week[k - 1]) M.wk.push([]); M.wk[M.wk.length - 1].push(k); });
     M.lim = D.dMin.slice(i0, i1 + 1).map(x => x.m > 370 ? 5 : 6);   // giorni di fila: 5 con due riposi a settimana, 6 con uno solo
     return M;
 }
@@ -27643,10 +27666,16 @@ function person(M, id, ex) {
     }
     let w = '', b = 0, pr = false;
     for(let k = 0; k <= M.n; k++) { if(k === M.n || M.week[k] !== w) { if(b > 1) v[7] += b - 1; if(k === M.n) break; w = M.week[k]; b = 0; pr = false; } const r = F[k] === 'r'; if(r && !pr) b++; pr = r; }
+    // settimana tutta da diurnista: due riposi (uno solo con l'orario da 6 ore), non di più
+    M.wk.forEach(ks => { if(ks.length < 7) return; let n = 0; for(const k of ks) { const c = F[k]; if(c === 'r') n++; else if(c !== 'm' && c !== 'p' && c !== HOME) return; } const mx = M.lim[ks[0]] === 5 ? 2 : 1; if(n > mx) for(let j = mx; j < n; j++) add(16, ks[0]); });
     v[9] = saldo(M, id);
     return v;
 }
 const sundays = (M, id) => { let n = M.base[id]; for(let k = 0; k < M.n; k++) if(M.sun[k] && !M.work(M.fin[id][k])) n++; return n; };
+// festivi infrasettimanali nell'anno: lavorati (w) su quelli in cui era disponibile (a). Lo smonto conta come lavorato, come nelle domeniche
+const fests = (M, id) => { let w = M.fb[id].w, a = M.fb[id].a, h = M.fb[id].h, d = M.fb[id].d; M.fk.forEach(k => { const c = M.fin[id][k]; if(!c) return; if(c === 'ABS') { if(!M.wr[id][k] && leftHome(M.D, id, M.i0 + k)) { a++; h++; d++; } return; } a++; if(M.work(c)) w++; else if(c === HOME) h++; if(/^[mprF]$/.test(c)) d++; }); return { w, a, h, d }; };   // d: festivi da diurnista, h: di questi quanti a casa
+// fine settimana interi liberi: sabato e domenica senza lavorare, qualunque sia il motivo
+const wends = (M, id) => { let n = M.wb[id]; const F = M.fin[id]; M.sat.forEach(k => { if(F[k] && F[k + 1] && !M.work(F[k]) && !M.work(F[k + 1])) n++; }); return n; };
 function count(M, k) { let m = M.oth[k].m, p = M.oth[k].p, n = M.oth[k].n; M.act.forEach(o => { if(o.learn) return; const c = M.fin[o.id][k]; if(isMorn(c)) m++; if(isAft(c)) p++; if(isNight(c)) n++; }); return { m, p, n }; }
 // coppie di persone con gli stessi turni nei 5 giorni che finiscono in k (le assenze non contano)
 function twins(M, k, ex) {
@@ -27655,15 +27684,22 @@ function twins(M, k, ex) {
     return n;
 }
 const cover = (M, k) => { const c = count(M, k), C = M.D.S.cov; return Math.max(0, C.M - c.m) + Math.max(0, C.P - c.p) + Math.max(0, M.need - c.n); };
+// festivo infrasettimanale: per turno bastano le persone del minimo (autisti 2: un turnista e un diurnista). I diurnisti in più, compreso
+// chi è in affiancamento, stanno a casa. [mattina, pomeriggio] = quanti diurnisti di troppo
+function extraHol(M, k) { if(!M.hol[k] || M.sun[k]) return [0, 0]; const t = [M.oth[k].m, M.oth[k].p], d = [0, 0]; M.act.forEach(o => { const c = M.fin[o.id][k]; if(isMorn(c)) t[0]++; if(isAft(c)) t[1]++; if(c === 'm') d[0]++; if(c === 'p') d[1]++; }); return [Math.max(0, Math.min(d[0], t[0] - M.D.S.cov.M)), Math.max(0, Math.min(d[1], t[1] - M.D.S.cov.P))]; }
+const extraN = (M, k) => { const e = extraHol(M, k); return e[0] + e[1]; };
 const balance = (M, k) => { const c = count(M, k); return (c.m - c.p) * (c.m - c.p); };
 function total(M, C) {
     const t = new Array(CHECKS.length).fill(0); let s = 0, q = 0;
     M.act.forEach(o => { const v = C.p[o.id]; for(let i = 0; i < v.length; i++) t[i] += v[i]; const x = C.su[o.id]; s += x; q += x * x; });
-    let cov = 0, bal = 0, tw = 0; for(let k = 0; k < M.n; k++) { cov += C.cov[k]; bal += C.bal[k]; tw += C.tw[k]; }
-    t[0] = cov; t[12] = tw; t[8] = Math.round((q - s * s / (M.act.length || 1)) * 10); t.push(bal);   // ultimo: mattine e pomeriggi pari, a parità di tutto
+    let cov = 0, bal = 0, tw = 0, eh = 0; for(let k = 0; k < M.n; k++) { cov += C.cov[k]; eh += C.eh[k]; bal += C.bal[k]; tw += C.tw[k]; }
+    t[0] = cov; t[12] = tw; t[15] = eh; t[8] = Math.round((q - s * s / (M.act.length || 1)) * 10);
+    // festivi: quanto ognuno si allontana dalla media di chi era disponibile. Fine settimana: chi ne ha pochi pesa di più
+    const E = M.act.filter(o => !o.learn), fw = E.reduce((a, o) => a + C.fe[o.id].w, 0), fa = E.reduce((a, o) => a + C.fe[o.id].a, 0) || 1, fh = E.reduce((a, o) => a + C.fe[o.id].h, 0), fd = E.reduce((a, o) => a + C.fe[o.id].d, 0) || 1;
+    t[13] = Math.round(E.reduce((a, o) => { const x = C.fe[o.id], d = x.w - x.a * fw / fa, h = x.h - x.d * fh / fd; return a + d * d + h * h; }, 0) * 4); t[14] = E.reduce((a, o) => { const d = Math.max(0, 20 - C.we[o.id]); return a + d * d; }, 0); t.push(bal);   // ultimo: mattine e pomeriggi pari, a parità di tutto
     return t;
 }
-const makeCache = M => { const C = { p: {}, su: {}, cov: [], bal: [], tw: [] }; for(let k = 0; k < M.n; k++) { C.cov.push(cover(M, k)); C.bal.push(balance(M, k)); C.tw.push(twins(M, k)); } M.act.forEach(o => { C.p[o.id] = person(M, o.id); C.su[o.id] = sundays(M, o.id); }); return C; };
+const makeCache = M => { const C = { p: {}, su: {}, fe: {}, we: {}, cov: [], bal: [], tw: [], eh: [] }; for(let k = 0; k < M.n; k++) { C.cov.push(cover(M, k)); C.eh.push(extraN(M, k)); C.bal.push(balance(M, k)); C.tw.push(twins(M, k)); } M.act.forEach(o => { C.p[o.id] = person(M, o.id); C.su[o.id] = sundays(M, o.id); C.fe[o.id] = fests(M, o.id); C.we[o.id] = wends(M, o.id); }); return C; };
 const orderOf = S => S.order.filter(x => x.on !== false && IX[x.id] !== undefined && x.id !== 'accorpati').map(x => IX[x.id]);
 function better(a, b, ord) { for(const i of ord) { if(a[i] < b[i]) return true; if(a[i] > b[i]) return false; } const L = CHECKS.length; return a[L] < b[L]; }
 
@@ -27674,11 +27710,11 @@ function improve(M, ms, tick) {
     const ok = (id, k) => M.wr[id][k] && /^[mpr]$/.test(M.fin[id][k]), dz = M.act.filter(o => M.wr[o.id].some((w, k) => w && /^[mpr]$/.test(M.fin[o.id][k])));
     const tryMove = (cells, need) => {
         const old = cells.map(([i, k]) => M.fin[i][k]); cells.forEach(([i, k, c]) => M.fin[i][k] = c);
-        const ps = [...new Set(cells.map(x => x[0]))], ks = [...new Set(cells.map(x => x[1]))], oP = ps.map(i => C.p[i]), oS = ps.map(i => C.su[i]), oC = ks.map(k => C.cov[k]), oB = ks.map(k => C.bal[k]), kt = [...new Set(ks.flatMap(k => Array.from({ length: TWIN }, (_, j) => k + j)))].filter(k => k < M.n), oT = kt.map(k => C.tw[k]);
-        ps.forEach(i => { C.p[i] = person(M, i); C.su[i] = sundays(M, i); }); ks.forEach(k => { C.cov[k] = cover(M, k); C.bal[k] = balance(M, k); }); kt.forEach(k => C.tw[k] = twins(M, k));
+        const ps = [...new Set(cells.map(x => x[0]))], ks = [...new Set(cells.map(x => x[1]))], oP = ps.map(i => C.p[i]), oS = ps.map(i => C.su[i]), oF = ps.map(i => C.fe[i]), oW = ps.map(i => C.we[i]), oC = ks.map(k => C.cov[k]), oE = ks.map(k => C.eh[k]), oB = ks.map(k => C.bal[k]), kt = [...new Set(ks.flatMap(k => Array.from({ length: TWIN }, (_, j) => k + j)))].filter(k => k < M.n), oT = kt.map(k => C.tw[k]);
+        ps.forEach(i => { C.p[i] = person(M, i); C.su[i] = sundays(M, i); C.fe[i] = fests(M, i); C.we[i] = wends(M, i); }); ks.forEach(k => { C.cov[k] = cover(M, k); C.bal[k] = balance(M, k); C.eh[k] = extraN(M, k); }); kt.forEach(k => C.tw[k] = twins(M, k));
         const v = total(M, C);
         if(need === undefined ? better(v, best, ord) : (v[need] < best[need] && !better(best, v, ord))) { best = v; fixes++; return true; }
-        cells.forEach(([i, k], j) => M.fin[i][k] = old[j]); ps.forEach((i, j) => { C.p[i] = oP[j]; C.su[i] = oS[j]; }); ks.forEach((k, j) => { C.cov[k] = oC[j]; C.bal[k] = oB[j]; }); kt.forEach((k, j) => C.tw[k] = oT[j]);
+        cells.forEach(([i, k], j) => M.fin[i][k] = old[j]); ps.forEach((i, j) => { C.p[i] = oP[j]; C.su[i] = oS[j]; C.fe[i] = oF[j]; C.we[i] = oW[j]; }); ks.forEach((k, j) => { C.cov[k] = oC[j]; C.bal[k] = oB[j]; C.eh[k] = oE[j]; }); kt.forEach((k, j) => C.tw[k] = oT[j]);
         return false;
     };
     const weeks = {}; for(let k = 0; k < M.n; k++) (weeks[M.week[k]] = weeks[M.week[k]] || []).push(k);
@@ -27697,10 +27733,26 @@ function improve(M, ms, tick) {
         // buchi: un diurnista a riposo quel giorno viene richiamato, se nessuna regola più importante peggiora
         if(ord.includes(0)) for(let k = 0; k < M.n && !over(); k++) { if(!C.cov[k]) continue; const c = count(M, k), to = c.m < M.D.S.cov.M ? 'm' : c.p < M.D.S.cov.P ? 'p' : ''; if(!to) continue;
             for(const a of dz) if(ok(a.id, k) && M.fin[a.id][k] === 'r' && tryMove([[a.id, k, to]], 0)) { moved = true; break; } }
+        // festivo: i diurnisti di troppo a casa; chi è di riposo quel giorno sta a casa e il riposo va su un altro giorno; poi ci si scambia chi resta a casa
+        if(ord.includes(15)) M.fk.forEach(k => { if(over()) return; const F = o => M.fin[o.id][k], free = o => M.wr[o.id][k] && /^[mprF]$/.test(F(o));
+            dz.forEach(a => { if(!free(a)) return;
+                if(/^[mp]$/.test(F(a)) && C.eh[k] && tryMove([[a.id, k, HOME]])) { moved = true; return; }
+                if(F(a) === 'r') { const ks = weeks[M.week[k]]; if(ks.some(j => ok(a.id, j) && M.fin[a.id][j] !== 'r' && j !== k && tryMove([[a.id, k, HOME], [a.id, j, 'r']])) || tryMove([[a.id, k, HOME]])) { moved = true; return; } }
+                dz.forEach(b => { if(b.id !== a.id && free(b) && F(a) === HOME && /^[mp]$/.test(F(b)) && tryMove([[a.id, k, F(b)], [b.id, k, HOME]])) moved = true; });
+                if(F(a) === HOME && C.cov[k] && (tryMove([[a.id, k, 'm']]) || tryMove([[a.id, k, 'p']]))) moved = true; }); });
+        // festivi: chi ne lavora più degli altri riposa quel giorno, al posto di un altro riposo della stessa settimana o di quella accanto
+        if(ord.includes(13)) M.fk.forEach(k => dz.forEach(a => { if(over() || !ok(a.id, k) || M.fin[a.id][k] === 'r') return;
+            for(let j = Math.max(0, k - 9); j <= Math.min(M.n - 1, k + 9); j++) if(ok(a.id, j) && M.fin[a.id][j] === 'r' && !M.sun[j] && (tryMove([[a.id, k, 'r'], [a.id, j, 'm']]) || tryMove([[a.id, k, 'r'], [a.id, j, 'p']]))) { moved = true; return; } }));
+        // fine settimana: a chi è libero solo un giorno dei due si sposta lì un altro riposo della stessa settimana
+        if(ord.includes(14)) M.sat.forEach(s => dz.forEach(a => { if(over()) return; const F = M.fin[a.id], free = k => F[k] && !M.work(F[k]), k = free(s) && !free(s + 1) ? s + 1 : free(s + 1) && !free(s) ? s : -1; if(k < 0 || !ok(a.id, k)) return;
+            for(let j = Math.max(0, s - 5); j < s; j++) if(ok(a.id, j) && F[j] === 'r' && (tryMove([[a.id, k, 'r'], [a.id, j, F[k]]]) || dz.some(b => b.id !== a.id && ok(b.id, k) && ok(b.id, j) && M.fin[b.id][k] === 'r' && M.fin[b.id][j] !== 'r' && tryMove([[a.id, k, 'r'], [a.id, j, F[k]], [b.id, k, F[k]], [b.id, j, 'r']])))) { moved = true; return; } }));
         // ore: a chi esce da ±7 si aggiunge o si toglie un riposo
-        if(ord.includes(9)) dz.forEach(a => { if(over() || !C.p[a.id][9]) return; const runs = []; saldo(M, a.id, runs); const hi = runs.some(x => x > 420), lo = runs.some(x => x < -420);
-            for(let k = 0; k < M.n; k++) { if(!ok(a.id, k)) continue; const c = M.fin[a.id][k];
+        if(ord.includes(9)) dz.forEach(a => { if(over() || !C.p[a.id][9]) return; const runs = []; saldo(M, a.id, runs); const hi = runs.some(x => x > 420), lo = runs.some(x => x < -420), w0 = runs.findIndex(x => Math.abs(x) > 420), end = w0 < 0 ? M.n - 1 : M.wk[w0][M.wk[w0].length - 1];
+            for(let j = 0; j < M.n; j++) { const k = j <= end ? end - j : j; if(!ok(a.id, k)) continue; const c = M.fin[a.id][k];
                 if(lo && c === 'r') { if(tryMove([[a.id, k, 'p']], 9) || tryMove([[a.id, k, 'm']], 9)) moved = true; } else if(hi && c !== 'r' && !M.sun[k]) { if(tryMove([[a.id, k, 'r']], 9)) moved = true; } } });
+        // settimana con un riposo di troppo: si torna al lavoro, da solo o scambiando il riposo con chi ne ha uno in meno
+        if(ord.includes(16)) dz.forEach(a => { if(over() || !C.p[a.id][16]) return; M.wk.forEach(ks => { if(ks.filter(k => M.fin[a.id][k] === 'r').length < 2) return; for(const k of ks) if(ok(a.id, k) && M.fin[a.id][k] === 'r' && (tryMove([[a.id, k, 'm']]) || tryMove([[a.id, k, 'p']]))) { moved = true; return; }
+            for(const k of ks) { if(!ok(a.id, k) || M.fin[a.id][k] !== 'r') continue; for(let j = Math.max(0, ks[0] - 14); j < Math.min(M.n, ks[0] + 21); j++) if(!ks.includes(j) && ok(a.id, j) && M.fin[a.id][j] !== 'r' && (tryMove([[a.id, k, 'm'], [a.id, j, 'r']]) || tryMove([[a.id, k, 'p'], [a.id, j, 'r']]))) { moved = true; return; } } }); });
         if(tick) tick(Math.min(1, (Date.now() - t0) / ms));
         if(!moved) break;
     }
@@ -27739,12 +27791,19 @@ function nightFix(M) {
     return fixed;
 }
 
+// ── notte di Capodanno (31 dicembre): chi l'ha già fatta. Dal file dello storico (2022-2025) e dai turni del 2026; dove i
+// turni del 31 dicembre sono ancora fra quelli letti valgono quelli. OGNI ANNO va aggiunto l'anno appena finito.
+const CAPO = { TADDEI: [2022], GHIOTTI: [2023], FABBRI: [2024], VOLPINI: [2025], SARTI: [2026], BEDETTI: [2022, 2024], MOSCONI: [2023], CHIARUZZI: [2023], CASADEI: [2024], MORGANTI: [2024], GIANCECCHI: [2025], GATTI: [2025], PACELLI: [2025], PODESCHI: [2026], PALUMBO: [2026], CANTI: [2026] };
+function capoYears(D, id, y) { const out = new Set(Object.keys(CAPO).filter(n => n.split(' ')[0] === id.split(' ')[0]).flatMap(n => CAPO[n])); [y - 1, y - 2].forEach(v => { const i = D.at[v + '-12-31']; if(i === undefined || !D.act.some(o => D.code[o.id][i])) return; if(isNight(D.code[id][i])) out.add(v); else out.delete(v); }); return [...out].filter(v => v < y).sort(); }
+// il turno: prima chi non la fa da più tempo; a pari, chi l'ha fatta meno volte
+function capoOrder(D, y) { const l = D.act.filter(o => !o.learn).map(o => { const v = capoYears(D, o.id, y); return { id: o.id, last: v[v.length - 1] || 0, n: v.length }; }), pos = {}; l.forEach(a => pos[a.id] = l.filter(b => b.last < a.last || (b.last === a.last && b.n < a.n)).length); return pos; }
+
 // ── GTEngine sull'anno: si prendono solo le caselle che erano vuote nel periodo scelto ──
 function enginePlan(D, tune) {
     const S = D.S, hist = {}, on = id => ruleOn(S, id);
     D.days.forEach((iso, i) => { const h = {}; D.act.forEach(o => { const c = D.code[o.id][i]; if(!c) return; h[o.id] = c === 'ABS' ? { v: '', sub: subOf(D.cell(o.id, i)) || 'x' } : { v: c === 'SM' ? 'S' : c, sub: '' }; }); hist[iso] = h; });
     const rules = { blocks: on('blocchi5'), maxFerie: on('max-ferie'), mBeforeRest: on('mrp'), altMP: on('max2'), eqFest: on('domeniche') || on('festivi-media'), eqOp: on('equita365'), weekendRest: on('weekend'), friRest: on('venerdi'), moveRest: S.order.some(x => x.id === 'riposo-spostato' && x.on), balance: on('riposo-extra'), noFestRest: on('festivo'), sunEq: on('domeniche'), attach: false };
-    const opts = { turni: 'pmnsr', nights: Math.max(1, Math.min(2, S.cov.N || 1)), covM: S.cov.M, covP: S.cov.P, maxFerie: S.maxFerie, lookAhead: true, cycles: nights(D), rules }; Object.assign(opts, tune);
+    const opts = { turni: 'pmnsr', nights: Math.max(1, Math.min(2, S.cov.N || 1)), covM: S.cov.M, covP: S.cov.P, maxFerie: S.maxFerie, lookAhead: true, cycles: nights(D), rules, capo: on('capodanno') ? capoOrder(D, +S.from.slice(0, 4)) : null }; Object.assign(opts, tune);
     const ops = D.act.map(o => ({ id: o.id, name: o.name, from: o.since || '', trainee: !!o.learn })), planOf = {}, plans = [], swaps = [], issues = [], changes = [];
     const modelAt = iso => diurni(S, iso).m <= 370 ? '6h' : '7h12';
     for(let y = +S.from.slice(0, 4); y <= +S.to.slice(0, 4); y++) {
@@ -27799,14 +27858,22 @@ function report(M, own) {
     const turn = (id, a, b) => M.fin[id].slice(a, b + 1).filter(isNight).length >= Math.floor((b - a + 1) / 5), T = Object.values(tw).flat().filter(e => M.need < 2 || !turn(e.a, e.k0, e.k)).map(e => [day(e.k0), e.a, 'uguale a ' + ((S.ops.find(o => o.id === e.b) || {}).name || e.b) + ' per ' + e.d + ' giorni']).sort((a, b) => a[0] < b[0] ? -1 : 1); put('gemelli', T.length, T);
     const holes = []; for(let k = 0; k < M.n; k++) { const c = count(M, k); [['mattina', S.cov.M - c.m], ['pomeriggio', S.cov.P - c.p], ['notte', M.need - c.n]].forEach(([t, d]) => { if(d > 0) holes.push([day(k), '', (d > 1 ? 'mancano ' + d : 'manca 1') + ' di ' + t]); }); }
     put('copertura', holes.length, holes);
+    const eh = []; M.fk.forEach(k => { const e = extraHol(M, k); [['mattina', e[0]], ['pomeriggio', e[1]]].forEach(([t, d]) => { if(d) eh.push([day(k), '', (d > 1 ? d + ' diurnisti' : '1 diurnista') + ' di troppo di ' + t]); }); });
+    const dr = (ex[16] || []).map(([p, k]) => [day(k), p, 'un riposo in più nella settimana']).sort((a, b) => a[0] < b[0] ? -1 : 1); put('due-riposi', dr.length, dr);
     const people = M.act.map(o => { const r = []; saldo(M, o.id, r); const F = M.fin[o.id], x = { id: o.id, nights: 0, sun: sundays(M, o.id), hol: 0, holAv: 0, mn: 0, abs: 0, m: 0, p: 0, rest: 0, end: r.length ? r[r.length - 1] / 60 : 0, out: r.filter(v => Math.abs(v) > 420).length };
-        x.learn = !!o.learn; F.forEach((c, k) => { if(isNight(c)) x.nights++; if(c === 'M+N') x.mn++; if(c === 'ABS') x.abs++; if(isMorn(c)) x.m++; if(isAft(c)) x.p++; if(isRest(c)) x.rest++; if(M.hol[k] && !M.sun[k] && c !== 'ABS') { x.holAv++; if(M.work(c)) x.hol++; } }); return x; });
+        x.learn = !!o.learn; F.forEach((c, k) => { if(isNight(c)) x.nights++; if(c === 'M+N') x.mn++; if(c === 'ABS') x.abs++; if(isMorn(c)) x.m++; if(isAft(c)) x.p++; if(isRest(c)) x.rest++; if(M.hol[k] && !M.sun[k] && c !== 'ABS') { x.holAv++; if(M.work(c)) x.hol++; } if(c === HOME) x.home = (x.home || 0) + 1; }); return x; });
     const nm = id => (S.ops.find(o => o.id === id) || {}).name || id, span = (f, u) => { const q = people.filter(x => !x.learn); if(!q.length) return ''; const l = q.sort((a, b) => f(a) - f(b)), a = l[0], b = l[l.length - 1]; return `da ${u(f(a))} (${nm(a.id)}) a ${u(f(b))} (${nm(b.id)})`; }, diff = f => people.length ? Math.max(...people.map(f)) - Math.min(...people.map(f)) : 0;
     const hh = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1).replace('.', ',') + ' h';
     put('domeniche', diff(x => x.sun) > 2 ? diff(x => x.sun) : 0, [], (diff(x => x.sun) ? span(x => x.sun, x => x) : people.length ? people[0].sun + ' per tutti' : '') + (own ? ' nel periodo' : ' nell’anno'));
     put('riposo-extra', people.reduce((a, x) => a + x.out, 0), [], 'saldo a fine periodo ' + span(x => x.end, hh));
     put('equita365', 0, [], 'notti nel periodo ' + span(x => x.nights, x => x));
-    const rate = x => x.holAv ? Math.round(100 * x.hol / x.holAv) : 0; put('festivi-media', 0, [], 'festivi lavorati su quelli in cui era disponibile ' + span(rate, x => x + '%'));
+    // la notte di Capodanno
+    const e = D.at[S.to.slice(0, 4) + '-12-31'], ke = e === undefined ? -1 : e - M.i0; if(ke >= 0 && ke < M.n) { const y = +S.to.slice(0, 4), pos = capoOrder(D, y), who = M.act.filter(o => isNight(M.fin[o.id][ke])), l = who.map(o => { const v = capoYears(D, o.id, y); return nm(o.id) + (v.length ? ' (ultima volta ' + v[v.length - 1] + ')' : ' (mai dal 2022)'); });
+        const first = Object.keys(pos).filter(id => M.fin[id][ke] !== 'ABS').sort((a, b) => pos[a] - pos[b]), lim = first.length ? pos[first[Math.min(first.length, Math.max(1, who.length)) - 1]] : 0, late = who.filter(o => pos[o.id] > lim).map(o => [day(ke), o.id, 'fa la notte di Capodanno, ma toccherebbe prima ad altri']);
+        put('capodanno', late.length, late, who.length ? 'notte a ' + l.join(', ') : ''); }
+    const wl = M.act.filter(o => !o.learn).map(o => ({ id: o.id, n: wends(M, o.id) })).sort((a, b) => a.n - b.n);
+    put('weekend-liberi', wl.length && wl[wl.length - 1].n - wl[0].n > 2 ? wl[wl.length - 1].n - wl[0].n : 0, [], wl.length ? `da ${wl[0].n} (${nm(wl[0].id)}) a ${wl[wl.length - 1].n} (${nm(wl[wl.length - 1].id)})` + (own ? ' nel periodo' : ' nell’anno') : '');
+    const fy = {}; M.act.forEach(o => fy[o.id] = fests(M, o.id)); put('festivo-coppia', eh.length, eh, 'a casa nel festivo ' + span(x => fy[x.id].h, x => x === 1 ? '1 volta' : x + ' volte') + (own ? ' nel periodo' : ' nell’anno')); const rate = x => fy[x.id].a ? Math.round(100 * fy[x.id].w / fy[x.id].a) : 0; put('festivi-media', 0, [], 'festivi lavorati su quelli in cui era disponibile' + (own ? ' nel periodo ' : ' nell’anno ') + span(rate, x => x + '%'));
     // ferie: troppi insieme (la creazione non mette ferie: sono già scritte)
     const fer = []; for(let k = 0; k < M.n; k++) { const n = S.ops.filter(o => ['f', 'v'].includes(subOf(D.cell(o.id, M.i0 + k)))).length; if(n > S.maxFerie) fer.push([day(k), '', n + ' in ferie']); } put('max-ferie', fer.length, fer);
     // blocchi da turnista: dal primo all'ultimo giorno di fila in turno (notte o smonto ogni 5 giorni); oltre 40 giorni = 5 settimane e più di 5 giorni
@@ -27822,13 +27889,13 @@ function report(M, own) {
 function create(S, tick) {
     const t0 = Date.now(), D = prepare(S), before = report(model(D, null));
     // più modi di dividere i blocchi: si tiene quello con meno problemi veri (riposo dopo lo smonto, buchi, mattina + notte), poi si ritocca
-    let best = null; [[3000, .25], [600, .25], [100, .25], [3000, 1], [600, 1], [100, 1]].forEach(([pause, absW]) => {
-        if(best && !best.sc) return; const plan = enginePlan(D, { pause, absW }), M = model(D, plan), nf = nightFix(M), t = total(M, makeCache(M)), long = report(M).rules.blocchi5.n, sc = 3 * t[1] + 3 * t[0] + t[10] + .3 * t[2] + long;
+    let best = null; [[3000, .25, 150], [3000, .25, 60], [600, 1, 60], [100, .25, 150], [100, 1, 60], [3000, .25, 0]].forEach(([pause, absW, festW]) => {   // festW: quanto pesano i festivi nel dividere i blocchi
+        const plan = enginePlan(D, { pause, absW, festW }), M = model(D, plan), nf = nightFix(M), t = total(M, makeCache(M)), long = report(M).rules.blocchi5.n, sc = 3 * t[1] + 3 * t[0] + t[10] + .3 * t[2] + long + t[13] / 1000;
         if(!best || sc < best.sc) best = { sc, plan, M, nf }; });
     const plan = best.plan, M = best.M, nf = best.nf, fixes = improve(M, S.ms || 12000, tick) + nf, cells = {}; let n = 0;
     D.act.forEach(o => { const row = {}; M.fin[o.id].forEach((c, k) => { if(!M.wr[o.id][k] || !c || M.cur[o.id][k]) return; row[D.days[M.i0 + k]] = c; n++; }); cells[o.id] = row; });
     // i casi che c'erano già nei turni scritti si tengono separati da quelli nati con la creazione
-    const after = report(M); Object.keys(after.rules).forEach(id => { const was = new Set(before.rules[id].ex.map(x => x[0] + x[1] + (x[2] || ''))), R = after.rules[id]; R.old = R.ex.filter(x => was.has(x[0] + x[1] + (x[2] || ''))).length; R.ex = R.ex.filter(x => !was.has(x[0] + x[1] + (x[2] || ''))); });
+    const after = report(M); Object.keys(after.rules).forEach(id => { const was = new Set(before.rules[id].ex.map(x => x[0] + x[1] + (x[2] || ''))), R = after.rules[id]; R.old = (R.oldEx = R.ex.filter(x => was.has(x[0] + x[1] + (x[2] || '')))).length; R.ex = R.ex.filter(x => !was.has(x[0] + x[1] + (x[2] || ''))); });
     let R = null; if(S.rep) { R = reps(D, plan, M); after.people.forEach(p => { p.rep = R.n[p.id] || 0; p.repF = R.f[p.id] || 0; }); const L = after.people.filter(p => !p.learn).sort((a, b) => a.rep - b.rep), nm = id => S.ops.find(o => o.id === id).name;
         after.rules['rep-equa'] = { n: R.bad.length, ex: R.bad, old: 0, txt: L.length ? `nell’anno da ${L[0].rep} (${nm(L[0].id)}) a ${L[L.length - 1].rep} (${nm(L[L.length - 1].id)})` : '' }; after.rules['rep-distanza'] = { n: R.gap.length, ex: R.gap, old: 0, txt: '' }; }
     return { rep: R ? R.rep : {}, from: S.from, to: S.to, n, cells, swaps: plan.swaps, issues: plan.issues, fixes, before, after, ms: Date.now() - t0 };
@@ -27864,7 +27931,9 @@ function firstEmpty(S, min) {
 // da dove le reperibilità sono ancora da fare: una settimana di fila senza nessuno. I giorni sparsi rimasti vuoti prima non si toccano
 function firstRep(S, min) { for(let d = min, n = 0; d <= S.last; d = addDays(d, 1)) { n = S.rep[d] ? 0 : n + 1; if(n === 7 || (n && d === S.last)) return addDays(d, 1 - n); } return ''; }
 
-const API = { firstRep, create, check, roster, firstEmpty, isFree, rawOf, subOf, codeOf, isHol, addDays, isoOf, dateOf, CHECKS };
+// come si scrive un codice nei turni: S per lo smonto, FESTIVO (ng) per il diurnista a casa nel festivo
+const cellOf = c => c === HOME ? { v: '', subV: 'ng' } : { v: c === 'SM' ? 'S' : c, subV: '' };
+const API = { cellOf, firstRep, create, check, roster, firstEmpty, isFree, rawOf, subOf, codeOf, isHol, addDays, isoOf, dateOf, CHECKS };
 if(typeof self !== 'undefined') self.AutoMotore = API;
 if(typeof module !== 'undefined' && module.exports) module.exports = API;
 })();
@@ -27877,8 +27946,8 @@ if(typeof module !== 'undefined' && module.exports) module.exports = API;
     // I turni generati restano modifiche NON salvate, da guardare nel calendario, finché non si preme Salva.
     // File identico nelle app autisti e infermieri.
     // Ordine consigliato, come AR_CAT del portale (js/auto/regole.js): vale finché Mat non ne salva uno.
-    const GT_ORDER = [['non-toccare', 'oro'], ['riposo-smonto', 'oro'], ['max7', 'oro'], ['copertura', 'oro'], ['mn-ultima', 'oro'], ['gemelli', 'oro'], ['blocchi5', 'oro'], ['max-ferie', 'oro'],
-        ['fila', 'argento'], ['riposo-extra', 'argento'], ['domeniche', 'argento'], ['festivi-media', 'argento'], ['equita365', 'argento'], ['capodanno', 'argento'], ['festivo', 'argento'], ['max2', 'argento'], ['mrp', 'argento'],
+    const GT_ORDER = [['non-toccare', 'oro'], ['riposo-smonto', 'oro'], ['max7', 'oro'], ['copertura', 'oro'], ['festivo-coppia', 'oro'], ['mn-ultima', 'oro'], ['gemelli', 'oro'], ['blocchi5', 'oro'], ['max-ferie', 'oro'],
+        ['fila', 'argento'], ['due-riposi', 'argento'], ['riposo-extra', 'argento'], ['domeniche', 'argento'], ['festivi-media', 'argento'], ['weekend-liberi', 'argento'], ['equita365', 'argento'], ['capodanno', 'argento'], ['festivo', 'argento'], ['max2', 'argento'], ['mrp', 'argento'],
         ['weekend', 'bronzo'], ['venerdi', 'bronzo'], ['dopo-smonto', 'bronzo'], ['riposo-spostato', 'bronzo', false]];
     let gtBusy = false, gtLast = null;
     const gtNice = iso => adm2Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -27941,14 +28010,17 @@ if(typeof module !== 'undefined' && module.exports) module.exports = API;
             const by = {}; gtPeople().forEach(d => by[d.originalName] = d); const entries = [], keys = [];
             Object.keys(res.cells).forEach(id => Object.keys(res.cells[id]).forEach(iso => {
                 const row = rows[iso], d = by[id]; if(row === undefined || !d || !AutoMotore.isFree(finalData[row][d.idx])) return;   // solo caselle ancora vuote
-                const c = res.cells[id][iso], key = cellKey(row, d.idx), next = { v: c === 'SM' ? 'S' : c, subV: '' }, prev = setOverride(key, next); entries.push({ key, prev, next }); keys.push(key); }));
+                const c = res.cells[id][iso], key = cellKey(row, d.idx), next = AutoMotore.cellOf(c), prev = setOverride(key, next); entries.push({ key, prev, next }); keys.push(key); }));
             const cells = entries.length, reps = Object.keys(res.rep).filter(d => !repData().tit[d]);
             reps.forEach(d => entries.push(repChange('rep', d, res.rep[d])));
             if(!coordEditModeActive) toggleCoordEditMode(true);
             pushUndo({ entries }); afterCoordChange(keys, reps.flatMap(d => repDatesOfKey('rep', d)));
             const R = res.after.rules, nm = id => (S.ops.find(o => o.id === id) || {}).name || id, todo = [], add = (id, f) => ((R[id] || {}).ex || []).forEach(x => todo.push([x[0], f(x)]));
-            add('copertura', x => x[2]); add('riposo-smonto', x => nm(x[1]) + ' lavora subito dopo lo smonto'); add('max7', x => nm(x[1]) + ' ha più di 7 giorni senza riposo'); add('blocchi5', x => nm(x[1]) + ' resta turnista per ' + parseInt(x[2]) + ' giorni, più di 5 settimane');
+            add('copertura', x => x[2]); add('festivo-coppia', x => x[2] + ', è festivo'); add('riposo-smonto', x => nm(x[1]) + ' lavora subito dopo lo smonto'); add('max7', x => nm(x[1]) + ' ha più di 7 giorni senza riposo'); add('blocchi5', x => nm(x[1]) + ' resta turnista per ' + parseInt(x[2]) + ' giorni, più di 5 settimane');
             add('gemelli', x => nm(x[1]) + ' ha lo stesso turno: ' + x[2]); add('rep-equa', x => x[1] ? nm(x[1]) + ' ' + x[2] : x[2]);
+            // anche i buchi già nei turni scritti, da domani in poi: la generazione non li può chiudere
+            const seen = new Set(), old = l => (l || []).forEach(x => { const k = x[0] + x[2]; if(!seen.has(k)) { seen.add(k); todo.push([x[0], x[2] + ', già così nei turni scritti']); } }); old((R.copertura || {}).oldEx);
+            const t1 = AutoMotore.addDays(ymd(new Date()), 1); if(t1 < S.from) old(AutoMotore.check(Object.assign({}, S, { from: t1, to: AutoMotore.addDays(S.from, -1) })).after.rules.copertura.ex);
             todo.sort((p, q) => p[0] < q[0] ? -1 : 1);
             gtLast = { n: cells, nRep: reps.length, repTxt: (R['rep-equa'] || {}).txt || '', learn: S.ops.filter(o => o.in && o.learn).map(o => o.name), from: S.from, to: S.to, todo }; adm2LinePending = S.from; adm2LineApply();
         } catch(e) { console.error(e); ccToast('Generazione non riuscita: ' + (e.message || e), true); }
@@ -27969,12 +28041,12 @@ if(typeof module !== 'undefined' && module.exports) module.exports = API;
     // Il loro elenco va in un documento a parte, lo stesso del Portale Admin, che così le mostra in «Creazioni fatte» e
     // le può annullare. Restituisce le altre modifiche, da scrivere nel registro come sempre.
     function gtRecord(batch, changes, rep) {
-        const isNew = c => c.next && /^(M|P|N|S|R|M\+N|m|p|r)$/.test(c.next.v || '') && !c.next.subV && !c.next.perm && (c.next.customMinutes === undefined || c.next.customMinutes === null || c.next.customMinutes === '') && AutoMotore.isFree(c.prev);
+        const isNew = c => c.next && (c.next.subV === 'ng' ? !c.next.v : /^(M|P|N|S|R|M\+N|m|p|r)$/.test(c.next.v || '') && !c.next.subV) && !c.next.perm && (c.next.customMinutes === undefined || c.next.customMinutes === null || c.next.customMinutes === '') && AutoMotore.isFree(c.prev);
         const gen = changes.filter(isNew); if(gen.length < 200) return changes;
         // reperibilità nuove, in giorni che non avevano nessuno: anche queste nell’elenco e non nel registro
         const isRep = x => x.k === 'rep' && !x.prev && x.next, repGen = {}; if(rep && rep.log.filter(isRep).length >= 30) { rep.log.filter(isRep).forEach(x => repGen[x.key] = x.next); rep.log = rep.log.filter(x => !isRep(x)); }
         const nRep = Object.keys(repGen).length, by = {}, dash = [], days = [];
-        gen.forEach(c => { const [k, y] = c.key.split('@'), mi = keyMonthIdx(c.key), ym = (y || activeYear) + '-' + String(mi + 1).padStart(2, '0'); (by[ym] = by[ym] || {})[k] = { v: c.next.v, subV: '' };
+        gen.forEach(c => { const [k, y] = c.key.split('@'), mi = keyMonthIdx(c.key), ym = (y || activeYear) + '-' + String(mi + 1).padStart(2, '0'); (by[ym] = by[ym] || {})[k] = { v: c.next.v, subV: c.next.subV || '' };
             days.push(ym + '-' + k.slice(k.lastIndexOf('-') + 1).padStart(2, '0')); if(c.prev && String(c.prev.v || '').trim() === '-') dash.push(k + '@' + ym); });
         days.sort(); const id = Date.now().toString(36), adm = db.collection('admin_config'), from = days[0], to = days[days.length - 1];
         const info = { at: new Date().toISOString(), by: whoAmI(), ns: DATA_NS, team: DRAFT_IS_AS ? 'aut' : 'inf', from, to, n: gen.length, nRep, gold: 0, state: 'scritta' };
