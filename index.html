@@ -2112,6 +2112,7 @@
         #coord-edit-strip .cc-btn.on { background:var(--cc-ink-2); border-color:#fff; }
         @media (max-width:640px) { #ces-sum .ces-sum-l { display:none; } #ces-sum { padding:0 8px; } }
         .th-sum { display:flex; flex-direction:column; gap:3px; margin:4px 1px 0; font-size:0.55rem; font-weight:800; line-height:1.3; text-transform:none; letter-spacing:0; color:var(--text-main); }
+        .th-year { display:block; font-size:.95rem; font-weight:900; line-height:1.15; color:var(--text-main); }
         .th-sum-abs, .th-sum-rep { display:grid; grid-template-columns:1fr 1fr; gap:2px; }
         .th-sum-rep { padding:2px; border-radius:6px; background:rgba(220,38,38,.07); border:1px dashed rgba(220,38,38,.35); }
         .th-sum-rep span { background:#fee2e2 !important; color:#991b1b !important; }
@@ -4991,7 +4992,7 @@ body.cc-lock #tool-wheel { display: none; }
     body.cal-compact .th-sum { font-size: .64rem; }
     body.cal-compact .th-sum-abs { grid-template-columns: 1fr 1fr; gap: 2px; }
     body.cal-compact .th-sum-abs span { font-size: .9rem; padding: 2px 1px; }
-    body.cal-compact .th-sum-rep { grid-template-columns: 1fr 1fr 1fr; }
+    body.cal-compact .th-sum-rep { grid-template-columns: 1fr 1fr; }
     body.cal-compact .th-sum-rep span { font-size: .6rem; padding: 0 2px; }
 }
 .cc-edit-intro { grid-template-columns: 300px 1fr !important; align-items: center !important; }
@@ -13958,26 +13959,24 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         vibrate(); edSumOpen = !edSumOpen;
         try { localStorage.setItem('ed_sum_v1', edSumOpen ? '1' : '0'); } catch(e) {}
         edSumUi(); renderTableHead();
-        if(edSumOpen) ccToast('Resoconto: CO ferie, P permessi straord., PN perm. notte, PL ore perm. legge (rimasti) · REP reperibilità dell’anno come le inserisci tu (anche in programma; le cessioni tra colleghi non le cambiano), h loro ore, DOM di domenica/festivo');
+        if(edSumOpen) ccToast('Resoconto: CO ferie, P permessi straord., PN perm. notte, PL ore perm. legge (rimasti) · REP reperibilità dell’anno come le inserisci tu (anche in programma; le cessioni tra colleghi non le cambiano), h loro ore. Vale per l’anno che stai guardando: da gennaio riparte da zero');
     }
     function edSumUi() { const b = document.getElementById('ces-sum'); if(b) { b.classList.toggle('on', edSumOpen); b.title = edSumOpen ? 'Chiudi il resoconto' : 'Resoconto di ferie, permessi e reperibilità per persona'; } const f = document.getElementById('ces-sumf'); if(f) f.style.display = edSumOpen ? '' : 'none'; }
-    function edSumCtx() { return { days: buildDaysIndex(), R: repData(), today: ymd(new Date()), y: SHIFT_YEAR + '-' }; }
-    function edSumHtmlOld(d, ctx) {
-        const a = absCountFor(d, ctx.days), o = d.originalName;
-        const co = a.max.co - a.allow.co, sp = a.max.sp - a.allow.sp, pn = a.max.pn - a.allow.pn;
-        const pl = Math.round((PERM_HOURLY.pl.max - a.hours.pl) * 100) / 100;
-        let rep = 0, repAll = 0, dom = 0, min = 0, minAll = 0;
-        Object.keys(ctx.R.tit).forEach(dt => { if(ctx.R.tit[dt] !== o || !dt.startsWith(ctx.y)) return; repAll++; if(dt <= ctx.today) { rep++; if(repIsFestive(dt)) dom++; } });
-        Object.keys(ctx.R.days).forEach(dt => { if(!dt.startsWith(ctx.y)) return; ctx.R.days[dt].forEach((w, s) => { if(w !== o) return; minAll += REP_SLOTS[s].minutes; if(dt <= ctx.today) min += REP_SLOTS[s].minutes; }); });
-        const t = (lbl, val, tip, neg) => `<span class="${neg ? 'neg' : ''}" title="${esc(tip)}"><i>${lbl}</i>${val}</span>`;
-        return `<div class="th-sum">
-            ${t('CO', co, `Congedo ordinario: restano ${co} giorni su ${a.max.co}`, co < 0)}${t('P', sp, `Permessi straordinari: restano ${sp} su ${a.max.sp}`, sp < 0)}
-            ${t('PN', pn, `Permessi notte: restano ${pn} su ${a.max.pn}`, pn < 0)}${t('PL', permHFmt(Math.max(0, pl)), `Permesso legge: restano ${permHFmt(Math.max(0, pl))} su 14h${pl < 0 ? ' (oltre di ' + permHFmt(-pl) + ')' : ''}`, pl < 0)}
-            ${t('REP', rep, `Reperibilità fatte fino a oggi: ${rep} (in calendario nell'anno: ${repAll})`)}${t('h', Math.round(min / 60), `Ore di reperibilità fatte fino a oggi: ${repHours(min)} (nell'anno: ${repHours(minAll)})`)}
-            ${t('DOM', dom, `Reperibilità di domenica o festivo fatte fino a oggi: ${dom}`)}
-        </div>`;
+    // 29/12/2026 (Mat): il resoconto è dell'anno che si sta guardando. Scorrendo a gennaio 2027 riparte da zero
+    // (contano solo turni, ferie e permessi del 2027), tornando a dicembre si rivede il 2026.
+    function edSumCtx() {
+        const yr = thViewDate().getFullYear(), next = yr > SHIFT_YEAR;
+        return { yr, next, days: next ? nextYearDays() : buildDaysIndex(), R: repData(), today: ymd(new Date()), y: yr + '-' };
     }
-
+    function nextYearDays() {
+        const y = SHIFT_YEAR + 1, list = [];
+        for(let r = 1; r < finalData.length; r++) {
+            if(shiftRowYear(r) !== y) continue;
+            const month = finalData[r][0].v, day = parseInt(finalData[r][1].v), monthIdx = MONTH_MAP[month];
+            if(monthIdx !== undefined && !isNaN(day)) list.push({ rowIdx: r, month, monthIdx, day, date: new Date(y, monthIdx, day) });
+        }
+        return list;
+    }
     // ═══ VISTA D'INSIEME › FERIE E PERMESSI: barra compatta fissa ═══════════
     // I consigli completi scorrono con il calendario (così resta spazio sul telefono); appena
     // escono dallo schermo compare in alto una barra sottile con Ferie/Permessi e i giorni consigliati.
@@ -14007,29 +14006,27 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         { id: 'pn',  lbl: 'PN',  name: 'Permessi notte rimasti', grp: 'abs', bg: '--bg-pn', fg: '--t-pn' },
         { id: 'pl',  lbl: 'PL',  name: 'Ore di permesso legge rimaste', grp: 'abs', bg: '--bg-pl', fg: '--t-pl' },
         { id: 'rep', lbl: 'REP', name: 'Reperibilità inserite nell’anno (le cessioni tra colleghi non le cambiano)', grp: 'rep' },
-        { id: 'h',   lbl: 'h',   name: 'Ore delle reperibilità inserite nell’anno', grp: 'rep' },
-        { id: 'dom', lbl: 'DOM', name: 'Reperibilità di domenica o festivo nell’anno', grp: 'rep' }
+        { id: 'h',   lbl: 'h',   name: 'Ore delle reperibilità inserite nell’anno', grp: 'rep' }
     ];
     let edSumShow = (() => { try { const a = JSON.parse(localStorage.getItem('ed_sum_items_v1') || 'null'); if(Array.isArray(a)) return new Set(a); } catch(e) {} return new Set(EDSUM_ITEMS.map(x => x.id)); })();
     function edSumHtml(d, ctx) {
-        const a = absCountFor(d, ctx.days), o = d.originalName;
+        const a = absCountFor(d, ctx.days, ctx.next), o = d.originalName;
         const pl = Math.round((PERM_HOURLY.pl.max - a.hours.pl) * 100) / 100;
         // Reperibilità come le ha inserite il coordinatore (titolare, 24 h ciascuna): le cessioni
         // di fasce tra colleghi non cambiano questi numeri, sono indicate solo nel suggerimento.
-        let rep = 0, repAll = 0, dom = 0, domAll = 0, cedute = 0, ricevute = 0;
+        let rep = 0, repAll = 0, cedute = 0, ricevute = 0;
         const REP_DAY_MIN = REP_SLOTS.reduce((a, x) => a + x.minutes, 0);
-        Object.keys(ctx.R.tit).forEach(dt => { if(ctx.R.tit[dt] !== o || !dt.startsWith(ctx.y)) return; const fest = repIsFestive(dt); repAll++; if(fest) domAll++; if(dt <= ctx.today) { rep++; if(fest) dom++; } });
+        Object.keys(ctx.R.tit).forEach(dt => { if(ctx.R.tit[dt] !== o || !dt.startsWith(ctx.y)) return; repAll++; if(dt <= ctx.today) rep++; });
         Object.keys(ctx.R.ces).forEach(k => { if(!k.startsWith(ctx.y)) return; const i = k.lastIndexOf('_'), who = repToOrig(ctx.R.ces[k].newDriver), tit = repTitolareOfSlot(ctx.R, k.slice(0, i), +k.slice(i + 1)); if(who === tit) return; if(tit === o) cedute++; if(who === o) ricevute++; });
         const min = rep * REP_DAY_MIN, minAll = repAll * REP_DAY_MIN;
         const cesTxt = cedute || ricevute ? ` · cessioni tra colleghi non contate: ${cedute} fasce cedute, ${ricevute} ricevute` : '';
         const val = {
-            co: [a.max.co - a.allow.co, `Congedo ordinario: restano ${a.max.co - a.allow.co} giorni su ${a.max.co}`],
-            p: [a.max.sp - a.allow.sp, `Permessi straordinari: restano ${a.max.sp - a.allow.sp} su ${a.max.sp}`],
-            pn: [a.max.pn - a.allow.pn, `Permessi notte: restano ${a.max.pn - a.allow.pn} su ${a.max.pn}`],
-            pl: [pl, `Permesso legge: restano ${permHFmt(Math.max(0, pl))} su 14h${pl < 0 ? ' (oltre di ' + permHFmt(-pl) + ')' : ''}`],
-            rep: [repAll, `Reperibilità inserite nell'anno: ${repAll} (fino a oggi ${rep}, in programma ${repAll - rep})${cesTxt}`],
-            h: [Math.round(minAll / 60), `Ore delle reperibilità inserite nell'anno: ${repHours(minAll)} (fino a oggi ${repHours(min)})${cesTxt}`],
-            dom: [domAll, `Reperibilità inserite di domenica o festivo nell'anno: ${domAll} (fino a oggi ${dom})${cesTxt}`]
+            co: [a.max.co - a.allow.co, `Congedo ordinario ${ctx.yr}: restano ${a.max.co - a.allow.co} giorni su ${a.max.co}`],
+            p: [a.max.sp - a.allow.sp, `Permessi straordinari ${ctx.yr}: restano ${a.max.sp - a.allow.sp} su ${a.max.sp}`],
+            pn: [a.max.pn - a.allow.pn, `Permessi notte ${ctx.yr}: restano ${a.max.pn - a.allow.pn} su ${a.max.pn}`],
+            pl: [pl, `Permesso legge ${ctx.yr}: restano ${permHFmt(Math.max(0, pl))} su 14h${pl < 0 ? ' (oltre di ' + permHFmt(-pl) + ')' : ''}`],
+            rep: [repAll, `Reperibilità inserite nel ${ctx.yr}: ${repAll} (fino a oggi ${rep}, in programma ${repAll - rep})${cesTxt}`],
+            h: [Math.round(minAll / 60), `Ore delle reperibilità inserite nel ${ctx.yr}: ${repHours(minAll)} (fino a oggi ${repHours(min)})${cesTxt}`]
         };
         const cell = it => { const [v, tip] = val[it.id], neg = it.grp === 'abs' && v < 0;
             const txt = it.id === 'pl' ? permHFmt(Math.max(0, v)) : v;
@@ -16405,7 +16402,8 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     function absSetPeriod(p) { vibrate(); absPeriod = p; renderAbsences(); }
     function absNav(d) { vibrate(); absMonth = Math.min(11, Math.max(0, absMonth + d)); renderAbsences(); }
     const WORK_SHIFTS = new Set(['M', 'P', 'N', 'M+N', 'm', 'p']);
-    function absCountFor(d, days) {
+    // next: days sono dell'anno dopo (SHIFT_YEAR + 1). Le ferie dell'anno aperto messe lì (gennaio-marzo) sono residue, non C.O. dell'anno nuovo
+    function absCountFor(d, days, next) {
         const counts = {}, dates = {}, hours = { pl: 0, ps: 0 }, hdates = { pl: [], ps: [] };
         const add = (k, dd) => { counts[k] = (counts[k] || 0) + 1; (dates[k] = dates[k] || []).push(dd.date); };
         days.forEach(dd => {
@@ -16414,7 +16412,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             const cell = finalData[dd.rowIdx][d.idx] || {};
             const sub = (cell.subV || '').toString().trim().toLowerCase();
             let v = (cell.v || '').toString().trim(); if(isRepStr(v)) v = v.slice(0, v.indexOf('/')).trim();
-            if(SPECIAL_SUBCODES[sub] !== undefined) { if(!absRestDay(dd.rowIdx, d.idx) && !(!ABS_CYCLE[sub] && /^r(iposo)?$/i.test(v))) add(sub, dd); return; }   // assenza su un riposo (anche il riposo del ciclo del turno): non conta
+            if(SPECIAL_SUBCODES[sub] !== undefined) { if(!absRestDay(dd.rowIdx, d.idx) && !(!ABS_CYCLE[sub] && /^r(iposo)?$/i.test(v))) add(next && sub === 'f' && !(+cell.coY > SHIFT_YEAR) && dd.monthIdx < coCarryMonths() ? 'v' : sub, dd); return; }   // assenza su un riposo (anche il riposo del ciclo del turno): non conta
             const info = computeDayInfo(dd.rowIdx, d.idx);
             if(!WORK_SHIFTS.has(info.code) || !info.minutes) return;
             if(dd.date.getDay() === 0) add('dom', dd);
@@ -16425,7 +16423,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         // dell'anno dopo e le "ferie residue" segnate nell'anno dopo (sono ferie di quest'anno)
         let nextF = 0;
         const lastDay = days[days.length - 1];
-        if(lastDay && lastDay.monthIdx === 11 && lastDay.day === 31) {
+        if(!next && lastDay && lastDay.monthIdx === 11 && lastDay.day === 31) {
             for(let r = 1; r < finalData.length; r++) {
                 if(shiftRowYear(r) !== SHIFT_YEAR + 1) continue;
                 const cell = finalData[r][d.idx] || {}, sub = (cell.subV || '').toString().trim().toLowerCase();
@@ -16435,7 +16433,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         }
         const n = k => counts[k] || 0;
         return { d, counts, dates, total: ABS_COUNTED.reduce((a, k) => a + n(k), 0),
-                 allow: { co: n('f'), sp: n('p') + n('pn'), pn: n('pn') }, max: absAllowFor(d), hours, hdates, nextF };
+                 allow: { co: n('f'), sp: n('p') + n('pn'), pn: n('pn') }, max: next ? Object.assign({}, ABS_ALLOW) : absAllowFor(d), hours, hdates, nextF };
     }
     function computeAbsences() {
         const all = buildDaysIndex(), days = absPeriod === 'anno' ? all : all.filter(dd => dd.monthIdx === absMonth);
@@ -20500,16 +20498,16 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         return d.getFullYear() === SHIFT_YEAR || d.getFullYear() === SHIFT_YEAR + 1 ? d : (d.getFullYear() > SHIFT_YEAR ? new Date(SHIFT_YEAR + 1, 11, 31) : new Date(SHIFT_YEAR, 0, 1));
     }
     function thPeriodKey() {
-        const d = thViewDate();
-        if(thBalPeriod === 'mese') return 'm' + d.getFullYear() + '-' + d.getMonth();
-        if(thBalPeriod === 'settimana') return 'w' + ymd(getWeekRange(d).start);
-        return 'a';
+        const d = thViewDate(), y = d.getFullYear();   // con l'anno: a capodanno cambiano il resoconto e l'anno scritto a sinistra
+        if(thBalPeriod === 'mese') return 'm' + y + '-' + d.getMonth();
+        if(thBalPeriod === 'settimana') return 'w' + y + ymd(getWeekRange(d).start);
+        return 'a' + y;
     }
     function thPeriodContext() {
         const d = thViewDate();
-        if(thBalPeriod === 'mese') return MONTH_NAMES_IT[d.getMonth()].slice(0, 3) + (d.getFullYear() !== SHIFT_YEAR ? ' ' + String(d.getFullYear()).slice(2) : '');
+        if(thBalPeriod === 'mese') return MONTH_NAMES_IT[d.getMonth()].slice(0, 3);
         if(thBalPeriod === 'settimana') return 'sett. ' + getISOWeek(d);
-        return 'ad oggi';
+        return 'saldo oggi';
     }
     function thPeriodDays() {
         if(thBalPeriod === 'anno') return null;
@@ -20557,7 +20555,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     }
     let thScrollTimer = null;
     window.addEventListener('scroll', () => {
-        if(!coordEditModeActive || thBalPeriod === 'anno' || thScrollTimer) return;
+        if(!coordEditModeActive || thScrollTimer) return;
         thScrollTimer = setTimeout(() => { thScrollTimer = null; thSyncViewDate(); }, 150);
     }, { passive:true });
 
@@ -20641,7 +20639,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(coordEditModeActive) {
             const P = TH_PERIODS[thBalPeriod];
             thD.className = 'th-period-cell';
-            thD.innerHTML = `<button class="th-period-btn" onclick="event.stopPropagation();thTogglePeriodMenu(this)" title="Saldo ore: ${esc(P.label)} (tocca per cambiare)"><span class="th-period-top">${esc(P.short)}<span class="material-icons-round">arrow_drop_down</span></span><small>${esc(thPeriodContext())}</small></button>`;
+            thD.innerHTML = `<button class="th-period-btn" onclick="event.stopPropagation();thTogglePeriodMenu(this)" title="Saldo ore: ${esc(P.label)} (tocca per cambiare)"><span class="th-period-top">${esc(P.short)}<span class="material-icons-round">arrow_drop_down</span></span><b class="th-year">${thViewDate().getFullYear()}</b><small>${esc(thPeriodContext())}</small></button>`;
             thRenderedKey = thPeriodKey();
         } else if(focusCols.length) { thD.className = 'th-focus-clear'; thD.title = 'Mostra di nuovo tutte le colonne'; thD.innerHTML = 'DATA<br><span class="material-icons-round" style="font-size:16px">close</span>'; }
         else thD.innerText = "DATA";
