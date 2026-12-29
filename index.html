@@ -6689,7 +6689,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         testerAsking = true; const was = testerMode();
         try {
             try { closeMenu(); } catch(e) {}
-            const v = await ccDialog('Accesso TESTER', 'Come vuoi usare l’app? Puoi cambiarlo quando vuoi dal Menu.', [
+            const v = await ccDialog('Accesso TESTER', 'Come vuoi usare l’app? Per cambiare, esci e rientra come TESTER.', [
                 { label: 'Simula un dipendente', kind: '', value: 'dip' },
                 { label: 'Autorizzazioni illimitate', kind: 'primary', value: 'full' }]);
             if(!v) { if(!was) try { localStorage.setItem('tester_mode', 'full'); } catch(e) {} return; }
@@ -9374,7 +9374,6 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
                 { id:'share', icon:'share', label:'Condividi l’app con un collega', desc:'Mandala su WhatsApp a chi non ce l’ha', color:'#16a34a', stay:true, run: () => shareAppWhatsApp() },
                 ...(ACCT_ENABLED && famCanUse() ? [{ id:'fam', icon:'family_restroom', label:'Condividi con un familiare', desc:'Il tuo codice fisso da dare al parente: vedrà solo i tuoi turni', color:'#16a34a', run: () => famOpen() }] : []),
                 { id:'riserv', icon:'lock', label:'Area coordinatore', desc:'Con la password del coordinatore', color: MN_COLORS.coord, run: () => openAdminLoginModal() },
-                ...(userIdentity === TEST_OP ? [{ id:'tmode', icon:'science', label: testerMode() === 'dip' ? 'TESTER: stai simulando un dipendente' : 'TESTER: autorizzazioni illimitate', desc:'Tocca per cambiare modalit\u00e0', color: MN_COLORS.coord, run: () => testerChooseMode(true) }] : []),
                 { id:'user', icon: ACCT_ENABLED ? 'logout' : 'switch_account', label: ACCT_ENABLED ? 'Esci' : 'Cambia utente', desc: userIdentity ? 'Ora sei ' + userIdentity : 'Scegli chi sei', color:'#94a3b8', run: () => requestChangeIdentity() }
             ] }
         ];
@@ -9750,7 +9749,9 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(k === 'rep') return !/in donazione/i.test(n.title || '');
         return k === 'richiesta' && /^ins_/.test(String(n.id));   // vecchio avviso "Richiesta inserita nei turni"
     }
-    function myNotifs() { const me = prefOwner(); if(me === 'OSPITE') return []; const all = notifIsStaff(); return notifHistory.filter(n => n.owner === me && (all || notifIsPersonal(n))); }
+    function myNotifs() { const me = prefOwner(); if(me === 'OSPITE') return []; const all = notifIsStaff(); return notifHistory.filter(n => n.owner === me && (all || notifIsPersonal(n)) && !notifNoteHidden(n)); }
+    // accessi condivisi: anche gli avvisi già arrivati non mostrano le note per il coordinatore (29/12/2026, Mat)
+    function notifNoteHidden(n) { return n.kind === 'nota' && typeof meIsCentraleAcct === 'function' && meIsCentraleAcct() && !noteVisible(opNotes[n.noteId]); }
     function saveNotifications() { localStorage.setItem('notifications_history_nurses', JSON.stringify(notifHistory)); }
     function updateBadge() { const c = myNotifs().filter(n => !n.read && !n.archived).length; const b = document.getElementById('notif-badge'); if(c > 0) b.classList.add('visible'); else b.classList.remove('visible'); const bb = document.getElementById('bnav-notif-badge'); if(bb) bb.classList.toggle('visible', c > 0); }
     function openNotifCenter() {
@@ -14716,7 +14717,8 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         return { cls: ' note-ev', style: ` style="--ev:${NOTE_EV_COLORS[ev[0].hl]}"`, title: t.join(' · '), tag: `<span class="note-ev-tag"><span class="material-icons-round">celebration</span>${esc((t[0] || '').slice(0, 40))}</span>` };
     }
     function noteSetEv(k) { vibrate(); const c = noteEditCtx; if(!c) return; c.hl = c.hl === k ? '' : k; document.querySelectorAll('#note-modal .note-evc button').forEach(b => b.classList.toggle('on', b.dataset.c === c.hl)); }
-    function noteIsCoord() { return !!isCoordinator || isCoordLoggedIn(); }
+    // 29/12/2026 (Mat): un accesso condiviso (la Centrale riceve le richieste come il coordinatore) legge le note da coordinatore solo con la password
+    function noteIsCoord() { return isCoordLoggedIn() || (!!isCoordinator && !(typeof meIsCentraleAcct === 'function' && meIsCentraleAcct())); }
     function noteTo(n) { return (n && n.to) || 'COORD'; }
     function noteMeDriver() { return myOwnDriver(); }
     function noteIsMe(key) {
@@ -14726,7 +14728,15 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     }
     function noteMine(n) { return !!n && (n.author === 'COORD' ? noteIsCoord() : (noteIsMe(n.author) || (!!n.via && noteIsMe(n.via)))); }
     function noteForMe(n) { const t = noteTo(n); return t === 'ALL' || (t === 'COORD' ? noteIsCoord() : noteIsMe(t)); }
-    function noteVisible(n) { return noteMine(n) || noteForMe(n); }
+    // 29/12/2026 (Mat): dagli accessi condivisi (Centrale, Pronto Soccorso, Guardiola) le note per il coordinatore si
+    // scrivono ma poi non si rivedono, neanche con le risposte: davanti a quel computer passa chiunque. Restano al
+    // coordinatore (Area coordinatore e Modifica turni, anche da lì) e a chi le ha firmate, nel suo account.
+    function noteSharedHide(n) { return noteTo(n) === 'COORD' && typeof meIsCentraleAcct === 'function' && meIsCentraleAcct(); }
+    function noteVisible(n) { return !!n && !noteSharedHide(n) && (noteMine(n) || noteForMe(n)); }
+    function noteCanOpen(n) { return noteVisible(n) || (!!n && noteTo(n) === 'COORD' && noteIsCoord()); }
+    // 29/12/2026 (Mat): il TESTER con autorizzazioni illimitate cancella tutte le note, di chiunque.
+    // Di quelle private tra colleghi vede solo da chi, a chi e il giorno, non il testo.
+    function noteCanDelAll() { return typeof testerFull === 'function' ? testerFull() : (typeof isTester === 'function' && isTester()); }
     function noteDriverOf(key) { const a = String(key || '').toUpperCase(); return drivers.find(d => String(d.originalName).toUpperCase() === a || String(d.name).toUpperCase() === a) || null; }
     function noteDriver(n) { return n.author === 'COORD' ? null : noteDriverOf(n.author); }
     function noteName(n) { if(n.author === 'COORD') return 'Coordinatore';   /* 14/12/2026 (Mat): mai il nome di chi fa il coordinatore, solo "Coordinatore" */ const d = noteDriver(n); return (d ? d.name : (n.author || '—')) + (n.via ? ' (da ' + n.via + ')' : ''); }
@@ -14815,7 +14825,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     // iso: giorno toccato nel calendario ('' = senza giorno); asCoord: scritta dall'Area Coordinatore
     function noteOpenEditor(iso, id, asCoord) {
         const n = id ? opNotes[id] : null;
-        if(n && !noteMine(n)) return;
+        if(n && (!noteMine(n) || noteSharedHide(n))) return;
         asCoord = n ? n.author === 'COORD' : !!asCoord;
         if(!asCoord && prefOwner() === 'OSPITE') { ccToast('Per scrivere una nota scegli prima chi sei.', true); return; }
         const t0 = n ? noteTo(n) : (asCoord ? 'ALL' : 'COORD');
@@ -14910,7 +14920,8 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(pb) pb.style.display = c.kind === 'COORD' ? 'none' : '';
         if(pt) { const d2 = c.who ? noteDriverOf(c.who) : null; pt.textContent = !c.push ? 'Nessuna notifica: la vedranno aprendo l’app.' : c.kind === 'ALL' ? 'Arriva sul telefono di tutti i colleghi, anche a schermo spento.' : `Arriva sul telefono di ${d2 ? d2.name : 'chi scegli'}, anche a schermo spento.`; }
         const d = c.who ? noteDriverOf(c.who) : null, me = c.asCoord ? 'il coordinatore' : 'tu';
-        t.textContent = c.kind === 'COORD' ? 'La vedete solo tu e il coordinatore. Gli arriva anche come notifica.'
+        t.textContent = c.kind === 'COORD' && typeof meIsCentraleAcct === 'function' && meIsCentraleAcct() ? 'La vede solo il coordinatore. Su questo computer condiviso, una volta inviata, non si vede più.'
+            : c.kind === 'COORD' ? 'La vedete solo tu e il coordinatore. Gli arriva anche come notifica.'
             : c.kind === 'ALL' ? 'La vedono tutti nell’app, e sotto si può rispondere.'
             : `La vedete solo ${me} e ${d ? d.name : 'il collega che scegli'}, e sotto potete rispondervi.`;
     }
@@ -14945,10 +14956,24 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     }
     async function noteDelete(id) {
         const n = opNotes[id]; if(!n) return;
-        const ok = await ccConfirm('Eliminare la nota?', `${noteName(n)}, ${noteWhen(n.date)}: “${(n.text || NOTE_PREFS[n.pref]?.label || '').slice(0, 80)}”`, 'Elimina', 'solid-danger');
+        const ok = await ccConfirm('Eliminare la nota?', `${noteName(n)}, ${noteWhen(n.date)}` + (!noteCanOpen(n) ? ` (nota privata per ${noteToName(n)})` : `: “${(n.text || NOTE_PREFS[n.pref]?.label || '').slice(0, 80)}”`), 'Elimina', 'solid-danger');
         if(!ok) return;
         noteCloseEditor();
         if(noteWrite(id, null)) ccToast('Nota eliminata');
+    }
+    // solo TESTER: cancella in un colpo tutte le note che erano nell'elenco (quelle arrivate nel frattempo restano)
+    async function noteDeleteAll() {
+        if(!noteCanDelAll()) return;
+        const ids = Object.keys(opNotes); if(!ids.length) return;
+        const ok = await ccConfirm('Cancellare tutte le note?', `${ids.length === 1 ? 'Una nota' : ids.length + ' note'} di tutti gli operatori e del coordinatore, con le risposte. Spariscono per tutti e non si possono recuperare.`, 'Cancella tutte', 'solid-danger');
+        if(!ok || !noteCanDelAll()) return;
+        if(!fbReady) { ccToast('Note non cancellate: nessuna connessione a Firebase.', true); return; }
+        const FV = firebase.firestore.FieldValue, args = [];
+        ids.forEach(id => args.push(new firebase.firestore.FieldPath(NOTE_FIELD, id), FV.delete()));
+        try { await cfgRef('prefs').update(...args); }
+        catch(e) { console.error(e); ccToast('Note non cancellate: ' + (e.code || e.message), true); return; }
+        ids.forEach(id => delete opNotes[id]); notesAfterChange();
+        ccToast(ids.length === 1 ? 'Nota cancellata' : ids.length + ' note cancellate');
     }
     // il coordinatore segna come vista / gestita una nota per lui; il collega che la riceve la segna letta
     function noteSetStatus(id, st) {
@@ -15035,7 +15060,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     function noteUnreadReplies(n) { const at = noteChatRead()[n.id] || ''; return noteReplies(n).filter(r => !noteReplyMine(r) && String(r.at) > at).length; }
     // pulsantino "Rispondi / 3 risposte" da mettere sotto ogni nota
     function noteChatChip(n, fromDay) {
-        if(!n || !noteVisible(n)) return '';
+        if(!n || !noteCanOpen(n)) return '';
         const k = noteReplies(n).length, u = noteUnreadReplies(n), canW = !!noteReplyAs(n);
         if(!k && !canW) return '';
         return `<button class="note-rep-chip ${u ? 'new' : ''}" onclick="event.stopPropagation();${fromDay ? `closeShiftModal();setTimeout(() => noteOpenChat('${n.id}'), 220)` : `noteOpenChat('${n.id}')`}"><span class="material-icons-round">forum</span>${k ? k + (k === 1 ? ' risposta' : ' risposte') + (u ? ' · ' + u + ' nuov' + (u === 1 ? 'a' : 'e') : '') : 'Rispondi'}</button>`;
@@ -15070,7 +15095,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             <div class="nchat-foot"><div class="nchat-ro">Per scrivere una nota nuova tocca un giorno nel calendario e poi “Scrivi una nota”.</div></div></div>`;
     }
     function noteOpenChat(id) {
-        const n = opNotes[id]; if(!n || !noteVisible(n)) { ccToast('Nota non trovata (forse è stata eliminata).', true); return; }
+        const n = opNotes[id]; if(!n || !noteCanOpen(n)) { ccToast('Nota non trovata (forse è stata eliminata).', true); return; }
         noteChatId = id;
         let el = document.getElementById('note-chat');
         if(!el) { el = document.createElement('div'); el.id = 'note-chat'; el.className = 'cc-scope'; el.onclick = e => { if(e.target === el) noteCloseChat(); }; document.body.appendChild(el); }
@@ -15098,7 +15123,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             const as = noteReplyAs(n);
             el.innerHTML = `<div class="nchat-box" role="dialog" aria-labelledby="nchat-title">
                 <div class="nchat-head"><span class="material-icons-round">forum</span><div><h4 id="nchat-title">Nota di ${esc(noteName(n))}</h4><small><span>${esc(noteWhen(n.date, true))}</span>${noteTo(n) === 'ALL' ? ' · a tutti' : ' · ' + (noteTo(n) === 'COORD' ? 'per il coordinatore' : 'per ' + esc(noteToName(n)))}</small></div>
-                    <button class="cc-icon-btn" onclick="noteCloseChat()" aria-label="Chiudi"><span class="material-icons-round">close</span></button></div>
+                    ${noteCanDelAll() ? `<button class="cc-icon-btn" onclick="noteDelete('${n.id}')" aria-label="Elimina la nota" title="Elimina la nota"><span class="material-icons-round">delete</span></button>` : ''}<button class="cc-icon-btn" onclick="noteCloseChat()" aria-label="Chiudi"><span class="material-icons-round">close</span></button></div>
                 <div class="nchat-list">${noteChatListHtml(n)}</div>
                 ${as ? `<div class="nchat-as">Commenti come <b>${esc(as.by === 'COORD' ? 'Coordinatore' : noteReplyName(as))}</b>${noteTo(n) === 'ALL' ? ' · la vedono tutti' : ' · la vede solo chi vede questa nota'}</div>
                 <div class="nchat-foot"><textarea id="nchat-text" rows="1" maxlength="500" placeholder="Scrivi un commento…" oninput="this.style.height='auto';this.style.height=Math.min(120,this.scrollHeight)+'px'"></textarea><button class="nchat-send" onclick="noteReplySend()" aria-label="Invia"><span class="material-icons-round">send</span></button></div>`
@@ -15135,7 +15160,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     }
 
     // ── Elenco nella barra di Modifica turni (note per il coordinatore) ────
-    function edNotesBase() { return noteList().filter(n => noteTo(n) === 'COORD'); }
+    function edNotesBase() { return noteList(false).filter(n => noteTo(n) === 'COORD' && noteCanOpen(n)); }
     function edNotesCount() { const t = ymd(new Date()); return edNotesBase().filter(n => n.status !== 'fatta' && (!n.date || n.date >= t)).length; }
     function edNotesUi() {
         const b = document.getElementById('ces-notes'); if(!b) return;
@@ -15167,10 +15192,10 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const acts = [];
         if(forCoord && noteIsCoord() && where !== 'sent') acts.push(st === 'fatta' ? `<button onclick="event.stopPropagation();noteSetStatus('${n.id}','vista')" title="Riapri"><span class="material-icons-round">undo</span></button>` : `<button onclick="event.stopPropagation();noteSetStatus('${n.id}','fatta')" title="Segna come gestita"><span class="material-icons-round">check_circle</span></button>`);
         if(noteMine(n)) acts.push(`<button onclick="event.stopPropagation();noteOpenEditor('${n.date}','${n.id}')" title="Modifica"><span class="material-icons-round">edit</span></button>`);
-        if(where === 'cc' || where === 'sent' || noteMine(n)) acts.push(`<button onclick="event.stopPropagation();noteDelete('${n.id}')" title="Elimina"><span class="material-icons-round">delete</span></button>`);
+        if(where === 'cc' || where === 'sent' || noteMine(n) || noteCanDelAll()) acts.push(`<button onclick="event.stopPropagation();noteDelete('${n.id}')" title="Elimina"><span class="material-icons-round">delete</span></button>`);
         return `<div class="note-row st-${forCoord ? st : 'x'}" onclick="noteGo('${n.id}')">
             <div class="note-r1"><b>${esc(noteName(n))}</b>${noteToChip(n)}<span class="note-date">${esc(noteWhen(n.date))}</span>${notePrefChip(n)}${forCoord && st === 'nuova' ? '<span class="note-new">nuova</span>' : ''}</div>
-            ${n.text ? `<p>${esc(n.text)}</p>` : ''}
+            ${!noteCanOpen(n) ? '<p><i>Nota privata tra colleghi</i></p>' : n.text ? `<p>${esc(n.text)}</p>` : ''}
             <div class="note-r3">${noteChatChip(n)}<small>${at ? 'scritta il ' + esc(at) : ''}${forCoord && st === 'fatta' ? ' · gestita' + (n.doneBy ? ' da ' + esc(n.doneBy) : '') : ''}${!forCoord ? ' · ' + esc(noteStatusTxt(n)) : ''}</small>${acts.join('')}</div>
         </div>`;
     }
@@ -15192,15 +15217,18 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const main = document.getElementById('cc-main'); if(!main) return;
         const t = ymd(new Date()), rec = edNotesBase(), sent = noteList().filter(n => n.author === 'COORD');
         const tabs = { aperte: rec.filter(n => n.status !== 'fatta'), fatte: rec.filter(n => n.status === 'fatta'), inviate: sent };
+        const delAll = noteCanDelAll(); if(delAll) tabs.tutte = noteList(false); else if(ccNotesTab === 'tutte') ccNotesTab = 'aperte';
         const list = tabs[ccNotesTab] || [], where = ccNotesTab === 'inviate' ? 'sent' : 'cc';
         // prima i giorni da oggi in poi (e le note senza giorno), poi quelli passati (più recenti in cima)
         const next = list.filter(n => !n.date || n.date >= t), past = list.filter(n => n.date && n.date < t).reverse();
         main.innerHTML = `<div class="cc-toolbar"><div class="cc-seg">
                 <button class="${ccNotesTab === 'aperte' ? 'active' : ''}" onclick="ccNotesTab='aperte';renderCcNotes()">Da gestire (${tabs.aperte.length})</button>
                 <button class="${ccNotesTab === 'fatte' ? 'active' : ''}" onclick="ccNotesTab='fatte';renderCcNotes()">Gestite (${tabs.fatte.length})</button>
-                <button class="${ccNotesTab === 'inviate' ? 'active' : ''}" onclick="ccNotesTab='inviate';renderCcNotes()">Inviate da te (${tabs.inviate.length})</button></div></div>
+                <button class="${ccNotesTab === 'inviate' ? 'active' : ''}" onclick="ccNotesTab='inviate';renderCcNotes()">Inviate da te (${tabs.inviate.length})</button>
+                ${delAll ? `<button class="${ccNotesTab === 'tutte' ? 'active' : ''}" onclick="ccNotesTab='tutte';renderCcNotes()">Tutte (${tabs.tutte.length})</button>` : ''}</div>
+                ${ccNotesTab === 'tutte' && tabs.tutte.length ? '<button class="cc-btn danger" onclick="noteDeleteAll()"><span class="material-icons-round">delete_sweep</span>Cancella tutte</button>' : ''}</div>
             <div class="cc-scope note-cc">${list.length ? `${next.length ? `<div class="note-sec">Da oggi in poi</div>${next.map(n => noteItemHtml(n, where)).join('')}` : ''}${past.length ? `<div class="note-sec">Giorni passati</div>${past.map(n => noteItemHtml(n, where)).join('')}` : ''}`
-                : `<div class="cc-empty"><span class="msym">sticky_note_2</span>${ccNotesTab === 'inviate' ? 'Non hai ancora mandato note.' : (ccNotesTab === 'fatte' ? 'Nessuna nota gestita.' : 'Nessuna nota dagli operatori.')}</div>`}</div>
+                : `<div class="cc-empty"><span class="msym">sticky_note_2</span>${ccNotesTab === 'inviate' ? 'Non hai ancora mandato note.' : ccNotesTab === 'tutte' ? 'Nessuna nota.' : (ccNotesTab === 'fatte' ? 'Nessuna nota gestita.' : 'Nessuna nota dagli operatori.')}</div>`}</div>
             <div class="cc-legend"><span>Gli operatori scrivono una nota toccando un giorno nel calendario: quelle per il coordinatore le vedete solo tu e chi le scrive. Le note tra colleghi restano private tra loro. Con “Scrivi una nota” ne mandi una a un collega o a tutti.</span></div>`;
         document.getElementById('cc-top-actions').innerHTML = `<button class="cc-btn primary" onclick="noteOpenEditor('', null, true)"><span class="msym">edit_note</span>Scrivi una nota</button>`;
         if(ccNotesTab === 'aperte') noteMarkSeen(tabs.aperte);
