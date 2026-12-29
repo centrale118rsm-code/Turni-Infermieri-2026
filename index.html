@@ -20361,8 +20361,9 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     }
     async function repCheckShow(monthIdx) {
         const K = await repCheckRun(monthIdx), el = document.getElementById('rr-check'); if(!el || ccRepMonth !== monthIdx) return;
-        const ko = K.err || K.bad.length;
-        el.style.cssText = `margin:10px 0 0;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;color:${ko ? '#991b1b' : '#166534'};background:${ko ? '#fee2e2' : '#dcfce7'}`;
+        // 29/12/2026 (Mat): se torna tutto non si scrive niente, il riquadro compare solo se c'è un problema
+        if(!K.err && !K.bad.length) { el.textContent = ''; el.style.cssText = 'display:none'; return; }
+        el.style.cssText = 'margin:10px 0 0;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;color:#991b1b;background:#fee2e2';
         el.textContent = repCheckText(K);
     }
     // Prima di stampare o scaricare: controllo appena fatto; se qualcosa non torna si chiede.
@@ -20391,7 +20392,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
                 </div>
                 <button class="cc-btn sm" onclick="ccRepNav(0)">Questo mese</button>
                 <div class="cc-spacer"></div>
-                <span class="cc-hint" title="Reperibilità inserite dal coordinatore, aggiornate con le cessioni: ogni fascia conta per chi la copre">Totale reparto: <b class="cc-num">${repHours(M.total)} h</b> · aggiornato con le cessioni</span>
+                <span class="cc-hint" title="Reperibilità inserite dal coordinatore, aggiornate con le cessioni: ogni fascia conta per chi la copre">Totale reparto: <b class="cc-num">${repHours(M.total)} h</b></span>
             </div>
             <div id="rr-check" role="status"></div>
             <div class="cc-table-wrap">
