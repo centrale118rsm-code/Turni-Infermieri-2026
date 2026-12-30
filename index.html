@@ -3560,6 +3560,8 @@
         body.dark-mode #des-view [data-sel] { outline-color:#93c5fd; }
         #des-conf { display:none; position:fixed; left:50%; bottom:calc(var(--bnav-h, 0px) + 10px); transform:translateX(-50%); width:min(440px, calc(100vw - 20px)); box-sizing:border-box; z-index:975; background:var(--bg-card); color:var(--text-main); border:1.5px solid var(--border); border-radius:18px; box-shadow:0 14px 40px rgba(12,18,26,.38); padding:14px; font-family:'Plus Jakarta Sans',sans-serif; }
         body.des-open #des-conf.open { display:block; }
+        body.des-painting #des-conf { display:none !important; }   /* mentre si trascina non copre i giorni */
+        #des-view.des-drag #des-all td.c.me, #des-view.des-drag #des-table td.me-col { touch-action:none; }
         body.des-pending #des-wheel { display:none !important; }
         body.des-pending .des-scroll { padding-bottom:340px !important; }
         body.sf-open #des-conf { display:none !important; }
@@ -11678,6 +11680,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         ['touchstart', 'touchmove', 'wheel', 'pointerdown'].forEach(ev => sc.addEventListener(ev, mark, { passive:true }));
         sc.addEventListener('scroll', () => {
             const v = document.getElementById('des-view'), t = sc.scrollTop;
+            if(desPaint) { last = t; return; }   // si sta trascinando: la testata non cambia altezza sotto il dito
             if(!window.matchMedia('(max-width:700px)').matches || Date.now() - touchAt > 2500) { last = t; if(t < 30 && desCompactOn) { desCompactOn = false; v.classList.remove('des-compact'); } return; }
             if(desCompactOn) { if(t > last) last = t; else if(last - t > 30 || t < 30) { desCompactOn = false; v.classList.remove('des-compact'); last = t; } }
             else { if(t < last) last = t; else if(t - last > 30 && t > 80) { desCompactOn = true; v.classList.add('des-compact'); last = t; } }
@@ -12178,7 +12181,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         document.getElementById('dc-days').innerHTML = desPendRuns(p.keys).map(x => `<li>${x}</li>`).join('');
         document.getElementById('dc-note').innerHTML = [rest ? `${rest === 1 ? '1 giorno diventa riposo' : rest + ' giorni diventano riposo'} (5° giorno di fila) e non scala le ferie.` : '',
             repl ? `${repl === 1 ? '1 giorno ha già un’altra scelta: viene sostituita' : repl + ' giorni hanno già un’altra scelta: viene sostituita'}.` : '',
-            'Tocca altri giorni per aggiungerli, ritocca un giorno per toglierlo.'].filter(Boolean).join('<br>');
+            'Tocca o trascina altri giorni per aggiungerli, ritocca un giorno per toglierlo.'].filter(Boolean).join('<br>');
     }
     function desPendCancel(quiet) {
         if(!desPend) return;
@@ -12303,7 +12306,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const key = hit.key;
         if(desPend && desTool !== 'B' && desPend.idx !== d.idx) return false;   // prima si conferma la scelta dell'altra persona (lo dice il tocco)
         if(desTool === 'B') desPaint = { ok: !desOkOf(d)[key], last: key, n: 0, d };
-        else { const cur = desDaysOf(d)[key]; desPaint = { unsel: desPendHas(key, d), val: desTool === 'X' || cur === desTool ? null : desTool, last: key, n: 0, d }; }
+        else { const cur = desDaysOf(d)[key]; desPaint = { unsel: desPendHas(key, d), val: desTool === 'X' || cur === desTool ? null : desTool, last: key, from: key, base: desPend, n: 0, d }; }
         document.body.classList.add('des-painting');
         document.getElementById('des-wheel').classList.add('collapsed');
         vibrate(); desPaintTo(hit, true);
@@ -12313,6 +12316,15 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         if(!desPaint || !hit || hit.idx !== desPaint.d.idx || (!first && hit.key === desPaint.last)) return;   // si resta nella colonna di partenza
         const all = desYearDays(desYear).map(x => x.key), a = all.indexOf(desPaint.last), b = all.indexOf(hit.key);
         if(a < 0 || b < 0) return;
+        if(desPaint.val && !desPaint.unsel && desPaint.ok === undefined) {
+            // giorni da inserire: sempre dal primo toccato a quello sotto il dito (tornando indietro si accorcia)
+            const p = desPaint, f = all.indexOf(p.from), base = p.base;
+            if(base && (base.idx !== p.d.idx || base.val !== p.val)) { if(first) desPendGuard(); return; }
+            desPend = base ? { idx: base.idx, val: base.val, keys: new Set(base.keys) } : null;
+            p.n = Math.max(p.n, desPendAdd(all.slice(Math.min(f, b), Math.max(f, b) + 1), p.d, p.val));
+            p.last = hit.key; desPendPaint();
+            return;
+        }
         const keys = first ? [hit.key] : all.slice(Math.min(a, b), Math.max(a, b) + 1);
         desPaint.n += desPaint.ok !== undefined ? desToggleOk(keys, desPaint.d, desPaint.ok) : desPaint.unsel ? desPendDel(keys) : desPaint.val ? desPendAdd(keys, desPaint.d, desPaint.val) : desSetDays(keys.map(k => [k, desPaint.val]), desPaint.d);
         desPaint.last = hit.key;
@@ -12325,29 +12337,48 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     }
     (function desPaintSetup() {
         const sc = document.getElementById('des-scroll'); if(!sc) return;
-        let hold = null, sx = 0, sy = 0, tgt = null;
+        let hold = null, sx = 0, sy = 0, tgt = null, start = null, now = false, px = 0, py = 0, auto = null;
+        // 30/12/2026 (Mat): nella propria colonna si trascina subito, senza tener premuto (la pagina si scorre dalle altre colonne)
+        const quick = hit => desMode !== 'anno' && document.getElementById('des-view').classList.contains('des-drag') && !!desMe() && hit.idx === desMe().idx;
+        // si segue la colonna di partenza anche se il dito va un po' di lato
+        const paintAt = () => desPaintTo(desHitAtPoint(desMode === 'anno' ? px : sx, py));
+        // vicino al bordo in alto o in basso la pagina scorre da sola: così si prendono anche tanti giorni di fila
+        const scroll = () => {
+            if(!desPaint) { clearInterval(auto); auto = null; return; }
+            const r = sc.getBoundingClientRect(), nav = document.getElementById('bnav'), nr = nav && nav.getBoundingClientRect();
+            const th = desMode === 'anno' ? null : document.querySelector(desMode === 'tutti' ? '#des-all thead th' : '#des-table thead th');
+            const top = (th ? th.getBoundingClientRect().bottom : r.top) + 48, bot = Math.min(r.bottom, nr && nr.height ? nr.top : innerHeight) - 48;
+            const v = py > bot ? Math.min(9, 2 + (py - bot) / 8) : py < top ? -Math.min(9, 2 + (top - py) / 8) : 0;
+            if(!v || !desPaint.moved) return;
+            const was = sc.scrollTop; sc.scrollTop = was + v;
+            if(sc.scrollTop !== was) desPaintTo(desHitAtPoint(desMode === 'anno' ? px : sx, Math.max(top - 14, Math.min(bot + 40, py))));
+        };
+        const go = hit => { if(!desPaintStart(hit)) return false; clearInterval(auto); auto = setInterval(scroll, 16); return true; };
         // il dito resta legato all'elemento toccato anche se la casella viene ridisegnata (e quindi tolta
         // dalla pagina): per questo i movimenti si ascoltano proprio su quell'elemento
         const move = e => {
             const t = e.touches[0]; if(!t) return;
-            if(desPaint) { e.preventDefault(); desPaintTo(desHitAtPoint(t.clientX, t.clientY)); return; }
-            if(hold && (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8)) { clearTimeout(hold); hold = null; }
+            px = t.clientX; py = t.clientY;
+            const far = Math.abs(px - sx) > 8 || Math.abs(py - sy) > 8;
+            if(!desPaint && now && start && Math.abs(py - sy) > 8) { clearTimeout(hold); hold = null; const h = start; start = null; go(h); }
+            if(desPaint) { if(e.cancelable) e.preventDefault(); if(far) desPaint.moved = true; paintAt(); return; }
+            if(hold && far) { clearTimeout(hold); hold = null; }
         };
         const stop = () => {
-            clearTimeout(hold); hold = null; desPaintEnd();
+            clearTimeout(hold); hold = null; start = null; desPaintEnd();
             if(tgt) { tgt.removeEventListener('touchmove', move); tgt.removeEventListener('touchend', stop); tgt.removeEventListener('touchcancel', stop); tgt = null; }
         };
         sc.addEventListener('touchstart', e => {
             if(e.touches.length !== 1) { stop(); return; }
             const t = e.touches[0], hit = desHitAtPoint(t.clientX, t.clientY); if(!hit || desTool === 'N' || desTool === 'I') return;
-            stop(); sx = t.clientX; sy = t.clientY; tgt = e.target;
+            stop(); sx = px = t.clientX; sy = py = t.clientY; tgt = e.target; start = hit; now = quick(hit);
             tgt.addEventListener('touchmove', move, { passive:false }); tgt.addEventListener('touchend', stop); tgt.addEventListener('touchcancel', stop);
-            hold = setTimeout(() => { hold = null; desPaintStart(hit); }, 280);
+            hold = setTimeout(() => { hold = null; start = null; go(hit); }, 280);
         }, { passive:true });
         sc.addEventListener('contextmenu', e => { if(desPaint || desHitAtPoint(e.clientX, e.clientY)) e.preventDefault(); });
         // mouse: si preme e si trascina
-        sc.addEventListener('mousedown', e => { if(e.button !== 0) return; const hit = desHitAtPoint(e.clientX, e.clientY); if(hit && desPaintStart(hit)) { desPaint.mouse = true; desNoClickUntil = 0; e.preventDefault(); } });
-        window.addEventListener('mousemove', e => { if(desPaint && desPaint.mouse) desPaintTo(desHitAtPoint(e.clientX, e.clientY)); });
+        sc.addEventListener('mousedown', e => { if(e.button !== 0) return; const hit = desHitAtPoint(e.clientX, e.clientY); if(!hit) return; sx = px = e.clientX; sy = py = e.clientY; if(go(hit)) { desPaint.mouse = true; desNoClickUntil = 0; e.preventDefault(); } });
+        window.addEventListener('mousemove', e => { if(desPaint && desPaint.mouse) { px = e.clientX; py = e.clientY; if(Math.abs(py - sy) > 8) desPaint.moved = true; paintAt(); } });
         window.addEventListener('mouseup', () => { if(desPaint && desPaint.mouse) { const moved = desPaint.n > 1; desPaintEnd(); if(!moved) desNoClickUntil = Date.now() + 450; } });
     })();
     function desCellTap(key, idx) {
@@ -12603,7 +12634,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         const voice = desVoiceOk() ? `<div class="dg-voice"><button id="dg-voice-btn" onclick="desVoiceToggle()"><span class="material-icons-round">volume_up</span>Ascolta</button><span class="t" id="dg-voice-t">Una voce ti legge la guida, un passo alla volta.</span></div>` : '';
         return voice + st(1, 'Chi sei', `L'app ti riconosce dal nome scelto in “Chi sei?”: scrivi solo nella <b>tua colonna</b> (la prima, con scritto TU). Se non l'hai ancora scelto te lo chiede.`)
             + st(2, 'Scegli cosa mettere', `Tocca il cerchio in basso a destra: si apre la ruota con ${c('beach_access', 'Ferie', 'var(--bg-cong)')} ${c('event_available', 'Permesso', 'var(--bg-perm)')} ${c('backspace', 'Cancella')} ${c('edit_note', 'Nota')}. Accanto al cerchio vedi sempre lo strumento scelto.`)
-            + st(3, 'Tocca i giorni', `Tocca una casella della tua colonna. Per tanti giorni di fila <b>tieni premuto e trascina</b>, oppure usa ${c('date_range', 'Dal… al…')} e scrivi la prima e l'ultima data. In basso compaiono i giorni scritti: si inseriscono solo toccando <b>Sì, inserisci</b>. Ritoccando un giorno lo togli.`)
+            + st(3, 'Tocca i giorni', `Tocca una casella della tua colonna. Per tanti giorni di fila <b>trascina il dito</b> lungo la tua colonna (la pagina scorre da sola in fondo; per scorrerla tu usa le altre colonne), oppure usa ${c('date_range', 'Dal… al…')} e scrivi la prima e l'ultima data. In basso compaiono i giorni scritti: si inseriscono solo toccando <b>Sì, inserisci</b>. Ritoccando un giorno lo togli.`)
             + st(4, 'Cambia visualizzazione', `In alto ci sono tre tasti: ${c('view_comfy', 'Tutti')} tutti gli operatori in una schermata, con quanti sono assenti ogni giorno; ${c('view_column', 'Colonne')} caselle grandi come il calendario turni; ${c('calendar_view_month', 'Anno')} i 12 mesi di una persona in una pagina (scegli di chi dal menu in alto). Con ${c('', '‹ 2027 ›')} cambi anno.`)
             + st(5, 'Regole', `Il <b>5° giorno di ferie di fila è riposo</b> e non scala le ferie. Non puoi superare le tue ferie e i tuoi permessi: in alto vedi quanti ne hai usati. Il pallino blu su una casella vuol dire che c'è una nota.`)
             + st(6, 'Giorni barrati', `Un giorno barrato con la ✓ è già stato messo nei turni dal coordinatore: non si cambia più da qui.`)
@@ -12629,7 +12660,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             { t:'La tua colonna', x: me ? `Questa è la tua colonna, ${me.name}: è la prima e c'è scritto TU. Scrivi solo qui; le colonne dei colleghi le puoi solo guardare.` : 'Per scrivere devi prima scegliere chi sei: poi la tua colonna sarà la prima, con scritto TU.', el: meTh, go:() => { wheel(false); mode('tutti'); } },
             { t:'Gli strumenti', x:'In basso a destra c\'è il cerchio degli strumenti. Toccalo e si apre la ruota.', el:() => document.getElementById('dw-hub'), go:() => wheel(false) },
             { t:'La ruota', x:'Nella ruota scegli cosa mettere: Ferie (dell’anno nuovo), Ferie residue (quelle rimaste dell’anno prima, contate a parte), Permesso, Cancella, oppure Nota per scrivere un appunto su un giorno. Accanto al cerchio resta sempre scritto lo strumento scelto.', el:() => document.getElementById('des-wheel'), go:() => wheel(true), pad:4, round:true },
-            { t:'Tocca i giorni', x:'Poi tocca le caselle della tua colonna. Per tanti giorni di fila tieni premuto e trascina il dito. In basso compaiono i giorni scritti: controllali e tocca Sì, inserisci. Ritoccando un giorno lo togli.', el: meTh, go:() => wheel(false) },
+            { t:'Tocca i giorni', x:'Poi tocca le caselle della tua colonna. Per tanti giorni di fila trascina il dito lungo la tua colonna, anche dieci o più. In basso compaiono i giorni scritti: controllali e tocca Sì, inserisci. Ritoccando un giorno lo togli.', el: meTh, go:() => wheel(false) },
             { t:'Dal giorno al giorno', x:'Con questo tasto scrivi un periodo intero: metti la prima e l\'ultima data, poi confermi i giorni.', el:() => document.getElementById('des-range-btn'), go:() => wheel(false) },
             { t:'Le visualizzazioni', x:'Qui cambi visualizzazione. Tutti: tutti gli operatori in una schermata, con quanti sono assenti ogni giorno.', el:() => document.getElementById('des-seg'), go:() => mode('tutti') },
             { t:'Vista Colonne', x:'Colonne: caselle grandi, come nel calendario dei turni.', el:() => document.querySelector('#des-seg button[data-m="cols"]'), go:() => mode('cols') },
@@ -12919,6 +12950,7 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     function desRenderWheel() {
         const w = document.getElementById('des-wheel'); if(!w) return;
         w.classList.toggle('readonly', !desMe() && !desAll());
+        document.getElementById('des-view').classList.toggle('des-drag', !!desMe() && !desAdmin && desTool !== 'N' && desTool !== 'I');
         const S = 250, c = S / 2, r0 = 46, r1 = 118;
         // ruota semplice: solo i cinque strumenti di tutti i giorni (Dal… al… e l'admin hanno i loro tasti in alto)
         if(desTool === 'Q' && !desRestOk()) desTool = 'F';
