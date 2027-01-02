@@ -7615,8 +7615,12 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
             else if(!SERVER_MODE && data[GATE_FIELD]) gateApply(data[GATE_FIELD]);
             if(data.activeYear !== undefined && data.activeYear) {
                 const prevYear = activeYear; activeYear = +data.activeYear;
-                // un altro telefono ha aperto l'anno nuovo (capodanno): si riapre l'app sull'anno nuovo
-                if(appBooted && bootMode === 'firebase' && prevYear !== activeYear && !isViewingArchive() && !pendingChangesCount()) { location.reload(); return; }
+                // un altro telefono ha aperto l'anno nuovo (capodanno): si riapre l'app sull'anno nuovo. 02/01/2027: con modifiche
+                // non salvate si resta sull'anno vecchio (così si salvano al posto giusto) e ci pensa il controllo ogni 10 minuti.
+                if(appBooted && bootMode === 'firebase' && prevYear !== activeYear) {
+                    if(!pendingChangesCount()) { location.reload(); return; }
+                    activeYear = prevYear; return;
+                }
             }
             if(data.archivedYears !== undefined) archivedYears = (data.archivedYears || []).map(Number);
             updateYearUi();
@@ -17592,8 +17596,11 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
         setShiftYear(activeYear);
         hoursWeekAnchor = new Date(SHIFT_YEAR, new Date().getMonth(), new Date().getDate());
         const prevInfo = archivedYears.includes(activeYear - 1) ? loadYearInfo(activeYear - 1) : null;   // saldo e dicembre dell'anno chiuso
-        await listenYearMonths(activeYear, 5000);
+        const bootYear = activeYear;
+        await listenYearMonths(bootYear, 5000);
         if(prevInfo) await Promise.race([prevInfo, new Promise(r => setTimeout(r, 2500))]);
+        // 02/01/2027 (Mat): il telefono ricordava ancora l'anno vecchio e il server ha appena detto che è aperto quello nuovo: si riparte su quello
+        if(activeYear !== bootYear) { location.reload(); return; }
         excelParsedData = buildBlankYearData(activeYear, operatorConfig.baseNames || [], NEXT_YEAR_MONTHS);
         rebuildDataFromExcel(); initApp(); updateYearUi();
         appBooted = true;
@@ -21052,7 +21059,8 @@ body.dark-mode .wk-sal b { background: #0f172a; color: #e2e8f0; } body.dark-mode
     function liteOn() { return true; }
     function liteStyleOn() { return !!(prefs && (prefs.lite || liteDevice())); }
     function liteBlockOf(r) { return monthBlocks().findIndex(b => r >= b.start && r <= b.end); }
-    function liteTodayRow() { const t = new Date(); t.setHours(0, 0, 0, 0); const d = buildDaysIndex().find(x => x.date.getTime() === t.getTime()); return d ? d.rowIdx : null; }
+    function liteTodayRow() { const t = new Date(); t.setHours(0, 0, 0, 0); const d = buildDaysIndex().find(x => x.date.getTime() === t.getTime()); if(d) return d.rowIdx;
+        const r = !isViewingArchive() && t.getFullYear() > SHIFT_YEAR ? repRowOfDate(ymd(t)) : null; return r > 0 ? r : null; }   // 02/01/2027 (Mat): a capodanno, con l'anno vecchio ancora aperto, oggi è fra i mesi dell'anno dopo
     function liteCheckRange() {
         const n = monthBlocks().length, key = SHIFT_YEAR + ':' + n;
         if(liteFrom !== null && liteKey === key && liteTo < n) return;
